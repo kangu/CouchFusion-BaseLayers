@@ -8,20 +8,24 @@ import ProductSelectField from "../components/fields/ProductSelectField.vue";
 import ProductSkuCodeField from "../components/fields/ProductSkuCodeField.vue";
 import ProductTextField from "../components/fields/ProductTextField.vue";
 import ProductTextareaField from "../components/fields/ProductTextareaField.vue";
+import { bundledProductRendererIds } from "../utils/renderer-ids";
 
 const renderers = new Map<string, Component>();
 
-const bundledRenderers: Array<[string, Component]> = [
-  ["core:text", ProductTextField],
-  ["core:textarea", ProductTextareaField],
-  ["core:number", ProductNumberField],
-  ["core:boolean", ProductBooleanField],
-  ["core:select", ProductSelectField],
-  ["core:multiselect", ProductMultiselectField],
-  ["core:money", ProductMoneyField],
-  ["core:image", ProductImageField],
-  ["core:sku", ProductSkuCodeField],
+const bundledComponents: Component[] = [
+  ProductTextField,
+  ProductTextareaField,
+  ProductNumberField,
+  ProductBooleanField,
+  ProductSelectField,
+  ProductMultiselectField,
+  ProductMoneyField,
+  ProductImageField,
+  ProductSkuCodeField,
 ];
+
+const bundledRenderers: Array<[string, Component]> =
+  bundledProductRendererIds.map((id, index) => [id, bundledComponents[index]!]);
 
 export const registerProductRenderer = (
   id: string,

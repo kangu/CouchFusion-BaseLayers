@@ -11,7 +11,7 @@ import type {
   ProductTypeDocument,
 } from "#products/app/types/schema";
 import { resolveProductSchema } from "#products/app/utils/schema-resolution";
-import { listProductRendererIds } from "#products/app/composables/useProductRendererRegistry";
+import { bundledProductRendererIds } from "#products/app/utils/renderer-ids";
 import { getProductsDatabaseName } from "#products/server/utils/database";
 
 export interface SchemaWriteResult {
@@ -111,7 +111,7 @@ export const createSchemaService = (
   options: SchemaServiceOptions = {},
 ) => {
   const availableRendererIds =
-    options.availableRendererIds ?? listProductRendererIds();
+    options.availableRendererIds ?? [...bundledProductRendererIds];
   const now = options.now ?? (() => new Date().toISOString());
 
   const publishProductSchema = async (
@@ -170,4 +170,18 @@ export const publishProductSchema = (
   expectedRevision: string,
   actor: string,
 ): Promise<ProductSchemaVersionDocument> =>
-  createSchemaService().publishProductSchema(typeId, expectedRevision, actor);
+  createSchemaService(undefined, {
+    availableRendererIds: [
+      ...bundledProductRendererIds,
+      ...((useRuntimeConfig().products?.rendererIds as string[] | undefined) ?? []),
+    ],
+  }).publishProductSchema(typeId, expectedRevision, actor);
+
+export const getProductSchemaVersion = (
+  typeId: string,
+  version: number,
+): Promise<ProductSchemaVersionDocument | null> =>
+  getDocument<ProductSchemaVersionDocument>(
+    getProductsDatabaseName(),
+    `product_schema_version:${typeId}:${version}`,
+  );

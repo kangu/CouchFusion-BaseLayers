@@ -1,0 +1,16 @@
+{
+  "name": "products-layer-consumer-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build"
+  },
+  "dependencies": {
+    "@iconify/vue": "^5.0.0",
+    "@pinia/nuxt": "^0.11.0",
+    "@vueuse/core": "^13.9.0",
+    "nuxt": "^4.0.0",
+    "pinia": "^3.0.0",
+    "vue": "^3.5.0"
+  }
+}

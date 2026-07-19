@@ -14,6 +14,11 @@ The products layer owns schema-driven product and SKU catalogs, storefront categ
 - Keep stable commerce fields outside dynamic `values` maps.
 - Never delete unknown dynamic values implicitly.
 - Published schema versions are immutable resolved snapshots.
+- Compose this layer with `auth` and `admin_workspace` to activate the protected
+  `/admin/products/**` pages and role-aware sidebar section.
+- Configure additional trusted renderer IDs in
+  `runtimeConfig.products.rendererIds`; register their Vue components through
+  `registerProductRenderer` on the client.
 - Add tests before production behavior and run them with `bunx vitest --config vitest.config.ts products/tests/...` from the layers repository.
 
 ## Documentation
@@ -21,3 +26,15 @@ The products layer owns schema-driven product and SKU catalogs, storefront categ
 - Design: `docs/superpowers/specs/2026-07-19-products-layer-design.md`
 - Implementation plan: `docs/superpowers/plans/2026-07-19-products-layer-implementation.md`
 - Task results: `docs/implementation_results/`
+
+## Admin workspace surface
+
+- Catalog: `/admin/products`
+- Product types and form builder: `/admin/products/types`
+- Reusable form fragments: `/admin/products/fragments`
+- Typed field definitions: `/admin/products/fields`
+- Storefront categories: `/admin/products/categories`
+- Legacy migration: `/admin/products/migrations`
+
+The default page middleware requires `admin`, while all writes remain protected
+by server-side products capabilities.

@@ -1,4 +1,9 @@
 import { fileURLToPath } from "node:url";
+import { productsAppConfig } from "./app/utils/admin-config";
+import {
+  applyProductsAdminLayout,
+  type ProductsNuxtPage,
+} from "./utils/register-admin-layout";
 
 export default defineNuxtConfig({
   extends: ["../database"],
@@ -14,9 +19,21 @@ export default defineNuxtConfig({
     ],
   },
 
+  appConfig: productsAppConfig,
+
+  hooks: {
+    "pages:extend": (pages) => {
+      applyProductsAdminLayout(
+        pages as ProductsNuxtPage[],
+        productsAppConfig.adminWorkspace.layout,
+      );
+    },
+  },
+
   runtimeConfig: {
     products: {
       roleMap: {},
+      rendererIds: [],
     },
   },
 
