@@ -1,0 +1,272 @@
+import { describe, expect, it } from "vitest";
+import type {
+  ProductDocument,
+  ProductSkuDocument,
+} from "../app/types/products";
+import type { ProductSchemaVersionDocument } from "../app/types/schema";
+import {
+  createCatalogService,
+  type CatalogPersistence,
+  type SaveProductInput,
+} from "../server/services/catalog-service";
+
+const now = "2026-07-19T16:00:00.000Z";
+
+const schema: ProductSchemaVersionDocument = {
+  _id: "product_schema_version:standard:2",
+  type: "product_schema_version",
+  productTypeId: "standard",
+  version: 2,
+  commerceMode: "simple",
+  layout: { categories: [] },
+  definitions: {
+    "field-material": {
+      type: "product_field_definition",
+      id: "field-material",
+      key: "material",
+      label: "Material",
+      description: "",
+      helpText: "",
+      rendererId: "core:text",
+      valueType: "string",
+      cardinality: "one",
+      scope: "product",
+      options: [],
+      required: true,
+      public: true,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+  },
+  publishedBy: "radu",
+  publishedAt: now,
+};
+
+const input = (overrides: Partial<SaveProductInput> = {}): SaveProductInput => ({
+  id: "bracelet",
+  productTypeId: "standard",
+  commerceMode: "simple",
+  name: "Bracelet",
+  slug: "bracelet",
+  status: "active",
+  categoryIds: [],
+  values: { "field-material": "silver", retired: "preserve" },
+  simpleSku: {
+    code: "BRACELET",
+    name: "Bracelet",
+    status: "active",
+    price: 129,
+    currency: "ron",
+    values: {},
+  },
+  skus: [],
+  ...overrides,
+});
+
+const createPersistence = () => {
+  const products = new Map<string, ProductDocument>();
+  const skus = new Map<string, ProductSkuDocument>();
+  const writes: Array<ProductDocument | ProductSkuDocument> = [];
+  const persistence: CatalogPersistence = {
+    getProduct: async (id) => products.get(id) ?? null,
+    getSkus: async (productId) =>
+      Array.from(skus.values()).filter((sku) => sku.productId === productId),
+    getPublishedSchema: async () => structuredClone(schema),
+    getSchema: async () => structuredClone(schema),
+    findProductBySlug: async (slug) =>
+      Array.from(products.values()).find((product) => product.slug === slug) ?? null,
+    findSkuByCode: async (code) =>
+      Array.from(skus.values()).find((sku) => sku.code === code) ?? null,
+    putDocuments: async (documents) => {
+      writes.push(...structuredClone(documents));
+      for (const document of documents) {
+        if (document.type === "product") products.set(document._id, document);
+        else skus.set(document._id, document);
+      }
+    },
+    listProducts: async () => ({
+      items: Array.from(products.values()),
+      nextCursor: null,
+    }),
+  };
+  return { persistence, products, skus, writes };
+};
+
+describe("catalog service", () => {
+  it("validates against the published schema and writes a simple aggregate", async () => {
+    const { persistence, writes } = createPersistence();
+    const service = createCatalogService(persistence, () => now);
+
+    const aggregate = await service.saveProduct(input(), undefined, "radu");
+
+    expect(writes.map((document) => document.type)).toEqual([
+      "product",
+      "product_sku",
+    ]);
+    expect(aggregate.product).toMatchObject({
+      schemaVersion: 2,
+      values: { "field-material": "silver", retired: "preserve" },
+    });
+    expect(aggregate.skus[0]).toMatchObject({
+      code: "BRACELET",
+      currency: "RON",
+      isDefault: true,
+    });
+  });
+
+  it("rejects stale revisions and conflicting slugs before writing", async () => {
+    const { persistence, products, writes } = createPersistence();
+    products.set("product:existing", {
+      _id: "product:existing",
+      _rev: "3-existing",
+      type: "product",
+      productTypeId: "standard",
+      schemaVersion: 2,
+      commerceMode: "simple",
+      name: "Existing",
+      slug: "taken",
+      status: "active",
+      categoryIds: [],
+      values: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+    products.set("product:bracelet", {
+      ...products.get("product:existing")!,
+      _id: "product:bracelet",
+      _rev: "2-current",
+      slug: "bracelet",
+    });
+    const service = createCatalogService(persistence, () => now);
+
+    await expect(
+      service.saveProduct(input(), "1-stale", "radu"),
+    ).rejects.toThrow("PRODUCT_CONFLICT");
+    await expect(
+      service.saveProduct(input({ slug: "taken" }), "2-current", "radu"),
+    ).rejects.toThrow("PRODUCT_SLUG_CONFLICT");
+    expect(writes).toHaveLength(0);
+  });
+
+  it("returns field-addressable validation failures", async () => {
+    const { persistence, writes } = createPersistence();
+    const service = createCatalogService(persistence, () => now);
+
+    await expect(
+      service.saveProduct(input({ values: {} }), undefined, "radu"),
+    ).rejects.toMatchObject({
+      code: "PRODUCT_VALIDATION_FAILED",
+      issues: [expect.objectContaining({ fieldId: "field-material" })],
+    });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("loads active public products with their exact schema version", async () => {
+    const { persistence, products, skus } = createPersistence();
+    products.set("product:bracelet", {
+      _id: "product:bracelet",
+      _rev: "2-private",
+      type: "product",
+      productTypeId: "standard",
+      schemaVersion: 2,
+      commerceMode: "simple",
+      name: "Bracelet",
+      slug: "bracelet",
+      status: "active",
+      categoryIds: [],
+      values: { "field-material": "silver" },
+      createdAt: now,
+      updatedAt: now,
+    });
+    skus.set("product_sku:bracelet:default", {
+      _id: "product_sku:bracelet:default",
+      _rev: "3-private",
+      type: "product_sku",
+      productId: "product:bracelet",
+      code: "BRACELET",
+      name: "Bracelet",
+      status: "active",
+      price: 129,
+      currency: "RON",
+      isDefault: true,
+      values: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+    persistence.getSchema = async (productTypeId, version) => {
+      expect([productTypeId, version]).toEqual(["standard", 2]);
+      return structuredClone(schema);
+    };
+    const service = createCatalogService(persistence, () => now);
+
+    const result = await service.getPublicProductBySlug("bracelet");
+
+    expect(result).toMatchObject({
+      id: "bracelet",
+      defaultSku: { code: "BRACELET" },
+    });
+    expect(result).not.toHaveProperty("_rev");
+  });
+
+  it("archives an aggregate and prevents direct simple-SKU editing", async () => {
+    const { persistence, products, skus, writes } = createPersistence();
+    products.set("product:bracelet", {
+      _id: "product:bracelet",
+      _rev: "2-current",
+      type: "product",
+      productTypeId: "standard",
+      schemaVersion: 2,
+      commerceMode: "simple",
+      name: "Bracelet",
+      slug: "bracelet",
+      status: "active",
+      categoryIds: [],
+      values: { "field-material": "silver" },
+      createdAt: now,
+      updatedAt: now,
+    });
+    skus.set("product_sku:bracelet:default", {
+      _id: "product_sku:bracelet:default",
+      _rev: "3-sku",
+      type: "product_sku",
+      productId: "product:bracelet",
+      code: "BRACELET",
+      name: "Bracelet",
+      status: "active",
+      price: 129,
+      currency: "RON",
+      isDefault: true,
+      values: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+    const service = createCatalogService(persistence, () => now);
+
+    await expect(
+      service.saveProductSku(
+        "bracelet",
+        {
+          id: "other",
+          code: "OTHER",
+          name: "Other",
+          status: "active",
+          price: 100,
+          currency: "RON",
+          values: {},
+        },
+        undefined,
+        "radu",
+      ),
+    ).rejects.toThrow("SIMPLE_SKU_IS_MANAGED");
+
+    const archived = await service.archiveProduct(
+      "bracelet",
+      "2-current",
+      "radu",
+    );
+    expect(archived.product.status).toBe("archived");
+    expect(archived.skus[0]?.status).toBe("archived");
+    expect(writes).toHaveLength(2);
+  });
+});
