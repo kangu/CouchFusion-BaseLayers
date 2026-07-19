@@ -14,6 +14,12 @@ export default defineNuxtConfig({
     ],
   },
 
+  runtimeConfig: {
+    products: {
+      roleMap: {},
+    },
+  },
+
   typescript: {
     strict: true,
   },
