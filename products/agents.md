@@ -30,6 +30,7 @@ The products layer owns schema-driven product and SKU catalogs, storefront categ
 - Implementation plan: `docs/superpowers/plans/2026-07-19-products-layer-implementation.md`
 - Task results: `docs/implementation_results/`
 - Setup/API guide: `docs/README.md`
+- New-app getting started guide: `docs/getting-started-new-app.md`
 - Per-repository rollout: `docs/consumer-adoption-checklist.md`
 
 ## Admin workspace surface

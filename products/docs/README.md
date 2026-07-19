@@ -91,3 +91,5 @@ COUCHDB_ADMIN_AUTH=<fixture-value> COUCHDB_COOKIE_SECRET=<fixture-value> bun run
 ```
 
 See [consumer-adoption-checklist.md](consumer-adoption-checklist.md) for the per-repository rollout sequence.
+
+For a complete copy-ready integration walkthrough, see [getting-started-new-app.md](getting-started-new-app.md).
