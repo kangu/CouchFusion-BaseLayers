@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { ProductFieldDefinitionDocument, ProductFieldPlacement, ProductFormFragmentDocument, ProductFormLayout } from "../../types/schema";
-import { cloneProductFormLayout, insertProductFormFragment, listPlacedProductFieldIds } from "../../utils/form-builder";
+import { cloneProductFormLayout, insertProductFormFragment, listPlacedProductFieldIds, moveProductFieldPlacement } from "../../utils/form-builder";
 import ProductFormCategory from "./ProductFormCategory.vue";
 
 const props = withDefaults(defineProps<{
@@ -13,6 +13,9 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ (event: "update:modelValue", value: ProductFormLayout): void }>();
 const placedFieldIds = computed(() => listPlacedProductFieldIds(props.modelValue));
+const sectionOptions = computed(() => props.modelValue.categories.flatMap((category) =>
+  category.sections.map((section) => ({ id: section.id, label: `${category.title} / ${section.title}` })),
+));
 const clone = () => cloneProductFormLayout(props.modelValue);
 
 const addCategory = () => {
@@ -29,6 +32,56 @@ const addSection = (categoryId: string) => {
   category.sections.push({ id: `section-${index}`, title: `Section ${index}`, description: "", placements: [] });
   emit("update:modelValue", draft);
 };
+const updateCategory = (categoryId: string, patch: { title?: string; description?: string }) => {
+  const draft = clone();
+  const category = draft.categories.find((item) => item.id === categoryId);
+  if (!category) return;
+  Object.assign(category, patch);
+  emit("update:modelValue", draft);
+};
+const updateSection = (sectionId: string, patch: { title?: string; description?: string }) => {
+  const draft = clone();
+  for (const category of draft.categories) {
+    const section = category.sections.find((item) => item.id === sectionId);
+    if (section) Object.assign(section, patch);
+  }
+  emit("update:modelValue", draft);
+};
+const moveCategory = (categoryId: string, delta: number) => {
+  const draft = clone();
+  const index = draft.categories.findIndex((item) => item.id === categoryId);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= draft.categories.length) return;
+  const [category] = draft.categories.splice(index, 1);
+  draft.categories.splice(target, 0, category!);
+  emit("update:modelValue", draft);
+};
+const moveSection = (sectionId: string, delta: number) => {
+  const draft = clone();
+  for (const category of draft.categories) {
+    const index = category.sections.findIndex((item) => item.id === sectionId);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= category.sections.length) continue;
+    const [section] = category.sections.splice(index, 1);
+    category.sections.splice(target, 0, section!);
+    emit("update:modelValue", draft);
+    return;
+  }
+};
+const movePlacement = (placementId: string, delta: number) => {
+  const draft = clone();
+  for (const category of draft.categories) for (const section of category.sections) {
+    const index = section.placements.findIndex((item) => item.id === placementId);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= section.placements.length) continue;
+    const [placement] = section.placements.splice(index, 1);
+    section.placements.splice(target, 0, placement!);
+    emit("update:modelValue", draft);
+    return;
+  }
+};
+const movePlacementToSection = (placementId: string, sectionId: string) =>
+  emit("update:modelValue", moveProductFieldPlacement(props.modelValue, placementId, sectionId));
 const addField = (sectionId: string, fieldId: string) => {
   if (placedFieldIds.value.includes(fieldId)) return;
   const draft = clone();
@@ -76,7 +129,14 @@ const insertFragment = (fragment: ProductFormFragmentDocument) => emit("update:m
         :definitions="definitions"
         :placed-field-ids="placedFieldIds"
         :readonly="readonly"
+        :section-options="sectionOptions"
         @add-section="addSection(category.id)"
+        @update-category="updateCategory(category.id, $event)"
+        @update-section="updateSection"
+        @move-category="moveCategory(category.id, $event)"
+        @move-section="moveSection"
+        @move-placement="movePlacement"
+        @move-placement-to-section="movePlacementToSection"
         @add-field="addField"
         @remove-placement="removePlacement"
         @update-placement="updatePlacement"

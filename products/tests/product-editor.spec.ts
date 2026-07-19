@@ -12,8 +12,45 @@ const schema = (
   productTypeId: "standard",
   version: 1,
   commerceMode,
-  layout: { categories: [] },
-  definitions: {},
+  layout: {
+    categories: [{
+      id: "details",
+      title: "Details",
+      description: "",
+      sections: [{
+        id: "sellable",
+        title: "Sellable",
+        description: "",
+        placements: [{
+          id: "placement-size",
+          fieldId: "size",
+          scope: "sku",
+          width: "half",
+          visible: true,
+        }],
+      }],
+    }],
+  },
+  definitions: {
+    size: {
+      type: "product_field_definition",
+      id: "size",
+      key: "size",
+      label: "Size",
+      description: "",
+      helpText: "Sellable size",
+      rendererId: "core:text",
+      valueType: "string",
+      cardinality: "one",
+      scope: "sku",
+      options: [],
+      required: false,
+      public: true,
+      status: "active",
+      createdAt: "2026-07-19T18:00:00.000Z",
+      updatedAt: "2026-07-19T18:00:00.000Z",
+    },
+  },
   publishedBy: "radu",
   publishedAt: "2026-07-19T18:00:00.000Z",
 });
@@ -67,6 +104,7 @@ describe("ProductEditor", () => {
     expect(wrapper.find('[data-testid="variant-sku-editor"]').exists()).toBe(
       false,
     );
+    expect(wrapper.find('[data-testid="simple-sku-fields"]').text()).toContain("Size");
   });
 
   it("renders explicit SKU management for variant products", () => {
@@ -78,5 +116,6 @@ describe("ProductEditor", () => {
       true,
     );
     expect(wrapper.text()).toContain("BRACELET-SILVER");
+    expect(wrapper.find('[data-testid="variant-sku-editor"]').text()).toContain("Size");
   });
 });

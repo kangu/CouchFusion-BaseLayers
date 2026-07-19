@@ -58,10 +58,12 @@ export interface ProductInventoryDocument {
   skuId: string;
   available: number;
   reserved: number;
+  reservationQuantities?: Record<string, number>;
   updatedAt: string;
 }
 
 export type ProductStockReservationState =
+  | "allocating"
   | "pending"
   | "committed"
   | "released"
@@ -79,11 +81,18 @@ export interface ProductStockReservationDocument {
   idempotencyKey: string;
   state: ProductStockReservationState;
   items: ProductStockReservationItem[];
+  allocationProcessedSkuIds?: string[];
   orderId?: string;
   reason?: string;
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
+  transition?: {
+    targetState: Exclude<ProductStockReservationState, "allocating" | "pending">;
+    processedSkuIds: string[];
+    orderId?: string;
+    reason?: string;
+  };
 }
 
 export type ProductMigrationState =

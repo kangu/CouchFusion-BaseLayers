@@ -22,7 +22,9 @@ export interface InventoryPersistence {
   getInventory(skuId: string): Promise<ProductInventoryDocument | null>;
   putInventory(document: ProductInventoryDocument): Promise<void>;
   getReservation(id: string): Promise<ProductStockReservationDocument | null>;
-  putReservation(document: ProductStockReservationDocument): Promise<void>;
+  putReservation(
+    document: ProductStockReservationDocument,
+  ): Promise<ProductStockReservationDocument>;
   listPendingExpired(at: string): Promise<ProductStockReservationDocument[]>;
 }
 
@@ -47,20 +49,25 @@ const couchInventoryPersistence: InventoryPersistence = {
   getReservation: async (id) =>
     getDocument<ProductStockReservationDocument>(getProductsDatabaseName(), id),
   putReservation: async (document) => {
-    await putDocument(getProductsDatabaseName(), document);
+    const result = await putDocument(getProductsDatabaseName(), document);
+    return { ...document, ...(result.rev ? { _rev: result.rev } : {}) };
   },
   listPendingExpired: async (at) => {
-    const response = await getView(
-      getProductsDatabaseName(),
-      "products",
-      "reservations_by_state_and_expiry",
-      {
-        startkey: ["pending"],
-        endkey: ["pending", at, {}],
-        include_docs: true,
-      },
+    const responses = await Promise.all(
+      ["allocating", "pending"].map((state) =>
+        getView(
+          getProductsDatabaseName(),
+          "products",
+          "reservations_by_state_and_expiry",
+          {
+            startkey: [state],
+            endkey: [state, at, {}],
+            include_docs: true,
+          },
+        ),
+      ),
     );
-    return (response?.rows ?? [])
+    return responses.flatMap((response) => response?.rows ?? [])
       .map((row) => row.doc)
       .filter(isReservationDocument);
   },
@@ -94,7 +101,6 @@ const sameRequest = (
   items: ProductStockReservationItem[],
 ): boolean =>
   existing.idempotencyKey === request.idempotencyKey &&
-  existing.expiresAt === request.expiresAt &&
   JSON.stringify(existing.items) === JSON.stringify(items);
 
 const isConflict = (error: unknown): boolean =>
@@ -113,6 +119,7 @@ export const createInventoryService = (
       const current = await persistence.getInventory(skuId);
       if (!current) throw new Error(`INVENTORY_NOT_FOUND: ${skuId}`);
       const updated = mutate(current);
+      if (updated === current) return current;
       try {
         await persistence.putInventory(updated);
         return updated;
@@ -125,15 +132,23 @@ export const createInventoryService = (
   };
 
   const compensateReservation = async (
+    reservationDocumentId: string,
     items: ProductStockReservationItem[],
   ): Promise<void> => {
     for (const item of [...items].reverse()) {
-      await updateInventory(item.skuId, (current) => ({
-        ...current,
-        available: current.available + item.quantity,
-        reserved: Math.max(0, current.reserved - item.quantity),
-        updatedAt: now(),
-      }));
+      await updateInventory(item.skuId, (current) => {
+        const allocation = current.reservationQuantities?.[reservationDocumentId];
+        if (!allocation) return current;
+        const reservationQuantities = { ...current.reservationQuantities };
+        delete reservationQuantities[reservationDocumentId];
+        return {
+          ...current,
+          available: current.available + allocation,
+          reserved: Math.max(0, current.reserved - allocation),
+          reservationQuantities,
+          updatedAt: now(),
+        };
+      });
     }
   };
 
@@ -144,18 +159,51 @@ export const createInventoryService = (
     if (!idempotencyKey) throw new Error("IDEMPOTENCY_KEY_REQUIRED");
     const items = normalizeItems(request.items);
     const id = reservationId(idempotencyKey);
-    const existing = await persistence.getReservation(id);
+    let existing = await persistence.getReservation(id);
     if (existing) {
       if (!sameRequest(existing, { ...request, idempotencyKey }, items)) {
         throw new Error(`IDEMPOTENCY_KEY_CONFLICT: ${idempotencyKey}`);
       }
-      return existing;
+      if (existing.state === "released" || existing.state === "expired") {
+        if (existing.orderId) {
+          throw new Error(`RESERVATION_ALREADY_ASSOCIATED: ${id}`);
+        }
+        existing = await persistence.putReservation({
+          ...existing,
+          state: "allocating",
+          allocationProcessedSkuIds: [],
+          expiresAt: request.expiresAt,
+          reason: undefined,
+          transition: undefined,
+          updatedAt: now(),
+        });
+      } else if (existing.state !== "allocating") {
+        return existing;
+      }
+    } else {
+      const timestamp = now();
+      existing = await persistence.putReservation({
+        _id: id,
+        type: "product_stock_reservation",
+        idempotencyKey,
+        state: "allocating",
+        items,
+        allocationProcessedSkuIds: [],
+        expiresAt: request.expiresAt,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
     }
 
-    const applied: ProductStockReservationItem[] = [];
     try {
       for (const item of items) {
+        if (existing.allocationProcessedSkuIds?.includes(item.skuId)) continue;
         await updateInventory(item.skuId, (current) => {
+          const existingAllocation = current.reservationQuantities?.[id];
+          if (existingAllocation === item.quantity) return current;
+          if (existingAllocation !== undefined) {
+            throw new Error(`RESERVATION_ALLOCATION_CONFLICT: ${item.skuId}`);
+          }
           if (current.available < item.quantity) {
             throw new Error(`INSUFFICIENT_STOCK: ${item.skuId}`);
           }
@@ -163,30 +211,42 @@ export const createInventoryService = (
             ...current,
             available: current.available - item.quantity,
             reserved: current.reserved + item.quantity,
+            reservationQuantities: {
+              ...(current.reservationQuantities ?? {}),
+              [id]: item.quantity,
+            },
             updatedAt: now(),
           };
         });
-        applied.push(item);
+        existing = await persistence.putReservation({
+          ...existing,
+          allocationProcessedSkuIds: [
+            ...(existing.allocationProcessedSkuIds ?? []),
+            item.skuId,
+          ],
+          updatedAt: now(),
+        });
       }
 
-      const timestamp = now();
-      const reservation: ProductStockReservationDocument = {
-        _id: id,
-        type: "product_stock_reservation",
-        idempotencyKey,
+      return await persistence.putReservation({
+        ...existing,
         state: "pending",
-        items,
-        expiresAt: request.expiresAt,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      };
-      await persistence.putReservation(reservation);
-      return reservation;
+        allocationProcessedSkuIds: undefined,
+        updatedAt: now(),
+      });
     } catch (error) {
-      await compensateReservation(applied);
-      const raced = await persistence.getReservation(id);
-      if (raced && sameRequest(raced, { ...request, idempotencyKey }, items)) {
-        return raced;
+      if (
+        error instanceof Error &&
+        error.message.includes("INSUFFICIENT_STOCK")
+      ) {
+        await compensateReservation(id, items);
+        await persistence.putReservation({
+          ...existing,
+          state: "released",
+          allocationProcessedSkuIds: undefined,
+          reason: "allocation-failed",
+          updatedAt: now(),
+        });
       }
       throw error;
     }
@@ -194,11 +254,14 @@ export const createInventoryService = (
 
   const transitionReservation = async (
     id: string,
-    state: Exclude<ProductStockReservationState, "pending">,
+    state: Exclude<ProductStockReservationState, "allocating" | "pending">,
     metadata: { orderId?: string; reason?: string } = {},
   ): Promise<ProductStockReservationDocument> => {
-    const reservation = await persistence.getReservation(id);
+    let reservation = await persistence.getReservation(id);
     if (!reservation) throw new Error(`RESERVATION_NOT_FOUND: ${id}`);
+    if (reservation.state === "allocating") {
+      throw new Error(`RESERVATION_ALLOCATION_INCOMPLETE: ${id}`);
+    }
     if (reservation.state !== "pending") {
       if (
         reservation.state === state &&
@@ -209,48 +272,67 @@ export const createInventoryService = (
       throw new Error(`RESERVATION_STATE_CONFLICT: ${id}`);
     }
 
-    const applied: ProductStockReservationItem[] = [];
-    try {
-      for (const item of reservation.items) {
-        await updateInventory(item.skuId, (current) => {
-          if (current.reserved < item.quantity) {
-            throw new Error(`RESERVED_STOCK_MISMATCH: ${item.skuId}`);
-          }
-          return {
-            ...current,
-            available:
-              state === "committed"
-                ? current.available
-                : current.available + item.quantity,
-            reserved: current.reserved - item.quantity,
-            updatedAt: now(),
-          };
-        });
-        applied.push(item);
+    if (reservation.transition) {
+      if (
+        reservation.transition.targetState !== state ||
+        (metadata.orderId && reservation.transition.orderId !== metadata.orderId)
+      ) {
+        throw new Error(`RESERVATION_TRANSITION_CONFLICT: ${id}`);
       }
-    } catch (error) {
-      for (const item of [...applied].reverse()) {
-        await updateInventory(item.skuId, (current) => ({
-          ...current,
-          available:
-            state === "committed"
-              ? current.available
-              : current.available - item.quantity,
-          reserved: current.reserved + item.quantity,
-          updatedAt: now(),
-        }));
-      }
-      throw error;
+    } else {
+      reservation = await persistence.putReservation({
+        ...reservation,
+        transition: {
+          targetState: state,
+          processedSkuIds: [],
+          ...metadata,
+        },
+        updatedAt: now(),
+      });
     }
 
-    const updated: ProductStockReservationDocument = {
+    for (const item of reservation.items) {
+      if (reservation.transition!.processedSkuIds.includes(item.skuId)) continue;
+      await updateInventory(item.skuId, (current) => {
+        const hasLedger = current.reservationQuantities !== undefined;
+        const allocation = current.reservationQuantities?.[id]
+          ?? (hasLedger ? 0 : item.quantity);
+        if (!allocation) return current;
+        if (allocation !== item.quantity || current.reserved < allocation) {
+          throw new Error(`RESERVED_STOCK_MISMATCH: ${item.skuId}`);
+        }
+        const reservationQuantities = { ...(current.reservationQuantities ?? {}) };
+        delete reservationQuantities[id];
+        return {
+          ...current,
+          available: state === "committed"
+            ? current.available
+            : current.available + allocation,
+          reserved: current.reserved - allocation,
+          reservationQuantities,
+          updatedAt: now(),
+        };
+      });
+      reservation = await persistence.putReservation({
+        ...reservation,
+        transition: {
+          ...reservation.transition!,
+          processedSkuIds: [
+            ...reservation.transition!.processedSkuIds,
+            item.skuId,
+          ],
+        },
+        updatedAt: now(),
+      });
+    }
+
+    return persistence.putReservation({
       ...reservation,
       state,
       ...metadata,
+      transition: undefined,
       updatedAt: now(),
-    };
-    await persistence.putReservation(updated);
-    return updated;
+    });
   };
 
   const commitStockReservation = (id: string, orderId: string) =>
@@ -259,14 +341,49 @@ export const createInventoryService = (
   const releaseStockReservation = (id: string, reason: string) =>
     transitionReservation(id, "released", { reason });
 
+  const associateStockReservation = async (
+    id: string,
+    orderId: string,
+  ): Promise<ProductStockReservationDocument> => {
+    const reservation = await persistence.getReservation(id);
+    if (!reservation) throw new Error(`RESERVATION_NOT_FOUND: ${id}`);
+    if (reservation.orderId && reservation.orderId !== orderId) {
+      throw new Error(`RESERVATION_ORDER_CONFLICT: ${id}`);
+    }
+    if (reservation.orderId === orderId) return reservation;
+    if (reservation.state !== "pending") {
+      throw new Error(`RESERVATION_STATE_CONFLICT: ${id}`);
+    }
+    return persistence.putReservation({
+      ...reservation,
+      orderId,
+      updatedAt: now(),
+    });
+  };
+
   const reconcileExpiredReservations = async (at: string): Promise<number> => {
     const reservations = await persistence.listPendingExpired(at);
+    let reconciled = 0;
     for (const reservation of reservations) {
+      if (reservation.state === "allocating") {
+        await compensateReservation(reservation._id, reservation.items);
+        await persistence.putReservation({
+          ...reservation,
+          state: "expired",
+          allocationProcessedSkuIds: undefined,
+          reason: "allocation-expired",
+          updatedAt: now(),
+        });
+        reconciled += 1;
+        continue;
+      }
+      if (reservation.orderId) continue;
       await transitionReservation(reservation._id, "expired", {
         reason: "expired",
       });
+      reconciled += 1;
     }
-    return reservations.length;
+    return reconciled;
   };
 
   const setInventory = async (
@@ -288,6 +405,9 @@ export const createInventoryService = (
       skuId,
       available,
       reserved: current?.reserved ?? 0,
+      ...(current?.reservationQuantities
+        ? { reservationQuantities: { ...current.reservationQuantities } }
+        : {}),
       updatedAt: now(),
     };
     await persistence.putInventory(document);
@@ -295,6 +415,7 @@ export const createInventoryService = (
   };
 
   return {
+    associateStockReservation,
     commitStockReservation,
     getInventory: (skuId: string) => persistence.getInventory(skuId),
     reconcileExpiredReservations,

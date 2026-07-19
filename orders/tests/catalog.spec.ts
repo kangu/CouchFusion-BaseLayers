@@ -106,10 +106,11 @@ describe('orders catalog helpers', () => {
       },
       now: '2026-05-30T10:00:00.000Z',
       idSuffix: 'abc123',
+      orderId: 'order:idempotency:checkout-1',
     })
 
     expect(result.purchase).toMatchObject({
-      _id: 'order:2026-05-30T10:00:00.000Z:abc123',
+      _id: 'order:idempotency:checkout-1',
       type: 'purchase',
       status: 'pending_confirmation',
       payment: {

@@ -14,6 +14,16 @@ SKUs, with checkout reservation semantics that can be consumed by orders.
 - Added compensating writes when a later SKU in a multi-SKU operation fails.
 - Added pending → committed, released, and expired transitions with idempotent
   replay and state-conflict rejection.
+- Added per-reservation inventory allocation ledgers plus transition claims and
+  per-SKU checkpoints, allowing commit/release to resume after a failed write
+  without applying an inventory mutation twice.
+- Persisted an `allocating` reservation before inventory mutation, with
+  per-SKU allocation checkpoints so interrupted allocation can resume safely.
+- Allowed a released or expired, unassociated reservation to restart with the
+  same idempotency key, making checkout retries safe after transient order
+  persistence failures.
+- Associated reservations with order IDs before order persistence and excluded
+  associated reservations from expiry reconciliation.
 - Added expiry reconciliation through the CouchDB reservation state/expiry view.
 - Added protected admin endpoints for setting available stock and reconciling
   expired reservations.

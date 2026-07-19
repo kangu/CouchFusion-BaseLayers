@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { ProductSkuInput } from "../../utils/commerce-documents";
+import type { ProductSchemaVersionDocument } from "../../types/schema";
+import ProductDynamicField from "./ProductDynamicField.vue";
 
 const props = defineProps<{
   modelValue: ProductSkuInput[];
+  schema: ProductSchemaVersionDocument;
+  issues?: Array<{ fieldId: string; message: string }>;
   disabled?: boolean;
 }>();
 
@@ -39,6 +44,24 @@ const addSku = () => {
 const removeSku = (index: number) => {
   emit("update:modelValue", props.modelValue.filter((_, skuIndex) => skuIndex !== index));
 };
+
+const skuPlacements = computed(() =>
+  props.schema.layout.categories.flatMap((category) =>
+    category.sections.flatMap((section) =>
+      section.placements.filter((placement) => placement.visible && placement.scope === "sku"),
+    ),
+  ),
+);
+
+const issueByField = computed(() =>
+  Object.fromEntries((props.issues ?? []).map((issue) => [issue.fieldId, issue.message])),
+);
+
+const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
+  const sku = props.modelValue[index];
+  if (!sku) return;
+  updateSku(index, { values: { ...sku.values, [fieldId]: value } });
+};
 </script>
 
 <template>
@@ -63,6 +86,17 @@ const removeSku = (index: number) => {
         <label><span>Price</span><input type="number" :value="sku.price" :disabled="disabled" @input="updateSku(index, { price: Number(($event.target as HTMLInputElement).value) })" /></label>
         <label><span>Currency</span><input :value="sku.currency" maxlength="3" :disabled="disabled" @input="updateSku(index, { currency: ($event.target as HTMLInputElement).value })" /></label>
         <button class="pe-remove" type="button" :disabled="disabled" :aria-label="`Remove ${sku.name}`" @click="removeSku(index)">×</button>
+        <div v-if="skuPlacements.length" class="pe-sku-dynamic">
+          <ProductDynamicField
+            v-for="placement in skuPlacements"
+            :key="placement.id"
+            :model-value="sku.values[placement.fieldId]"
+            :definition="{ ...schema.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
+            :disabled="disabled"
+            :issue="issueByField[placement.fieldId]"
+            @update:model-value="updateSkuValue(index, placement.fieldId, $event)"
+          />
+        </div>
       </article>
       <p v-if="!modelValue.length" class="pe-empty">No variants yet. Add the first sellable SKU.</p>
     </div>
@@ -77,6 +111,7 @@ const removeSku = (index: number) => {
 .pe-sku-editor button { border: 1px solid #29241f; background: #29241f; color: #fffaf1; padding: .6rem .85rem; font: 700 .72rem/1 "IBM Plex Sans", sans-serif; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
 .pe-sku-table { display: grid; }
 .pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr .7fr .55fr 2.5rem; gap: .75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid #ebe5dc; }
+.pe-sku-dynamic { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; padding-top: .5rem; }
 .pe-sku-row label { display: grid; gap: .35rem; }
 .pe-sku-row label span { color: #807568; font: 700 .62rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .pe-sku-row input { min-width: 0; border: 0; border-bottom: 1px solid #cfc5b8; background: transparent; padding: .4rem 0; color: #211d19; font: 500 .85rem/1.2 "IBM Plex Sans", sans-serif; }

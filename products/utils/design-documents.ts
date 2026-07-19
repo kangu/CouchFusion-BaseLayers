@@ -13,6 +13,9 @@ export const productsDesignDocument: CouchDBDesignDocument = {
     products_by_slug: {
       map: `function (doc) { if (doc.type === 'product' && doc.slug) emit(doc.slug, null); }`,
     },
+    products_by_legacy_alias: {
+      map: `function (doc) { if (doc.type === 'product' && Array.isArray(doc.legacyAliases)) doc.legacyAliases.forEach(function (alias) { emit(alias, null); }); }`,
+    },
     products_by_category: {
       map: `function (doc) { if (doc.type === 'product' && Array.isArray(doc.categoryIds)) doc.categoryIds.forEach(function (id) { emit([id, doc.updatedAt, doc._id], null); }); }`,
     },

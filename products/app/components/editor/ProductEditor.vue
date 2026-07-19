@@ -31,6 +31,24 @@ const issueByField = computed(() =>
 
 const updateDynamicValue = (fieldId: string, value: unknown) =>
   update({ values: { ...props.modelValue.values, [fieldId]: value } });
+
+const skuPlacements = computed(() =>
+  props.schema.layout.categories.flatMap((category) =>
+    category.sections.flatMap((section) =>
+      section.placements.filter((placement) => placement.visible && placement.scope === "sku"),
+    ),
+  ),
+);
+
+const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
+  if (!props.modelValue.simpleSku) return;
+  update({
+    simpleSku: {
+      ...props.modelValue.simpleSku,
+      values: { ...props.modelValue.simpleSku.values, [fieldId]: value },
+    },
+  });
+};
 </script>
 
 <template>
@@ -94,12 +112,26 @@ const updateDynamicValue = (fieldId: string, value: unknown) =>
               <label><span>Price</span><input type="number" :value="modelValue.simpleSku.price" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, price: Number(($event.target as HTMLInputElement).value) } })" /></label>
               <label><span>Currency</span><input :value="modelValue.simpleSku.currency" maxlength="3" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, currency: ($event.target as HTMLInputElement).value } })" /></label>
             </div>
+            <div v-if="modelValue.simpleSku && skuPlacements.length" class="pe-fields-grid pe-sku-dynamic-fields">
+              <ProductDynamicField
+                v-for="placement in skuPlacements"
+                :key="placement.id"
+                :class="`pe-width-${placement.width}`"
+                :model-value="modelValue.simpleSku.values[placement.fieldId]"
+                :definition="{ ...schema.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
+                :disabled="disabled"
+                :issue="issueByField[placement.fieldId]"
+                @update:model-value="updateSimpleSkuValue(placement.fieldId, $event)"
+              />
+            </div>
           </div>
         </section>
 
         <ProductSkuEditor
           v-else
           :model-value="modelValue.skus"
+          :schema="schema"
+          :issues="issues"
           :disabled="disabled"
           @update:model-value="update({ skus: $event })"
         />

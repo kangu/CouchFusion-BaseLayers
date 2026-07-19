@@ -18,7 +18,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 ## Public API / Exports
 
 - Alias: `#database` — import via `#database/utils/couchdb`, `#database/utils/couch-config`.
-- Auto-imported utils (Nuxt `imports` resolves `utils/`): `couchDBRequest`, `testDatabaseConnection`, `createDatabase`, `getDefaultDatabaseSecurity`, `setDatabaseSecurity`, `getDocument`, `getDocumentWithAttachments`, `getView`, `getAllDocs`, `createUser`, `putDocument`, `deleteDocument`, `bulkDocs`, `createOrUpdateDesignDocument`, `initializeDatabase`, `authenticate`, `getSession`, `generateAuthSessionCookie`, `verifyAuthSessionValue`, `putAttachment`, `getAttachment`, `deleteAttachment`, `logout`, `validateCouchDBEnvironment`.
+- Auto-imported utils (Nuxt `imports` resolves `utils/`): `couchDBRequest`, `testDatabaseConnection`, `createDatabase`, `getDefaultDatabaseSecurity`, `setDatabaseSecurity`, `getDocument`, `getDocumentWithAttachments`, `getView`, `getAllDocs`, `createUser`, `putDocument`, `deleteDocument`, `bulkDocs`, `assertBulkDocsSuccess`, `createOrUpdateDesignDocument`, `initializeDatabase`, `authenticate`, `getSession`, `generateAuthSessionCookie`, `verifyAuthSessionValue`, `putAttachment`, `getAttachment`, `deleteAttachment`, `logout`, `validateCouchDBEnvironment`.
 - `_config` reader (`utils/couch-config.ts`): `parseCouchConfigString`, `normalizeCouchEnvSlug`, `buildCouchEnvSection` (`cf_env_<slug>`), `resolveRuntimeAppSlug`, `readCouchConfigValue`, `readCouchConfigValues`, `writeCouchConfigValue`.
 - Types: `CouchDBDocument`, `CouchDBDesignDocument`, `CouchDBView`, `CouchDBViewResponse`, `CouchDBUserDocument`, `CouchDBSessionResponse`, `CouchDBAttachment`, `CouchDBDatabaseInfo`, `CouchDBSecurityObject`, etc.
 - Server endpoints under `/api/datasync/*`.
@@ -32,6 +32,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - Keep spec files colocated with source (`*.spec.ts`).
 - Never import from a consuming app into this layer.
 - Don't duplicate CouchDB client logic in other layers — extend this one.
+- `bulkDocs` rejects both HTTP-level failures and per-document error entries from successful `_bulk_docs` responses; never treat HTTP 201 alone as an atomic batch success.
 
 ## Dependencies
 

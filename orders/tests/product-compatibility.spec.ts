@@ -30,8 +30,11 @@ describe("legacy product compatibility routes", () => {
     );
     expect(source).toContain("getOrdersProductsClient");
     expect(source).toContain("reserveStock");
+    expect(source).toContain("associateStockReservation");
     expect(source).toContain("commitStockReservation");
     expect(source).toContain("releaseStockReservation");
+    expect(source).toContain("idempotency-key");
+    expect(source).toContain("inventoryReservationId");
     expect(source).not.toContain("listProductDocuments");
     expect(source).not.toContain("updatedProducts");
   });

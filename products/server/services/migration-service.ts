@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import {
   bulkDocs,
+  getAllDocs,
   getDocument,
-  getView,
   putDocument,
 } from "#database/utils/couchdb";
 import type {
@@ -41,8 +41,9 @@ export interface LegacyProductSource {
 export interface MigrationPersistence {
   listLegacyProducts(sourceDatabase: string): Promise<LegacyProductSource>;
   getMigration(id: string): Promise<ProductMigrationDocument | null>;
-  putMigration(document: ProductMigrationDocument): Promise<void>;
+  putMigration(document: ProductMigrationDocument): Promise<ProductMigrationDocument>;
   hasDocument(id: string): Promise<boolean>;
+  getCatalogDocument(id: string): Promise<MigrationCatalogDocument | null>;
   putDocuments(documents: MigrationCatalogDocument[]): Promise<void>;
 }
 
@@ -83,30 +84,47 @@ const isLegacyProduct = (value: unknown): value is LegacyOrdersProductDocument =
 
 const couchMigrationPersistence: MigrationPersistence = {
   listLegacyProducts: async (sourceDatabase) => {
-    const response = await getView(
-      sourceDatabase,
-      "orders",
-      "products_by_sort_order",
-      { include_docs: true, update_seq: true },
+    const documents: LegacyOrdersProductDocument[] = [];
+    let startkey: string | undefined;
+    let sourceRevision = "unknown";
+    do {
+      const response = await getAllDocs(sourceDatabase, {
+        include_docs: true,
+        update_seq: true,
+        limit: 251,
+        ...(startkey ? { startkey, skip: 1 } : {}),
+      });
+      if (!response) {
+        throw new Error(`LEGACY_SOURCE_UNAVAILABLE: ${sourceDatabase}`);
+      }
+      const rows = response?.rows ?? [];
+      const pageRows = rows.slice(0, 250);
+      documents.push(...pageRows.map((row) => row.doc).filter(isLegacyProduct));
+      sourceRevision = String(response?.update_seq ?? sourceRevision);
+      startkey = rows.length > 250
+        ? String(pageRows.at(-1)?.key ?? "")
+        : undefined;
+    } while (startkey);
+    documents.sort((left, right) =>
+      left.sortOrder - right.sortOrder || left.name.localeCompare(right.name),
     );
-    const documents = (response?.rows ?? [])
-      .map((row) => row.doc)
-      .filter(isLegacyProduct);
     return {
       documents,
-      sourceRevision: String(
-        response?.update_seq ??
-          documents.map((document) => document._rev ?? document._id).join("|"),
-      ),
+      sourceRevision: sourceRevision === "unknown"
+        ? documents.map((document) => document._rev ?? document._id).join("|")
+        : sourceRevision,
     };
   },
   getMigration: async (id) =>
     getDocument<ProductMigrationDocument>(getProductsDatabaseName(), id),
   putMigration: async (document) => {
-    await putDocument(getProductsDatabaseName(), document);
+    const result = await putDocument(getProductsDatabaseName(), document);
+    return { ...document, ...(result.rev ? { _rev: result.rev } : {}) };
   },
   hasDocument: async (id) =>
     Boolean(await getDocument(getProductsDatabaseName(), id)),
+  getCatalogDocument: async (id) =>
+    getDocument<MigrationCatalogDocument>(getProductsDatabaseName(), id),
   putDocuments: async (documents) => {
     await bulkDocs(getProductsDatabaseName(), documents);
   },
@@ -197,10 +215,10 @@ export const createMigrationService = (
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
     };
-    await persistence.putMigration(job);
+    const savedJob = await persistence.putMigration(job);
     return {
       jobId: id,
-      state: job.state,
+      state: savedJob.state,
       sourceSignature: discovery.sourceSignature,
       sourceCount: discovery.count,
       created: 0,
@@ -208,7 +226,7 @@ export const createMigrationService = (
       failed: 0,
       createdByType: {},
       stockParity: true,
-      warnings: job.warnings,
+      warnings: savedJob.warnings,
       errors: [],
     };
   };
@@ -252,12 +270,12 @@ export const createMigrationService = (
       }
     };
 
-    const running: ProductMigrationDocument = {
+    let running: ProductMigrationDocument = {
       ...job,
       state: "running",
       updatedAt: now(),
     };
-    await persistence.putMigration(running);
+    running = await persistence.putMigration(running);
 
     try {
       await persistNew(createLegacyCatalogScaffold(job.appSlug, job.createdAt));
@@ -282,20 +300,70 @@ export const createMigrationService = (
         running.created = job.created + created;
         running.skipped = job.skipped + skipped;
         running.updatedAt = now();
-        await persistence.putMigration(running);
+        running = await persistence.putMigration(running);
       }
 
-      running.state = "completed";
-      running.updatedAt = now();
-      await persistence.putMigration(running);
       const sourceStock = source.documents.reduce(
         (sum, document) => sum + Math.max(0, Math.trunc(document.stock)),
         0,
       );
-      const mappedStock = source.documents.reduce(
-        (sum, document) => sum + Math.max(0, Math.trunc(document.stock)),
-        0,
-      );
+      let mappedStock = 0;
+      for (const legacy of source.documents) {
+        const mapped = mapLegacyOrdersProduct(
+          job.appSlug,
+          legacy,
+          slugs.get(legacy._id)!,
+          running.updatedAt,
+        );
+        const persisted = await Promise.all([
+          persistence.getCatalogDocument(mapped.product._id),
+          persistence.getCatalogDocument(mapped.sku._id),
+          persistence.getCatalogDocument(mapped.inventory._id),
+        ]);
+        if (persisted.some((document) => !document)) {
+          throw new Error(`MIGRATION_PARITY_FAILED: ${legacy._id}`);
+        }
+        const [product, sku, inventory] = persisted as [
+          ProductDocument,
+          ProductSkuDocument,
+          ProductInventoryDocument,
+        ];
+        const productParity =
+          product.productTypeId === mapped.product.productTypeId &&
+          product.commerceMode === mapped.product.commerceMode &&
+          product.name === mapped.product.name &&
+          product.slug === mapped.product.slug &&
+          product.status === mapped.product.status &&
+          JSON.stringify(product.values) === JSON.stringify(mapped.product.values) &&
+          JSON.stringify(product.legacyAliases) === JSON.stringify(mapped.product.legacyAliases);
+        const skuParity =
+          sku.productId === mapped.sku.productId &&
+          sku.code === mapped.sku.code &&
+          sku.name === mapped.sku.name &&
+          sku.status === mapped.sku.status &&
+          sku.price === mapped.sku.price &&
+          sku.currency === mapped.sku.currency &&
+          sku.isDefault === mapped.sku.isDefault &&
+          JSON.stringify(sku.values) === JSON.stringify(mapped.sku.values) &&
+          JSON.stringify(sku.legacyAliases) === JSON.stringify(mapped.sku.legacyAliases);
+        const inventoryParity =
+          inventory.skuId === mapped.inventory.skuId &&
+          inventory.available === mapped.inventory.available &&
+          inventory.reserved === mapped.inventory.reserved;
+        if (!productParity || !skuParity || !inventoryParity) {
+          throw new Error(`MIGRATION_PARITY_FAILED: ${legacy._id}`);
+        }
+        mappedStock += Math.max(
+          0,
+          Math.trunc(inventory.available),
+        );
+      }
+      if (sourceStock !== mappedStock) {
+        throw new Error("MIGRATION_STOCK_PARITY_FAILED");
+      }
+      running.state = "completed";
+      running.updatedAt = now();
+      running = await persistence.putMigration(running);
       return {
         jobId,
         state: running.state,
@@ -305,7 +373,7 @@ export const createMigrationService = (
         skipped,
         failed: 0,
         createdByType,
-        stockParity: sourceStock === mappedStock,
+        stockParity: true,
         warnings: running.warnings,
         errors: running.errors,
       };
@@ -318,7 +386,7 @@ export const createMigrationService = (
         message: error instanceof Error ? error.message : String(error),
       });
       running.updatedAt = now();
-      await persistence.putMigration(running);
+      running = await persistence.putMigration(running);
       throw error;
     }
   };

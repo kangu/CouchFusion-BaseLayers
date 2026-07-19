@@ -91,6 +91,8 @@ const createPersistence = () => {
     getFragments: async () => [structuredClone(fragment)],
     getDefinitions: async () => [structuredClone(field)],
     getNextSchemaVersion: async () => 1,
+    getPublishedSchema: async () => null,
+    hasProducts: async () => false,
     putSchemaVersion: async (document) => {
       writes.push(structuredClone(document));
       return { id: document._id, rev: "1-version" };
@@ -145,6 +147,36 @@ describe("schema publication", () => {
     await expect(
       service.publishProductSchema("standard", "1-stale", "radu"),
     ).rejects.toThrow("SCHEMA_CONFLICT");
+    expect(writes).toHaveLength(0);
+  });
+
+  it("rejects changing commerce mode after products exist", async () => {
+    const { persistence, writes } = createPersistence();
+    persistence.getProductType = async () => ({
+      ...structuredClone(productType),
+      commerceMode: "variant",
+      publishedVersion: 1,
+    });
+    persistence.getPublishedSchema = async () => ({
+      _id: "product_schema_version:standard:1",
+      type: "product_schema_version",
+      productTypeId: "standard",
+      version: 1,
+      commerceMode: "simple",
+      layout: { categories: [] },
+      definitions: {},
+      publishedBy: "radu",
+      publishedAt: now,
+    });
+    persistence.hasProducts = async () => true;
+    const service = createSchemaService(persistence, {
+      availableRendererIds: ["core:text"],
+      now: () => now,
+    });
+
+    await expect(
+      service.publishProductSchema("standard", "2-current", "radu"),
+    ).rejects.toThrow("COMMERCE_MODE_MIGRATION_REQUIRED");
     expect(writes).toHaveLength(0);
   });
 });

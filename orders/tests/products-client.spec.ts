@@ -62,7 +62,7 @@ describe("orders products client", () => {
     };
 
     expect(mapProductAggregateToLegacy(aggregate, inventory)).toMatchObject({
-      _id: "product:legacy:old",
+      _id: "product:old",
       _rev: "2-product",
       type: "orders_product",
       slug: "bracelet",

@@ -54,6 +54,7 @@ export interface CatalogPersistence {
     version: number,
   ): Promise<ProductSchemaVersionDocument | null>;
   findProductBySlug(slug: string): Promise<ProductDocument | null>;
+  findProductByAlias(alias: string): Promise<ProductDocument | null>;
   findSkuByCode(code: string): Promise<ProductSkuDocument | null>;
   putDocuments(
     documents: Array<ProductDocument | ProductSkuDocument>,
@@ -68,6 +69,58 @@ export class ProductValidationError extends Error {
     super("Product validation failed");
   }
 }
+
+const invalidInput = (field: string): never => {
+  throw new Error(`INVALID_PRODUCT_INPUT: ${field}`);
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === "object" && !Array.isArray(value));
+
+const assertStatus = (value: unknown, field: string): void => {
+  if (value !== "draft" && value !== "active" && value !== "archived") {
+    invalidInput(field);
+  }
+};
+
+const assertSkuInput = (sku: ProductSkuInput, field: string): void => {
+  if (!isRecord(sku)) invalidInput(field);
+  if (typeof sku.code !== "string" || !sku.code.trim()) invalidInput(`${field}.code`);
+  if (typeof sku.name !== "string" || !sku.name.trim()) invalidInput(`${field}.name`);
+  assertStatus(sku.status, `${field}.status`);
+  if (typeof sku.price !== "number" || !Number.isFinite(sku.price) || sku.price < 0) {
+    invalidInput(`${field}.price`);
+  }
+  if (
+    typeof sku.currency !== "string" ||
+    !/^[A-Z]{3}$/.test(sku.currency.trim().toUpperCase())
+  ) {
+    invalidInput(`${field}.currency`);
+  }
+  if (!isRecord(sku.values)) invalidInput(`${field}.values`);
+};
+
+const assertSaveProductInput = (input: SaveProductInput): void => {
+  if (!isRecord(input)) invalidInput("body");
+  for (const field of ["id", "productTypeId", "name", "slug"] as const) {
+    if (typeof input[field] !== "string" || !input[field].trim()) invalidInput(field);
+  }
+  assertStatus(input.status, "status");
+  if (input.commerceMode !== "simple" && input.commerceMode !== "variant") {
+    invalidInput("commerceMode");
+  }
+  if (!Array.isArray(input.categoryIds) || input.categoryIds.some((id) => typeof id !== "string")) {
+    invalidInput("categoryIds");
+  }
+  if (!isRecord(input.values)) invalidInput("values");
+  if (!Array.isArray(input.skus)) invalidInput("skus");
+  if (input.commerceMode === "simple") {
+    if (!input.simpleSku) invalidInput("simpleSku");
+    assertSkuInput(input.simpleSku!, "simpleSku");
+  } else {
+    input.skus.forEach((sku, index) => assertSkuInput(sku, `skus.${index}`));
+  }
+};
 
 const isProductDocument = (value: unknown): value is ProductDocument =>
   Boolean(
@@ -87,7 +140,7 @@ const firstViewDocument = <T>(
   rows: Array<{ doc?: CouchDBDocument }> | undefined,
   predicate: (value: unknown) => value is T,
 ): T | null => {
-  const document = rows?.map((row) => row.doc).find(predicate);
+  const document = rows?.map((row) => row.doc).find(predicate) as T | undefined;
   return document ?? null;
 };
 
@@ -147,6 +200,15 @@ const couchCatalogPersistence: CatalogPersistence = {
       "products",
       "products_by_slug",
       { key: slug, include_docs: true, limit: 1 },
+    );
+    return firstViewDocument(response?.rows, isProductDocument);
+  },
+  findProductByAlias: async (alias) => {
+    const response = await getView(
+      getProductsDatabaseName(),
+      "products",
+      "products_by_legacy_alias",
+      { key: alias, include_docs: true, limit: 1 },
     );
     return firstViewDocument(response?.rows, isProductDocument);
   },
@@ -213,14 +275,40 @@ const toDefinition = (
     (snapshot.scope === "both" || snapshot.scope === scope),
 });
 
+const effectiveDefinitions = (
+  schema: ProductSchemaVersionDocument,
+  scope: "product" | "sku",
+): ProductFieldDefinitionDocument[] => {
+  const placements = (schema.layout?.categories ?? []).flatMap((category) =>
+    category.sections.flatMap((section) => section.placements),
+  );
+  if (!placements.length) {
+    return Object.values(schema.definitions)
+      .filter((definition) => definition.status !== "archived")
+      .map((definition) => toDefinition(definition, scope));
+  }
+
+  const byField = new Map<string, ProductFieldDefinitionDocument>();
+  for (const placement of placements) {
+    if (!placement.visible || placement.scope !== scope) continue;
+    const snapshot = schema.definitions[placement.fieldId];
+    if (!snapshot || snapshot.status === "archived") continue;
+    byField.set(placement.fieldId, {
+      ...toDefinition(snapshot, scope),
+      scope,
+      required: placement.required ?? snapshot.required,
+      helpText: placement.helpText ?? snapshot.helpText,
+    });
+  }
+  return Array.from(byField.values());
+};
+
 const validateValues = (
   schema: ProductSchemaVersionDocument,
   values: Record<string, unknown>,
   scope: "product" | "sku",
 ): Record<string, unknown> => {
-  const definitions = Object.values(schema.definitions)
-    .filter((definition) => definition.status === "active")
-    .map((definition) => toDefinition(definition, scope));
+  const definitions = effectiveDefinitions(schema, scope);
   const result = validateDynamicValues(definitions, values, scope);
   if (!result.valid) {
     throw new ProductValidationError(result.issues);
@@ -258,12 +346,8 @@ const publicValues = (
   scope: "product" | "sku",
 ): Record<string, unknown> => {
   const allowed = new Set(
-    Object.values(schema.definitions)
-      .filter(
-        (definition) =>
-          definition.public &&
-          (definition.scope === "both" || definition.scope === scope),
-      )
+    effectiveDefinitions(schema, scope)
+      .filter((definition) => definition.public)
       .map((definition) => definition.id),
   );
 
@@ -311,9 +395,10 @@ export const createCatalogService = (
     id: string,
   ): Promise<ProductAggregate | null> => {
     const documentId = id.startsWith("product:") ? id : `product:${id}`;
-    const product = await persistence.getProduct(documentId);
+    const product = await persistence.getProduct(documentId)
+      ?? await persistence.findProductByAlias(id);
     if (!product) return null;
-    const skus = await persistence.getSkus(documentId);
+    const skus = await persistence.getSkus(product._id);
     return { product, skus };
   };
 
@@ -366,6 +451,7 @@ export const createCatalogService = (
     actor: string,
   ): Promise<ProductAggregate> => {
     void actor;
+    assertSaveProductInput(input);
     const documentId = `product:${input.id}`;
     const [existingProduct, schema] = await Promise.all([
       persistence.getProduct(documentId),
@@ -438,6 +524,7 @@ export const createCatalogService = (
     actor: string,
   ): Promise<ProductSkuDocument> => {
     void actor;
+    assertSkuInput(input, "sku");
     const aggregate = await getProductAggregate(productId);
     if (!aggregate) {
       throw new Error(`PRODUCT_NOT_FOUND: ${productId}`);

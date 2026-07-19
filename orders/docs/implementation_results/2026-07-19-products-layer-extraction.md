@@ -24,6 +24,8 @@ Cash-on-delivery checkout now:
 4. Writes only the purchase document to `<dbLoginPrefix>-orders`.
 5. Commits the reservation after persistence, or releases it when persistence fails.
 
+Callers may provide `Idempotency-Key`. The resulting order ID is deterministic, and the persisted order records both the key and inventory reservation ID. A retry returns the same order and resumes an interrupted reservation commit instead of creating another purchase.
+
 The orders design document now contains purchase-only views. Existing flat products are retained in old databases for migration/audit purposes but are no longer read or updated by orders runtime paths.
 
 ## Repository boundary
@@ -32,5 +34,5 @@ No consuming application repository was modified. Each application repository sh
 
 ## Verification
 
-- `bunx vitest --config vitest.config.ts orders/tests products/tests` — 26 files, 64 tests passed.
+- `bunx vitest --config vitest.config.ts products/tests orders/tests` — 28 files, 79 tests passed.
 - The isolated Nuxt consumer fixture was switched through the orders layer and built successfully (client, SSR, and Nitro), including both canonical products routes and legacy orders compatibility routes.

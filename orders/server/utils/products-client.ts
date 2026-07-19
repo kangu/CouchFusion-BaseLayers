@@ -1,5 +1,5 @@
 import type { ProductInventoryDocument } from '#products/app/types/products'
-import { setHeader } from 'h3'
+import { setHeader, type H3Event } from 'h3'
 import type { ProductAggregate } from '#products/app/utils/commerce-documents'
 import {
   createCatalogService,
@@ -36,9 +36,10 @@ export const mapProductAggregateToLegacy = (
   const image = imageValue && typeof imageValue === 'object'
     ? imageValue as { url?: unknown, transforms?: unknown }
     : null
+  const legacyId = product.legacyAliases?.find((alias) => alias.startsWith('product:'))
 
   return {
-    _id: product._id,
+    _id: legacyId ?? product._id,
     ...(product._rev ? { _rev: product._rev } : {}),
     ...(defaultSku ? { skuId: defaultSku._id } : {}),
     ...(defaultSku ? { skuCode: defaultSku.code } : {}),
@@ -162,7 +163,7 @@ export const createOrdersProductsClient = (
     const normalized = existing
       ? {
           ...normalizedInput,
-          _id: existing._id,
+          _id: existingAggregate!.product._id,
           ...(existing._rev ? { _rev: existing._rev } : {}),
           createdAt: existing.createdAt,
         }
@@ -188,6 +189,7 @@ export const createOrdersProductsClient = (
   }
 
   return {
+    associateStockReservation: inventory.associateStockReservation,
     archiveLegacyProduct: async (id: string, actor: string) => {
       const aggregate = await catalog.getProductAggregate(id)
       if (!aggregate) return null
@@ -212,7 +214,7 @@ export const createOrdersProductsClient = (
 export const getOrdersProductsClient = () => createOrdersProductsClient()
 
 export const setProductsCompatibilityHeaders = (
-  event: any,
+  event: H3Event,
   replacement: string,
 ) => {
   setHeader(event, 'Deprecation', 'true')

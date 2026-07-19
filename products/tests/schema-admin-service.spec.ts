@@ -20,7 +20,7 @@ const createPersistence = () => {
     get: async (id) => documents.get(id) ?? null,
     put: async (document) => {
       documents.set(document._id, structuredClone(document));
-      return { id: document._id, rev: "1-created" };
+      return { id: document._id, rev: document._rev ? "2-updated" : "1-created" };
     },
   };
   return { documents, persistence };
@@ -86,12 +86,12 @@ describe("schema admin service", () => {
 
     const updated = await service.saveProductType({
       ...existing,
-      _rev: "1-existing",
+      _rev: "1-created",
       name: "Standard updated",
     });
 
     expect(updated).toMatchObject({
-      _rev: "1-existing",
+      _rev: "2-updated",
       createdAt: now,
       updatedAt: now,
       name: "Standard updated",

@@ -53,7 +53,8 @@ export const assertProductsCapability = async (
   }
 
   const session = await getSession({ authSessionCookie: sessionToken });
-  const roles = Array.isArray(session?.userCtx?.roles)
+  if (!session) throw notFound();
+  const roles = Array.isArray(session.userCtx?.roles)
     ? session.userCtx.roles
     : [];
   const runtimeConfig = useRuntimeConfig();

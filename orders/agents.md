@@ -59,6 +59,7 @@ cd apps/bitvocation && nuxt typecheck   # or any other consumer
 ## Gotchas / Pitfalls
 - No `package.json` exists in this layer — version/peer info is implicit. Add one if standalone tooling is needed.
 - Cash-on-delivery reserves products-layer inventory before persisting the purchase snapshot. A failed purchase write releases the reservation; committed purchases consume reserved stock.
+- Retry-safe checkout callers send a stable `Idempotency-Key`; orders persist the key and reservation ID so interrupted commits can resume without a second order or stock deduction.
 - `getOrdersDatabaseName()` calls `useRuntimeConfig()` — must run inside Nitro request context, not at module load.
 - Admin-label settings remain stored in the orders CouchDB database.
 - Public `/api/store/products/:slug` does no role check — ensure no sensitive fields leak into the product doc shape.

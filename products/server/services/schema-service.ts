@@ -25,6 +25,11 @@ export interface SchemaPersistence {
   getFragments(ids: string[]): Promise<ProductFormFragmentDocument[]>;
   getDefinitions(): Promise<ProductFieldDefinitionDocument[]>;
   getNextSchemaVersion(productTypeId: string): Promise<number>;
+  getPublishedSchema(
+    productTypeId: string,
+    version: number,
+  ): Promise<ProductSchemaVersionDocument | null>;
+  hasProducts(productTypeId: string): Promise<boolean>;
   putSchemaVersion(
     document: ProductSchemaVersionDocument,
   ): Promise<SchemaWriteResult>;
@@ -75,7 +80,7 @@ const couchSchemaPersistence: SchemaPersistence = {
         include_docs: true,
       },
     );
-    return (response.rows ?? [])
+    return (response?.rows ?? [])
       .map((row) => row.doc)
       .filter(isFieldDefinition);
   },
@@ -91,8 +96,26 @@ const couchSchemaPersistence: SchemaPersistence = {
         limit: 1,
       },
     );
-    const latest = response.rows?.[0]?.key?.[1];
+    const latest = response?.rows?.[0]?.key?.[1];
     return typeof latest === "number" ? latest + 1 : 1;
+  },
+  getPublishedSchema: async (productTypeId, version) =>
+    getDocument<ProductSchemaVersionDocument>(
+      getProductsDatabaseName(),
+      `product_schema_version:${productTypeId}:${version}`,
+    ),
+  hasProducts: async (productTypeId) => {
+    const response = await getView(
+      getProductsDatabaseName(),
+      "products",
+      "products_by_type",
+      {
+        startkey: [productTypeId],
+        endkey: [productTypeId, {}],
+        limit: 1,
+      },
+    );
+    return Boolean(response?.rows?.length);
   },
   putSchemaVersion: async (document) =>
     (await putDocument(
@@ -125,6 +148,20 @@ export const createSchemaService = (
     }
     if (productType._rev !== expectedRevision) {
       throw new Error(`SCHEMA_CONFLICT: ${typeId}`);
+    }
+
+    if (productType.publishedVersion) {
+      const [published, hasProducts] = await Promise.all([
+        persistence.getPublishedSchema(typeId, productType.publishedVersion),
+        persistence.hasProducts(typeId),
+      ]);
+      if (
+        hasProducts &&
+        published &&
+        published.commerceMode !== productType.commerceMode
+      ) {
+        throw new Error(`COMMERCE_MODE_MIGRATION_REQUIRED: ${typeId}`);
+      }
     }
 
     const [fragments, definitions, version] = await Promise.all([

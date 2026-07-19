@@ -20,12 +20,17 @@ The products layer owns schema-driven product and SKU catalogs, storefront categ
   `runtimeConfig.products.rendererIds`; register their Vue components through
   `registerProductRenderer` on the client.
 - Add tests before production behavior and run them with `bunx vitest --config vitest.config.ts products/tests/...` from the layers repository.
+- Consumers are separate Git repositories. Adopt and verify one consumer at a time; never batch-write across repositories.
+- If `orders` is consumed, it already extends this layer. Configure `runtimeConfig.orders.productsTypeId` only while legacy write adapters remain in use.
+- Application environment values stored in CouchDB `_config` use flat entries in `cf_env_<app-slug>`; products does not introduce nested `_config` values.
 
 ## Documentation
 
 - Design: `docs/superpowers/specs/2026-07-19-products-layer-design.md`
 - Implementation plan: `docs/superpowers/plans/2026-07-19-products-layer-implementation.md`
 - Task results: `docs/implementation_results/`
+- Setup/API guide: `docs/README.md`
+- Per-repository rollout: `docs/consumer-adoption-checklist.md`
 
 ## Admin workspace surface
 
@@ -38,3 +43,11 @@ The products layer owns schema-driven product and SKU catalogs, storefront categ
 
 The default page middleware requires `admin`, while all writes remain protected
 by server-side products capabilities.
+
+## Compatibility and release verification
+
+- Canonical public APIs are `/api/products/**`; canonical editing APIs are `/api/admin/products/**`.
+- `/api/store/products/**` and `/api/orders/products/**` belong to the orders compatibility boundary and must carry deprecation metadata/headers.
+- Schema edits require explicit publication and create immutable resolved versions.
+- Migration is dry-run gated, source-signature protected, deterministic, checkpointed, and restartable.
+- Before completion run the products+orders Vitest suites and build `tests/fixtures/consumer` with the auth layer's required fixture environment values.

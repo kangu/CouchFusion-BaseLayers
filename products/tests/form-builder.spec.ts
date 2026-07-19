@@ -128,4 +128,29 @@ describe("ProductFormBuilder", () => {
     });
     expect(wrapper.get('[data-testid="add-category"]').attributes("disabled")).toBeDefined();
   });
+
+  it("edits visual category labels and placement behavior", async () => {
+    const source = layout();
+    source.categories[0]!.sections[0]!.placements.push({
+      id: "placement-name",
+      fieldId: "field-name",
+      scope: "product",
+      width: "full",
+      visible: true,
+    });
+    const wrapper = mount(ProductFormBuilder, {
+      props: { modelValue: source, definitions: [field] },
+    });
+
+    await wrapper.get('[data-testid="category-title-category-1"]').setValue("Commerce");
+    expect(wrapper.emitted("update:modelValue")?.at(-1)?.[0]).toMatchObject({
+      categories: [{ title: "Commerce" }],
+    });
+    await wrapper.setProps({
+      modelValue: wrapper.emitted("update:modelValue")?.at(-1)?.[0] as ProductFormLayout,
+    });
+    await wrapper.get('[data-testid="placement-required-placement-name"]').setValue(false);
+    const updated = wrapper.emitted("update:modelValue")?.at(-1)?.[0] as ProductFormLayout;
+    expect(updated.categories[0]?.sections[0]?.placements[0]?.required).toBe(false);
+  });
 });

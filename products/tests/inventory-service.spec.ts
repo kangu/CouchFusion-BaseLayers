@@ -26,15 +26,21 @@ const createPersistence = () => {
     },
     getReservation: async (id) => reservations.get(id) ?? null,
     putReservation: async (document) => {
-      reservations.set(document._id, {
+      const existing = reservations.get(document._id);
+      if (existing && existing._rev !== document._rev) throw new Error("conflict");
+      const saved = {
         ...structuredClone(document),
-        _rev: `${reservations.size + 1}-reservation`,
-      });
+        _rev: `${Number.parseInt(existing?._rev ?? "0", 10) + 1}-reservation`,
+      };
+      reservations.set(document._id, saved);
+      return saved;
     },
     listPendingExpired: async (at) =>
       Array.from(reservations.values()).filter(
         (reservation) =>
-          reservation.state === "pending" && reservation.expiresAt <= at,
+          (reservation.state === "allocating" ||
+            reservation.state === "pending") &&
+          reservation.expiresAt <= at,
       ),
   };
   inventory.set("sku-a", {
@@ -69,9 +75,33 @@ describe("inventory reservation service", () => {
     };
 
     const first = await service.reserveStock(request);
-    const second = await service.reserveStock(request);
+    const second = await service.reserveStock({
+      ...request,
+      expiresAt: "2026-07-19T22:00:00.000Z",
+    });
 
     expect(second._id).toBe(first._id);
+    expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 2 });
+  });
+
+  it("can restart a released reservation with the same idempotency key", async () => {
+    const { inventory, persistence } = createPersistence();
+    const service = createInventoryService(persistence, () => now);
+    const request = {
+      idempotencyKey: "checkout-retry-after-release",
+      items: [{ skuId: "sku-a", quantity: 2 }],
+      expiresAt: later,
+    };
+
+    const first = await service.reserveStock(request);
+    await service.releaseStockReservation(first._id, "order-write-failed");
+    const retried = await service.reserveStock(request);
+
+    expect(retried).toMatchObject({
+      _id: first._id,
+      state: "pending",
+      reason: undefined,
+    });
     expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 2 });
   });
 
@@ -91,7 +121,10 @@ describe("inventory reservation service", () => {
     ).rejects.toThrow("INSUFFICIENT_STOCK");
 
     expect(inventory.get("sku-a")).toMatchObject({ available: 10, reserved: 0 });
-    expect(reservations).toHaveLength(0);
+    expect(Array.from(reservations.values())[0]).toMatchObject({
+      state: "released",
+      reason: "allocation-failed",
+    });
   });
 
   it("retries revision conflicts at most three times", async () => {
@@ -147,5 +180,97 @@ describe("inventory reservation service", () => {
     expect(await service.reconcileExpiredReservations(now)).toBe(1);
     expect(inventory.get("sku-a")).toMatchObject({ available: 10, reserved: 0 });
     expect(reservations.get(reservation._id)?.state).toBe("expired");
+  });
+
+  it("resumes a transition after inventory changed but checkpoint persistence failed", async () => {
+    const { inventory, persistence } = createPersistence();
+    const service = createInventoryService(persistence, () => now);
+    const reservation = await service.reserveStock({
+      idempotencyKey: "checkout-resume",
+      items: [{ skuId: "sku-a", quantity: 2 }],
+      expiresAt: later,
+    });
+    const basePut = persistence.putReservation;
+    let writes = 0;
+    persistence.putReservation = async (document) => {
+      writes += 1;
+      if (writes === 2) throw new Error("checkpoint unavailable");
+      return basePut(document);
+    };
+
+    await expect(
+      service.commitStockReservation(reservation._id, "order-resume"),
+    ).rejects.toThrow("checkpoint unavailable");
+    expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 0 });
+
+    await service.commitStockReservation(reservation._id, "order-resume");
+    expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 0 });
+  });
+
+  it("resumes allocation after inventory changed but its checkpoint failed", async () => {
+    const { inventory, persistence } = createPersistence();
+    const basePut = persistence.putReservation;
+    let writes = 0;
+    persistence.putReservation = async (document) => {
+      writes += 1;
+      if (writes === 2) throw new Error("allocation checkpoint unavailable");
+      return basePut(document);
+    };
+    const service = createInventoryService(persistence, () => now);
+    const request = {
+      idempotencyKey: "checkout-allocation-resume",
+      items: [{ skuId: "sku-a", quantity: 2 }],
+      expiresAt: later,
+    };
+
+    await expect(service.reserveStock(request)).rejects.toThrow(
+      "allocation checkpoint unavailable",
+    );
+    expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 2 });
+
+    const reservation = await service.reserveStock(request);
+    expect(reservation.state).toBe("pending");
+    expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 2 });
+  });
+
+  it("compensates an expired allocation interrupted before its checkpoint", async () => {
+    const { inventory, persistence, reservations } = createPersistence();
+    const basePut = persistence.putReservation;
+    let writes = 0;
+    persistence.putReservation = async (document) => {
+      writes += 1;
+      if (writes === 2) throw new Error("allocation checkpoint unavailable");
+      return basePut(document);
+    };
+    const service = createInventoryService(persistence, () => now);
+
+    await expect(
+      service.reserveStock({
+        idempotencyKey: "checkout-expired-allocation",
+        items: [{ skuId: "sku-a", quantity: 2 }],
+        expiresAt: "2026-07-19T19:00:00.000Z",
+      }),
+    ).rejects.toThrow("allocation checkpoint unavailable");
+
+    expect(await service.reconcileExpiredReservations(now)).toBe(1);
+    expect(inventory.get("sku-a")).toMatchObject({ available: 10, reserved: 0 });
+    expect(Array.from(reservations.values())[0]).toMatchObject({
+      state: "expired",
+      reason: "allocation-expired",
+    });
+  });
+
+  it("does not expire stock already associated with a persisted order", async () => {
+    const { inventory, persistence } = createPersistence();
+    const service = createInventoryService(persistence, () => now);
+    const reservation = await service.reserveStock({
+      idempotencyKey: "checkout-associated",
+      items: [{ skuId: "sku-a", quantity: 2 }],
+      expiresAt: "2026-07-19T19:00:00.000Z",
+    });
+    await service.associateStockReservation(reservation._id, "order-associated");
+
+    expect(await service.reconcileExpiredReservations(now)).toBe(0);
+    expect(inventory.get("sku-a")).toMatchObject({ available: 8, reserved: 2 });
   });
 });

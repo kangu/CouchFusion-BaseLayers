@@ -50,6 +50,8 @@ export interface CashOnDeliveryPurchaseDocument {
   timestamp: string
   createdAt: string
   updatedAt: string
+  idempotencyKey?: string
+  inventoryReservationId?: string
   payment: {
     method: 'cash_on_delivery'
     status: 'pending_collection'
@@ -260,6 +262,7 @@ export interface CashOnDeliveryInput {
   }
   now?: string
   idSuffix?: string
+  orderId?: string
 }
 
 export const buildCashOnDeliveryPurchase = (
@@ -328,7 +331,7 @@ export const buildCashOnDeliveryPurchase = (
 
   return {
     purchase: {
-      _id: `order:${now}:${idSuffix}`,
+      _id: input.orderId ?? `order:${now}:${idSuffix}`,
       type: 'purchase',
       status: 'pending_confirmation',
       timestamp: now,

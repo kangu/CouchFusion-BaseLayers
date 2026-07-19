@@ -76,6 +76,8 @@ const createPersistence = () => {
     getSchema: async () => structuredClone(schema),
     findProductBySlug: async (slug) =>
       Array.from(products.values()).find((product) => product.slug === slug) ?? null,
+    findProductByAlias: async (alias) =>
+      Array.from(products.values()).find((product) => product.legacyAliases?.includes(alias)) ?? null,
     findSkuByCode: async (code) =>
       Array.from(skus.values()).find((sku) => sku.code === code) ?? null,
     putDocuments: async (documents) => {
@@ -160,6 +162,48 @@ describe("catalog service", () => {
       issues: [expect.objectContaining({ fieldId: "field-material" })],
     });
     expect(writes).toHaveLength(0);
+  });
+
+  it("validates fields from their published placement scope and overrides", async () => {
+    const { persistence } = createPersistence();
+    persistence.getPublishedSchema = async () => ({
+      ...structuredClone(schema),
+      layout: {
+        categories: [{
+          id: "content",
+          title: "Content",
+          description: "",
+          sections: [{
+            id: "product-only",
+            title: "Product",
+            description: "",
+            placements: [{
+              id: "material-product",
+              fieldId: "field-material",
+              scope: "product",
+              required: true,
+              width: "full",
+              visible: true,
+            }],
+          }],
+        }],
+      },
+      definitions: {
+        "field-material": {
+          ...structuredClone(schema.definitions["field-material"]!),
+          scope: "both",
+          required: false,
+        },
+      },
+    });
+    const service = createCatalogService(persistence, () => now);
+
+    await expect(
+      service.saveProduct(input({ values: {} }), undefined, "radu"),
+    ).rejects.toMatchObject({
+      issues: [expect.objectContaining({ fieldId: "field-material" })],
+    });
+    await expect(service.saveProduct(input(), undefined, "radu")).resolves.toBeTruthy();
   });
 
   it("loads active public products with their exact schema version", async () => {
@@ -268,5 +312,43 @@ describe("catalog service", () => {
     expect(archived.product.status).toBe("archived");
     expect(archived.skus[0]?.status).toBe("archived");
     expect(writes).toHaveLength(2);
+  });
+
+  it("resolves migrated products by a legacy document id", async () => {
+    const { persistence, products } = createPersistence();
+    products.set("product:legacy:old", {
+      _id: "product:legacy:old",
+      type: "product",
+      productTypeId: "standard",
+      schemaVersion: 2,
+      commerceMode: "simple",
+      name: "Legacy",
+      slug: "legacy",
+      status: "active",
+      categoryIds: [],
+      values: {},
+      legacyAliases: ["product:old", "old"],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const service = createCatalogService(persistence, () => now);
+
+    expect((await service.getProductAggregate("product:old"))?.product._id)
+      .toBe("product:legacy:old");
+  });
+
+  it("rejects invalid stable commerce fields before persistence", async () => {
+    const { persistence, writes } = createPersistence();
+    const service = createCatalogService(persistence, () => now);
+
+    await expect(service.saveProduct(input({
+      status: "published" as any,
+      simpleSku: {
+        ...input().simpleSku!,
+        price: Number.NaN,
+        currency: "ron!",
+      },
+    }), undefined, "radu")).rejects.toThrow("INVALID_PRODUCT_INPUT");
+    expect(writes).toHaveLength(0);
   });
 });

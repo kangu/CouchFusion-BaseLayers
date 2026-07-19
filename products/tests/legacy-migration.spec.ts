@@ -21,9 +21,15 @@ const createPersistence = () => {
     }),
     getMigration: async (id) => migrations.get(id) ?? null,
     putMigration: async (document) => {
-      migrations.set(document._id, structuredClone(document));
+      const existing = migrations.get(document._id)
+      if (existing && existing._rev !== document._rev) throw new Error("conflict")
+      const revision = `${Number.parseInt(existing?._rev ?? "0", 10) + 1}-migration`
+      const saved = { ...structuredClone(document), _rev: revision }
+      migrations.set(document._id, saved)
+      return saved
     },
     hasDocument: async (id) => catalog.has(id),
+    getCatalogDocument: async (id) => catalog.get(id) ?? null,
     putDocuments: async (documents) => {
       writes += 1;
       for (const document of documents) catalog.set(document._id, structuredClone(document));

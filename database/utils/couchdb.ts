@@ -40,6 +40,23 @@ export interface CouchDBBulkDocsResponse {
   reason?: string;
 }
 
+export function assertBulkDocsSuccess(
+  results: CouchDBBulkDocsResponse[],
+): void {
+  const failures = results.filter(
+    (result) => result.error || result.ok === false,
+  );
+  if (!failures.length) return;
+  throw new Error(
+    `CouchDB bulkDocs partial failure: ${failures
+      .map(
+        (failure) =>
+          `${failure.id}: ${failure.error ?? "unknown"} - ${failure.reason ?? "unknown reason"}`,
+      )
+      .join("; ")}`,
+  );
+}
+
 export interface CouchDBView {
   map: string;
   reduce?: string;
@@ -801,7 +818,9 @@ export async function bulkDocs<T extends CouchDBDocument>(
     throw new Error(`CouchDB bulkDocs error: ${error.error} - ${error.reason}`);
   }
 
-  return (await response.json()) as CouchDBBulkDocsResponse[];
+  const results = (await response.json()) as CouchDBBulkDocsResponse[];
+  assertBulkDocsSuccess(results);
+  return results;
 }
 
 /**
