@@ -1,35 +1,24 @@
-import { createError, defineEventHandler, readBody } from 'h3'
-import { getDocument, putDocument } from '#database/utils/couchdb'
+import { defineEventHandler, readBody } from 'h3'
 import { assertOrdersAdminSession } from '../../../utils/auth'
+import { type ProductInput } from '../../../utils/catalog'
 import {
-  normalizeProductInput,
-  type OrdersProductDocument,
-  type ProductInput,
-} from '../../../utils/catalog'
-import { getOrdersDatabaseName } from '../../../utils/orders-database'
+  getOrdersProductsClient,
+  setProductsCompatibilityHeaders,
+} from '../../../utils/products-client'
 
 export default defineEventHandler(async (event) => {
-  await assertOrdersAdminSession(event)
+  const session = await assertOrdersAdminSession(event)
+  setProductsCompatibilityHeaders(event, '/api/admin/products')
 
   const body = await readBody<ProductInput>(event)
-  const databaseName = getOrdersDatabaseName()
-  const product = normalizeProductInput(body)
-  const existing = await getDocument<OrdersProductDocument>(databaseName, product._id)
-
-  if (existing) {
-    throw createError({
-      statusCode: 409,
-      statusMessage: 'A product with this slug already exists.',
-    })
-  }
-
-  const result = await putDocument(databaseName, product)
+  const product = await getOrdersProductsClient().createLegacyProduct(
+    body,
+    session.userCtx.name ?? 'orders-admin',
+  )
 
   return {
     success: true,
-    product: {
-      ...product,
-      _rev: result.rev,
-    },
+    product,
+    deprecation: { replacement: '/api/admin/products' },
   }
 })

@@ -11,27 +11,6 @@ export const ordersDesignDocument: CouchDBDesignDocument = {
         }
       }`
     },
-    products_by_sort_order: {
-      map: `function (doc) {
-        if (doc.type === 'orders_product') {
-          emit([doc.sortOrder || 0, doc.name || doc.slug || doc._id], null);
-        }
-      }`
-    },
-    products_by_status: {
-      map: `function (doc) {
-        if (doc.type === 'orders_product') {
-          emit([doc.status || 'draft', doc.sortOrder || 0, doc.name || doc.slug || doc._id], null);
-        }
-      }`
-    },
-    products_by_slug: {
-      map: `function (doc) {
-        if (doc.type === 'orders_product' && doc.slug) {
-          emit(doc.slug, null);
-        }
-      }`
-    },
     orders_by_status: {
       map: `function (doc) {
         if (doc.type === 'purchase') {

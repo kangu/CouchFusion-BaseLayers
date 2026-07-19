@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { createError, defineEventHandler, readBody } from 'h3'
 import { bulkDocs } from '#database/utils/couchdb'
 import { buildCashOnDeliveryPurchase } from '../../utils/catalog'
-import { getOrdersDatabaseName, listProductDocuments } from '../../utils/orders-database'
+import { getOrdersDatabaseName } from '../../utils/orders-database'
+import { getOrdersProductsClient } from '../../utils/products-client'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{
@@ -30,7 +31,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const databaseName = getOrdersDatabaseName()
-  const products = await listProductDocuments(databaseName, 'active')
+  const productsClient = getOrdersProductsClient()
+  const products = await productsClient.listLegacyProducts('active')
 
   try {
     const result = buildCashOnDeliveryPurchase({
@@ -41,10 +43,27 @@ export default defineEventHandler(async (event) => {
       idSuffix: randomUUID(),
     })
 
-    await bulkDocs(databaseName, [
-      result.purchase,
-      ...result.updatedProducts,
-    ])
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+    const reservation = await productsClient.reserveStock({
+      idempotencyKey: result.purchase._id,
+      items: result.reservationItems,
+      expiresAt,
+    })
+
+    try {
+      await bulkDocs(databaseName, [result.purchase])
+    } catch (error) {
+      await productsClient.releaseStockReservation(
+        reservation._id,
+        'order-persistence-failed',
+      )
+      throw error
+    }
+
+    await productsClient.commitStockReservation(
+      reservation._id,
+      result.purchase._id,
+    )
 
     return {
       success: true,

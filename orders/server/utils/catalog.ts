@@ -3,6 +3,8 @@ export type ProductStatus = 'draft' | 'active' | 'archived'
 export interface OrdersProductDocument {
   _id: string
   _rev?: string
+  skuId?: string
+  skuCode?: string
   type: 'orders_product'
   name: string
   slug: string
@@ -71,6 +73,8 @@ export interface CashOnDeliveryPurchaseDocument {
   }
   items: Array<{
     productId: string
+    skuId: string
+    skuCode: string
     slug: string
     name: string
     quantity: number
@@ -262,7 +266,7 @@ export const buildCashOnDeliveryPurchase = (
   input: CashOnDeliveryInput,
 ): {
   purchase: CashOnDeliveryPurchaseDocument
-  updatedProducts: OrdersProductDocument[]
+  reservationItems: Array<{ skuId: string, quantity: number }>
 } => {
   const customerName = toTrimmedString(input.customer.name)
   const customerPhone = toTrimmedString(input.customer.phone)
@@ -275,7 +279,7 @@ export const buildCashOnDeliveryPurchase = (
 
   const byId = new Map(input.products.map((product) => [product._id, product]))
   const bySlug = new Map(input.products.map((product) => [product.slug, product]))
-  const updatedById = new Map<string, OrdersProductDocument>()
+  const reservedBySku = new Map<string, number>()
   const purchaseItems: CashOnDeliveryPurchaseDocument['items'] = []
 
   for (const item of input.items) {
@@ -291,20 +295,19 @@ export const buildCashOnDeliveryPurchase = (
       throw new Error('Quantity must be at least 1')
     }
 
-    const pendingProduct = updatedById.get(product._id) ?? product
-    if (pendingProduct.stock < quantity) {
+    if (!product.skuId) {
+      throw new Error('Product SKU is not available')
+    }
+    const pendingQuantity = reservedBySku.get(product.skuId) ?? 0
+    if (product.stock < pendingQuantity + quantity) {
       throw new Error('Insufficient product stock')
     }
-
-    const nextStock = pendingProduct.stock - quantity
-    updatedById.set(product._id, {
-      ...pendingProduct,
-      stock: nextStock,
-      updatedAt: input.now ?? new Date().toISOString(),
-    })
+    reservedBySku.set(product.skuId, pendingQuantity + quantity)
 
     purchaseItems.push({
       productId: product._id,
+      skuId: product.skuId,
+      skuCode: product.skuCode ?? product.slug.toUpperCase(),
       slug: product.slug,
       name: product.name,
       quantity,
@@ -364,6 +367,9 @@ export const buildCashOnDeliveryPurchase = (
         currency: 'RON',
       },
     },
-    updatedProducts: Array.from(updatedById.values()),
+    reservationItems: Array.from(
+      reservedBySku,
+      ([skuId, quantity]) => ({ skuId, quantity }),
+    ),
   }
 }

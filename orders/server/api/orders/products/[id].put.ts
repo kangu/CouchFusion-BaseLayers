@@ -1,16 +1,14 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
-import { getDocument, putDocument } from '#database/utils/couchdb'
 import { assertOrdersAdminSession } from '../../../utils/auth'
+import { type ProductInput } from '../../../utils/catalog'
 import {
-  normalizeProductInput,
-  slugifyProductName,
-  type OrdersProductDocument,
-  type ProductInput,
-} from '../../../utils/catalog'
-import { getOrdersDatabaseName } from '../../../utils/orders-database'
+  getOrdersProductsClient,
+  setProductsCompatibilityHeaders,
+} from '../../../utils/products-client'
 
 export default defineEventHandler(async (event) => {
-  await assertOrdersAdminSession(event)
+  const session = await assertOrdersAdminSession(event)
+  setProductsCompatibilityHeaders(event, '/api/admin/products')
 
   const rawId = getRouterParam(event, 'id')
   const documentId = rawId ? decodeURIComponent(rawId) : ''
@@ -22,41 +20,19 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const databaseName = getOrdersDatabaseName()
-  const existing = await getDocument<OrdersProductDocument>(databaseName, documentId)
-
-  if (!existing || existing.type !== 'orders_product') {
-    throw createError({
-      statusCode: 404,
-      statusMessage: 'Product not found.',
-    })
-  }
-
   const body = await readBody<ProductInput>(event)
-  const requestedSlug = body?.slug ? slugifyProductName(body.slug) : existing.slug
-
-  if (requestedSlug !== existing.slug) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Product slug cannot be changed after creation.',
-    })
-  }
-
-  const product = normalizeProductInput(
-    {
-      ...body,
-      slug: existing.slug,
-      _rev: existing._rev,
-    },
-    existing,
+  const product = await getOrdersProductsClient().updateLegacyProduct(
+    documentId,
+    body,
+    session.userCtx.name ?? 'orders-admin',
   )
-  const result = await putDocument(databaseName, product)
+  if (!product) {
+    throw createError({ statusCode: 404, statusMessage: 'Product not found.' })
+  }
 
   return {
     success: true,
-    product: {
-      ...product,
-      _rev: result.rev,
-    },
+    product,
+    deprecation: { replacement: `/api/admin/products/${encodeURIComponent(documentId)}` },
   }
 })

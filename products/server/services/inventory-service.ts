@@ -296,6 +296,7 @@ export const createInventoryService = (
 
   return {
     commitStockReservation,
+    getInventory: (skuId: string) => persistence.getInventory(skuId),
     reconcileExpiredReservations,
     releaseStockReservation,
     reserveStock,
