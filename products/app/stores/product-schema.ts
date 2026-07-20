@@ -2,7 +2,6 @@ import { defineStore } from "pinia";
 import type {
   ProductFieldDefinitionDocument,
   ProductFormFragmentDocument,
-  ProductSchemaVersionDocument,
   ProductTypeDocument,
 } from "../types/schema";
 
@@ -16,10 +15,9 @@ export const useProductSchemaStore = defineStore("products-schema", {
     fields: [] as ProductFieldDefinitionDocument[],
     fragments: [] as ProductFormFragmentDocument[],
     productTypes: [] as ProductTypeDocument[],
-    activeVersion: null as ProductSchemaVersionDocument | null,
     loading: false,
     saving: false,
-    publishing: false,
+    deleting: false,
   }),
   actions: {
     async loadWorkspace() {
@@ -27,13 +25,13 @@ export const useProductSchemaStore = defineStore("products-schema", {
       try {
         const [fields, fragments, productTypes] = await Promise.all([
           $fetch<ApiEnvelope<ProductFieldDefinitionDocument[]>>(
-            "/api/admin/products/schema/fields",
+            "/api/admin/products/fields",
           ),
           $fetch<ApiEnvelope<ProductFormFragmentDocument[]>>(
-            "/api/admin/products/schema/fragments",
+            "/api/admin/products/fragments",
           ),
           $fetch<ApiEnvelope<ProductTypeDocument[]>>(
-            "/api/admin/products/schema/types",
+            "/api/admin/products/types",
           ),
         ]);
         this.fields = fields.data;
@@ -43,21 +41,19 @@ export const useProductSchemaStore = defineStore("products-schema", {
         this.loading = false;
       }
     },
-    async loadVersion(typeId: string, version: number) {
-      const response = await $fetch<ApiEnvelope<ProductSchemaVersionDocument>>(
-        `/api/admin/products/schema/types/${encodeURIComponent(typeId)}/versions/${version}`,
-      );
-      this.activeVersion = response.data;
-      return response.data;
-    },
     async saveType(type: ProductTypeDocument) {
       this.saving = true;
       try {
+        const isNew = !type._rev;
         const response = await $fetch<ApiEnvelope<ProductTypeDocument>>(
-          `/api/admin/products/schema/types/${encodeURIComponent(type.id)}`,
-          { method: "PUT", body: type },
+          isNew
+            ? "/api/admin/products/types"
+            : `/api/admin/products/types/${encodeURIComponent(type.id)}`,
+          { method: isNew ? "POST" : "PUT", body: type },
         );
-        const index = this.productTypes.findIndex((item) => item.id === type.id);
+        const index = this.productTypes.findIndex(
+          (item) => item.id === type.id,
+        );
         if (index >= 0) this.productTypes[index] = response.data;
         else this.productTypes.push(response.data);
         return response.data;
@@ -65,18 +61,19 @@ export const useProductSchemaStore = defineStore("products-schema", {
         this.saving = false;
       }
     },
-    async publishType(type: ProductTypeDocument) {
-      if (!type._rev) throw new Error("Schema revision required");
-      this.publishing = true;
+    async deleteType(type: ProductTypeDocument) {
+      if (!type._rev) return;
+      this.deleting = true;
       try {
-        const response = await $fetch<ApiEnvelope<ProductSchemaVersionDocument>>(
-          `/api/admin/products/schema/types/${encodeURIComponent(type.id)}/publish`,
-          { method: "POST", body: { revision: type._rev } },
+        await $fetch(
+          `/api/admin/products/types/${encodeURIComponent(type.id)}`,
+          { method: "DELETE", body: { revision: type._rev } },
         );
-        this.activeVersion = response.data;
-        return response.data;
+        this.productTypes = this.productTypes.filter(
+          (item) => item.id !== type.id,
+        );
       } finally {
-        this.publishing = false;
+        this.deleting = false;
       }
     },
   },
