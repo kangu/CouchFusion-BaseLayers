@@ -4,22 +4,15 @@ import type {
   ProductFormCategory,
   ProductFormFragmentDocument,
   ProductFormLayout,
+  ResolvedProductTypeContract,
   ProductTypeDocument,
 } from "../types/schema";
-import type { ProductCommerceMode } from "../types/products";
 
 export interface ResolveProductSchemaInput {
   type: ProductTypeDocument;
   fragments: ProductFormFragmentDocument[];
   definitions: ProductFieldDefinitionDocument[];
   availableRendererIds: string[];
-}
-
-export interface ResolvedProductSchema {
-  productTypeId: string;
-  commerceMode: ProductCommerceMode;
-  layout: ProductFormLayout;
-  definitions: Record<string, ProductFieldDefinitionSnapshot>;
 }
 
 const snapshotDefinition = (
@@ -42,7 +35,7 @@ const cloneCategory = (category: ProductFormCategory): ProductFormCategory => ({
 
 export const resolveProductSchema = (
   input: ResolveProductSchemaInput,
-): ResolvedProductSchema => {
+): ResolvedProductTypeContract => {
   const fragmentsById = new Map(
     input.fragments.map((fragment) => [fragment.id, fragment]),
   );
@@ -134,9 +127,7 @@ export const resolveProductSchema = (
   }
 
   return {
-    productTypeId: input.type.id,
-    commerceMode: input.type.commerceMode,
-    layout: { categories },
+    resolvedLayout: { categories },
     definitions: Object.fromEntries(referencedDefinitions),
   };
 };

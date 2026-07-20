@@ -84,11 +84,11 @@ export interface ProductTypeDocument {
   id: string;
   name: string;
   slug: string;
-  status: "draft" | "active" | "archived";
   commerceMode: ProductCommerceMode;
   fragmentIds: string[];
   localLayout: ProductFormLayout;
-  publishedVersion: number | null;
+  resolvedLayout: ProductFormLayout;
+  definitions: Record<string, ProductFieldDefinitionSnapshot>;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,15 +98,7 @@ export type ProductFieldDefinitionSnapshot = Omit<
   "_id" | "_rev"
 >;
 
-export interface ProductSchemaVersionDocument {
-  _id: string;
-  _rev?: string;
-  type: "product_schema_version";
-  productTypeId: string;
-  version: number;
-  commerceMode: ProductCommerceMode;
-  layout: ProductFormLayout;
+export interface ResolvedProductTypeContract {
+  resolvedLayout: ProductFormLayout;
   definitions: Record<string, ProductFieldDefinitionSnapshot>;
-  publishedBy: string;
-  publishedAt: string;
 }

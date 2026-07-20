@@ -19,7 +19,6 @@ export interface ProductSkuInput {
 export interface ProductAggregateInput {
   id: string;
   productTypeId: string;
-  schemaVersion: number;
   commerceMode: ProductCommerceMode;
   name: string;
   slug: string;
@@ -120,7 +119,6 @@ export const buildProductAggregate = (
       : {}),
     type: "product",
     productTypeId: input.productTypeId,
-    schemaVersion: input.schemaVersion,
     commerceMode: input.commerceMode,
     name: input.name.trim(),
     slug: input.slug.trim(),

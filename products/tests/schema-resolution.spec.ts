@@ -81,17 +81,17 @@ const type: ProductTypeDocument = {
   id: "door",
   name: "Door",
   slug: "door",
-  status: "draft",
   commerceMode: "variant",
   fragmentIds: [fragment.id],
   localLayout: layout("details", "dimensions", "field-width", "sku"),
-  publishedVersion: null,
+  resolvedLayout: { categories: [] },
+  definitions: {},
   createdAt: now,
   updatedAt: now,
 };
 
 describe("resolveProductSchema", () => {
-  it("resolves fragments before local layout into an immutable snapshot", () => {
+  it("materializes fragments before local layout into the current contract", () => {
     const result = resolveProductSchema({
       type,
       fragments: [fragment],
@@ -99,13 +99,12 @@ describe("resolveProductSchema", () => {
       availableRendererIds: ["core:text"],
     });
 
-    expect(result.layout.categories.map((category) => category.id)).toEqual([
+    expect(result.resolvedLayout.categories.map((category) => category.id)).toEqual([
       "core",
       "details",
     ]);
     expect(result).toMatchObject({
-      productTypeId: "door",
-      commerceMode: "variant",
+      resolvedLayout: { categories: expect.any(Array) },
       definitions: {
         "field-name": { id: "field-name" },
         "field-width": { id: "field-width" },

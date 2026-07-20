@@ -12,7 +12,6 @@ const input = (
 ): ProductAggregateInput => ({
   id: "bracelet",
   productTypeId: "standard",
-  schemaVersion: 3,
   commerceMode: "simple",
   name: "Bracelet",
   slug: "bracelet",
@@ -41,6 +40,7 @@ describe("product commerce documents", () => {
       createdAt: now,
       updatedAt: now,
     });
+    expect(aggregate.product).not.toHaveProperty("schemaVersion");
     expect(aggregate.skus).toHaveLength(1);
     expect(aggregate.skus[0]).toMatchObject({
       _id: "product_sku:bracelet:default",
@@ -99,7 +99,6 @@ describe("product commerce documents", () => {
           _rev: "2-product",
           type: "product",
           productTypeId: "standard",
-          schemaVersion: 2,
           commerceMode: "simple",
           name: "Old bracelet",
           slug: "bracelet",

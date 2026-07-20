@@ -6,7 +6,6 @@ export interface ProductDocument {
   _rev?: string;
   type: "product";
   productTypeId: string;
-  schemaVersion: number;
   commerceMode: ProductCommerceMode;
   name: string;
   slug: string;
