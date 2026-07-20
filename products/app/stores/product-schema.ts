@@ -20,6 +20,13 @@ export const useProductSchemaStore = defineStore("products-schema", {
     deleting: false,
   }),
   actions: {
+    async loadProductTypes() {
+      const response = await $fetch<ApiEnvelope<ProductTypeDocument[]>>(
+        "/api/admin/products/types",
+      );
+      this.productTypes = response.data;
+      return response.data;
+    },
     async loadWorkspace() {
       this.loading = true;
       try {
@@ -30,13 +37,11 @@ export const useProductSchemaStore = defineStore("products-schema", {
           $fetch<ApiEnvelope<ProductFormFragmentDocument[]>>(
             "/api/admin/products/fragments",
           ),
-          $fetch<ApiEnvelope<ProductTypeDocument[]>>(
-            "/api/admin/products/types",
-          ),
+          this.loadProductTypes(),
         ]);
         this.fields = fields.data;
         this.fragments = fragments.data;
-        this.productTypes = productTypes.data;
+        this.productTypes = productTypes;
       } finally {
         this.loading = false;
       }

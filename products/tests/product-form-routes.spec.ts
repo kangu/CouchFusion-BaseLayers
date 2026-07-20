@@ -52,4 +52,16 @@ describe("product form authoring routes", () => {
     expect(typeSource).toContain("products:types:manage");
     expect(`${source}\n${typeSource}`).not.toContain("products:schema:");
   });
+
+  it("allows catalog editors to list current type contracts", () => {
+    const source = readFileSync(
+      resolve(
+        process.cwd(),
+        "products/server/api/admin/products/types/index.get.ts",
+      ),
+      "utf8",
+    );
+    expect(source).toContain("assertProductsAnyCapability");
+    expect(source).toContain("products:catalog:edit");
+  });
 });

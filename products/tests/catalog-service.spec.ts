@@ -72,11 +72,23 @@ const createPersistence = () => {
   const products = new Map<string, ProductDocument>();
   const skus = new Map<string, ProductSkuDocument>();
   const writes: Array<ProductDocument | ProductSkuDocument> = [];
+  const claims: string[] = [];
   const persistence: CatalogPersistence = {
     getProduct: async (id) => products.get(id) ?? null,
     getSkus: async (productId) =>
       Array.from(skus.values()).filter((sku) => sku.productId === productId),
     getProductType: async () => structuredClone(productType),
+    claimProductType: async (type, productId) => {
+      claims.push(productId);
+      return {
+        ...structuredClone(type),
+        _rev: "2-claimed",
+        productReferences: Array.from(
+          new Set([...(type.productReferences ?? []), productId]),
+        ),
+      };
+    },
+    releaseProductTypeClaim: async () => undefined,
     findProductBySlug: async (slug) =>
       Array.from(products.values()).find((product) => product.slug === slug) ?? null,
     findProductByAlias: async (alias) =>
@@ -95,12 +107,12 @@ const createPersistence = () => {
       nextCursor: null,
     }),
   };
-  return { persistence, products, skus, writes };
+  return { persistence, products, skus, writes, claims };
 };
 
 describe("catalog service", () => {
   it("validates against the current type and writes a simple aggregate", async () => {
-    const { persistence, writes } = createPersistence();
+    const { persistence, writes, claims } = createPersistence();
     const service = createCatalogService(persistence, () => now);
 
     const aggregate = await service.saveProduct(input(), undefined, "radu");
@@ -109,6 +121,7 @@ describe("catalog service", () => {
       "product",
       "product_sku",
     ]);
+    expect(claims).toEqual(["product:bracelet"]);
     expect(aggregate.product).toMatchObject({
       values: { "field-material": "silver", retired: "preserve" },
     });
@@ -118,6 +131,23 @@ describe("catalog service", () => {
       currency: "RON",
       isDefault: true,
     });
+  });
+
+  it("claims the type before creating a product", async () => {
+    const { persistence } = createPersistence();
+    const events: string[] = [];
+    persistence.claimProductType = async (type, productId) => {
+      events.push(`claim:${productId}`);
+      return { ...type, _rev: "2-claimed", productReferences: [productId] };
+    };
+    persistence.putDocuments = async () => {
+      events.push("write-product");
+    };
+    const service = createCatalogService(persistence, () => now);
+
+    await service.saveProduct(input(), undefined, "radu");
+
+    expect(events).toEqual(["claim:product:bracelet", "write-product"]);
   });
 
   it("rejects stale revisions and conflicting slugs before writing", async () => {

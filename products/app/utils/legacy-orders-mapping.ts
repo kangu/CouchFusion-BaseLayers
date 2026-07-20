@@ -77,6 +77,7 @@ export const legacyFieldId = (appSlug: string, name: string): string =>
 export const createLegacyCatalogScaffold = (
   appSlug: string,
   timestamp: string,
+  productReferences: string[] = [],
 ): LegacyScaffoldDocument[] => {
   const slug = normalizeSlug(appSlug);
   const definitions: ProductFieldDefinitionDocument[] = fieldSpecs.map(
@@ -162,6 +163,7 @@ export const createLegacyCatalogScaffold = (
         definition,
       ]),
     ),
+    productReferences: [...productReferences],
     createdAt: timestamp,
     updatedAt: timestamp,
   };

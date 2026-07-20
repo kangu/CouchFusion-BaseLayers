@@ -262,7 +262,8 @@ export const createSchemaAdminService = (
     if (
       existing &&
       existing.commerceMode !== input.commerceMode &&
-      await persistence.hasProducts(input.id)
+      ((existing.productReferences?.length ?? 0) > 0 ||
+        await persistence.hasProducts(input.id))
     ) {
       throw new Error(`COMMERCE_MODE_MIGRATION_REQUIRED: ${input.id}`);
     }
@@ -279,15 +280,20 @@ export const createSchemaAdminService = (
     });
     const timestamp = now();
     const document: ProductTypeDocument = {
-      ...input,
       _id: documentId,
+      ...(existing?._rev ? { _rev: existing._rev } : {}),
       type: "product_type",
+      id: input.id,
       name: input.name.trim(),
       slug: input.slug.trim(),
+      commerceMode: input.commerceMode,
       fragmentIds: [...input.fragmentIds],
       localLayout: structuredClone(input.localLayout),
       resolvedLayout: resolved.resolvedLayout,
       definitions: resolved.definitions,
+      productReferences: [
+        ...(existing?.productReferences ?? input.productReferences ?? []),
+      ],
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
     };
@@ -306,7 +312,10 @@ export const createSchemaAdminService = (
     if (document._rev !== expectedRevision) {
       throw new Error(`PRODUCT_TYPE_CONFLICT: ${id}`);
     }
-    if (await persistence.hasProducts(id)) {
+    if (
+      (document.productReferences?.length ?? 0) > 0 ||
+      await persistence.hasProducts(id)
+    ) {
       throw new Error(`PRODUCT_TYPE_IN_USE: ${id}`);
     }
     await persistence.remove(document._id, expectedRevision);
@@ -326,11 +335,23 @@ export const createSchemaAdminService = (
   const listProductTypes = async () =>
     (await persistence.list("product_type")).filter(isProductType);
 
+  const materializeLegacyProductTypes = async (): Promise<number> => {
+    const productTypes = await listProductTypes();
+    const legacyTypes = productTypes.filter((productType) =>
+      !productType.resolvedLayout || !productType.definitions
+    );
+    for (const productType of legacyTypes) {
+      await saveProductType(productType);
+    }
+    return legacyTypes.length;
+  };
+
   return {
     deleteProductType,
     listFieldDefinitions,
     listFragments,
     listProductTypes,
+    materializeLegacyProductTypes,
     saveFieldDefinition,
     saveFragment,
     saveProductType,

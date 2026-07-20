@@ -87,6 +87,13 @@ describe("legacy orders product migration", () => {
       product_inventory: 2,
     });
     expect(report.stockParity).toBe(true);
+    expect(state.catalog.get("product_type:legacy-kids-store")).toMatchObject({
+      resolvedLayout: { categories: expect.any(Array) },
+      productReferences: [
+        "product:legacy:product%3Abracelet-old",
+        "product:legacy:product%3Abracelet-archived",
+      ],
+    });
     expect(state.catalog.get("product:legacy:product%3Abracelet-old")).toMatchObject({
       status: "active",
       commerceMode: "simple",
@@ -95,6 +102,41 @@ describe("legacy orders product migration", () => {
     expect(
       state.catalog.get("product:legacy:product%3Abracelet-archived"),
     ).toMatchObject({ status: "archived", slug: "bracelet-2" });
+  });
+
+  it("upgrades an existing legacy type scaffold on rerun", async () => {
+    const state = createPersistence();
+    state.catalog.set("product_type:legacy-kids-store", {
+      _id: "product_type:legacy-kids-store",
+      _rev: "1-old",
+      type: "product_type",
+      id: "legacy-kids-store",
+      name: "kids-store legacy product",
+      slug: "legacy-kids-store",
+      commerceMode: "simple",
+      fragmentIds: ["legacy-kids-store"],
+      localLayout: { categories: [] },
+      publishedVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    } as unknown as MigrationCatalogDocument);
+    const service = createMigrationService(state.persistence, () => now);
+    const dryRun = await service.dryRunLegacyMigration({
+      appSlug: "kids-store",
+      sourceDatabase: "kids-store-orders",
+    });
+
+    await service.executeLegacyMigration(dryRun.jobId);
+
+    const productType = state.catalog.get("product_type:legacy-kids-store")!;
+    expect(productType).toMatchObject({
+      resolvedLayout: { categories: expect.any(Array) },
+      definitions: expect.objectContaining({}),
+      productReferences: expect.arrayContaining([
+        "product:legacy:product%3Abracelet-old",
+      ]),
+    });
+    expect(productType).not.toHaveProperty("publishedVersion");
   });
 
   it("is idempotent when rerun", async () => {

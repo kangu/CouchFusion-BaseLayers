@@ -180,6 +180,56 @@ describe("schema admin service", () => {
     ).rejects.toThrow("COMMERCE_MODE_MIGRATION_REQUIRED");
   });
 
+  it("blocks type mutation while a product creation reference is claimed", async () => {
+    const { persistence } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const existing = await service.saveProductType({
+      id: "standard",
+      name: "Standard",
+      slug: "standard",
+      commerceMode: "simple",
+      fragmentIds: [],
+      localLayout: { categories: [] },
+      resolvedLayout: { categories: [] },
+      definitions: {},
+      productReferences: ["product:pending"],
+    });
+
+    await expect(service.saveProductType({
+      ...existing,
+      commerceMode: "variant",
+    })).rejects.toThrow("COMMERCE_MODE_MIGRATION_REQUIRED");
+    await expect(service.deleteProductType("standard", existing._rev!))
+      .rejects.toThrow("PRODUCT_TYPE_IN_USE");
+  });
+
+  it("materializes legacy type documents and removes lifecycle fields", async () => {
+    const { documents, persistence } = createPersistence();
+    documents.set("product_type:legacy", {
+      _id: "product_type:legacy",
+      _rev: "1-legacy",
+      type: "product_type",
+      id: "legacy",
+      name: "Legacy",
+      slug: "legacy",
+      commerceMode: "simple",
+      fragmentIds: [],
+      localLayout: { categories: [] },
+      publishedVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    } as unknown as ProductTypeDocument);
+    const service = createSchemaAdminService(persistence, () => now);
+
+    expect(await service.materializeLegacyProductTypes()).toBe(1);
+    const upgraded = documents.get("product_type:legacy")!;
+    expect(upgraded).toMatchObject({
+      resolvedLayout: { categories: [] },
+      definitions: {},
+    });
+    expect(upgraded).not.toHaveProperty("publishedVersion");
+  });
+
   it("blocks deleting a referenced type", async () => {
     const { persistence, populatedTypeIds } = createPersistence();
     const service = createSchemaAdminService(persistence, () => now);

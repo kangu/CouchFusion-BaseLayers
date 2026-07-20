@@ -43,15 +43,23 @@ export const assertProductsCapabilityForRoles = (
   }
 };
 
-export const assertProductsCapability = async (
-  event: Parameters<typeof getCookie>[0],
-  capability: ProductsCapability,
-) => {
-  const sessionToken = getCookie(event, "AuthSession");
-  if (!sessionToken) {
+export const assertProductsAnyCapabilityForRoles = (
+  roles: string[],
+  capabilities: ProductsCapability[],
+  roleMap: ProductsRoleMap = defaultProductsRoleMap,
+): void => {
+  if (!capabilities.some((capability) =>
+    roleMap[capability].some((role) => roles.includes(role))
+  )) {
     throw notFound();
   }
+};
 
+const getProductsSessionAccess = async (
+  event: Parameters<typeof getCookie>[0],
+) => {
+  const sessionToken = getCookie(event, "AuthSession");
+  if (!sessionToken) throw notFound();
   const session = await getSession({ authSessionCookie: sessionToken });
   if (!session) throw notFound();
   const roles = Array.isArray(session.userCtx?.roles)
@@ -61,12 +69,33 @@ export const assertProductsCapability = async (
   const configuredRoleMap = runtimeConfig.products?.roleMap as
     | Partial<ProductsRoleMap>
     | undefined;
+  return {
+    session,
+    roles,
+    roleMap: resolveProductsRoleMap(configuredRoleMap),
+  };
+};
+
+export const assertProductsCapability = async (
+  event: Parameters<typeof getCookie>[0],
+  capability: ProductsCapability,
+) => {
+  const { session, roles, roleMap } = await getProductsSessionAccess(event);
 
   assertProductsCapabilityForRoles(
     roles,
     capability,
-    resolveProductsRoleMap(configuredRoleMap),
+    roleMap,
   );
 
+  return session;
+};
+
+export const assertProductsAnyCapability = async (
+  event: Parameters<typeof getCookie>[0],
+  capabilities: ProductsCapability[],
+) => {
+  const { session, roles, roleMap } = await getProductsSessionAccess(event);
+  assertProductsAnyCapabilityForRoles(roles, capabilities, roleMap);
   return session;
 };

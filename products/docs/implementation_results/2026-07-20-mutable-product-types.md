@@ -30,6 +30,10 @@ immediately usable by the product editor. Editing an existing type uses
   removes them.
 - Saving a reusable field or fragment does not silently rewrite referencing
   types. Each referencing type must be re-saved to adopt the change.
+- New product creation first claims a permanent product reference through the
+  product type's CouchDB revision. Type deletion and commerce-mode changes check
+  those references as well as the product view, so concurrent writes conflict
+  instead of creating an orphan or mode mismatch.
 
 ## Admin and API integration
 
@@ -48,17 +52,28 @@ Canonical authoring APIs are:
 
 Form management uses `products:forms:manage`; type add/save/delete uses
 `products:types:manage`. Server authorization remains independent of visible
-admin navigation.
+admin navigation. Catalog viewers/editors can list the current type contracts
+without receiving either management capability.
 
 ## Migration and cleanup
 
 Legacy catalog migration now creates a fully resolved current type and products
-without version metadata. The obsolete publication service, `/schema/**` admin
+without version metadata. Re-running migration overwrites and verifies an older
+deterministic type scaffold. Layer initialization materializes pre-change type
+documents in place; public reads filter an unmaterialized type and catalog writes
+return an explicit contract-missing error if initialization could not upgrade it.
+The obsolete publication service, `/schema/**` admin
 routes, schema diff component, version route tests, and schema-version CouchDB
 view were removed. No destructive cleanup of existing CouchDB data is performed.
 
 ## Verification
 
-Focused contract, service, route, component, catalog, migration, boundary, and
-database tests were run throughout the change. Final full-suite and composed
-consumer-build verification is recorded with the branch handoff.
+- `bunx vitest --config vitest.config.ts products/tests orders/tests` passed
+  30 files and 95 tests, including the composed Nuxt production build.
+- The scoped consumer `nuxt typecheck` reported no `products/**` diagnostics.
+  It remains nonzero on inherited `admin_workspace`, `auth`, `database`, and two
+  unchanged `orders` diagnostics.
+- Independent review found and drove fixes for catalog-only type reads,
+  pre-change type materialization, delete/commerce-mode concurrency, and legacy
+  scaffold upgrade parity.
+- `git diff --check` is part of the final repository-boundary verification.

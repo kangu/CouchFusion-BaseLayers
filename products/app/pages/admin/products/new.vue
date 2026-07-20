@@ -20,7 +20,7 @@ const productType = ref<ProductTypeDocument | null>(null);
 const draft = ref<SaveProductInput | null>(null);
 
 onMounted(async () => {
-  await Promise.all([forms.loadWorkspace(), products.loadCategories()]);
+  await Promise.all([forms.loadProductTypes(), products.loadCategories()]);
 });
 
 const selectType = () => {

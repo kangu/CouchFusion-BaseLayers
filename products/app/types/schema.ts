@@ -89,6 +89,8 @@ export interface ProductTypeDocument {
   localLayout: ProductFormLayout;
   resolvedLayout: ProductFormLayout;
   definitions: Record<string, ProductFieldDefinitionSnapshot>;
+  /** Internal permanent references used to serialize product creation with type mutations. */
+  productReferences?: string[];
   createdAt: string;
   updatedAt: string;
 }

@@ -18,6 +18,7 @@ import type {
 } from "#products/app/types/schema";
 import {
   createLegacyCatalogScaffold,
+  legacyProductId,
   mapLegacyOrdersProduct,
   type LegacyOrdersProductDocument,
 } from "#products/app/utils/legacy-orders-mapping";
@@ -268,6 +269,35 @@ export const createMigrationService = (
       }
     };
 
+    const productReferences = source.documents.map((document) =>
+      legacyProductId(document._id)
+    );
+    const scaffold = createLegacyCatalogScaffold(
+      job.appSlug,
+      job.createdAt,
+      productReferences,
+    );
+    const persistScaffold = async () => {
+      for (const document of scaffold) {
+        const existing = await persistence.getCatalogDocument(document._id);
+        if (!existing) {
+          await persistence.putDocuments([document]);
+          created += 1;
+          createdByType[document.type] =
+            (createdByType[document.type] ?? 0) + 1;
+          continue;
+        }
+        if (document.type === "product_type") {
+          await persistence.putDocuments([{
+            ...document,
+            ...(existing._rev ? { _rev: existing._rev } : {}),
+            createdAt: existing.createdAt ?? document.createdAt,
+          }]);
+        }
+        skipped += 1;
+      }
+    };
+
     let running: ProductMigrationDocument = {
       ...job,
       state: "running",
@@ -276,7 +306,7 @@ export const createMigrationService = (
     running = await persistence.putMigration(running);
 
     try {
-      await persistNew(createLegacyCatalogScaffold(job.appSlug, job.createdAt));
+      await persistScaffold();
       const slugs = buildSlugAssignments(source.documents);
       let cursor = Math.max(0, Number(job.cursor) || 0);
       while (cursor < source.documents.length) {
@@ -305,6 +335,25 @@ export const createMigrationService = (
         (sum, document) => sum + Math.max(0, Math.trunc(document.stock)),
         0,
       );
+      const expectedType = scaffold.find(
+        (document): document is ProductTypeDocument =>
+          document.type === "product_type",
+      )!;
+      const persistedType = await persistence.getCatalogDocument(
+        expectedType._id,
+      );
+      if (
+        !persistedType ||
+        persistedType.type !== "product_type" ||
+        JSON.stringify(persistedType.resolvedLayout) !==
+          JSON.stringify(expectedType.resolvedLayout) ||
+        JSON.stringify(persistedType.definitions) !==
+          JSON.stringify(expectedType.definitions) ||
+        JSON.stringify(persistedType.productReferences) !==
+          JSON.stringify(expectedType.productReferences)
+      ) {
+        throw new Error(`MIGRATION_PARITY_FAILED: ${expectedType._id}`);
+      }
       let mappedStock = 0;
       for (const legacy of source.documents) {
         const mapped = mapLegacyOrdersProduct(

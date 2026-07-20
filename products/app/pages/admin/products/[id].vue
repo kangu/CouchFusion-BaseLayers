@@ -21,7 +21,7 @@ const productType = ref<ProductTypeDocument | null>(null);
 const revision = ref<string>();
 
 onMounted(async () => {
-  await Promise.all([products.loadCategories(), forms.loadWorkspace()]);
+  await Promise.all([products.loadCategories(), forms.loadProductTypes()]);
   const aggregate = await products.loadProduct(String(route.params.id));
   productType.value = forms.productTypes.find(
     (type) => type.id === aggregate.product.productTypeId,

@@ -79,11 +79,20 @@ Product form routes are:
 - `GET|POST /api/admin/products/types`
 - `PUT|DELETE /api/admin/products/types/:id`
 
+Catalog viewers/editors may read `GET /api/admin/products/types` so the product
+editor can render current contracts without granting form/type management.
+Mutating type routes still require `products:types:manage`.
+
 The old `/api/store/products/**` and `/api/orders/products/**` routes are temporary orders-layer adapters. They return the former shapes plus `Deprecation: true`, a successor `Link` header, and body metadata. New callers should use canonical routes.
 
 ## Migration and recovery
 
 Use `/admin/products/migrations` to discover a flat legacy orders catalog, run a dry run, review its generated app-specific simple type/form, and execute. Migration IDs, products, default SKUs, aliases, and checkpoints are deterministic. Execution is restartable and refuses to proceed when the source signature changed after review. Failed jobs retain cursor, counts, warnings, and per-source errors for retry.
+
+On layer initialization, pre-mutable product type documents are materialized
+in place from their current fragments and fields. Legacy version documents are
+left untouched and ignored. Re-running legacy catalog migration also overwrites
+and verifies its deterministic type scaffold against the current contract.
 
 After migration, verify document count, slug/status, dynamic content, price, default SKU, inventory, and canonical public response parity before switching storefront callers. Cash-on-delivery checkout now reserves SKU inventory, writes the purchase snapshot, and commits or releases the reservation based on persistence outcome. Clients should send a stable `Idempotency-Key` header for retry-safe order identity; the order stores that key and its reservation ID so a retry can finish an interrupted commit.
 

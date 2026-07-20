@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertProductsAnyCapabilityForRoles,
   assertProductsCapabilityForRoles,
   defaultProductsRoleMap,
   type ProductsCapability,
@@ -47,5 +48,28 @@ describe("products capabilities", () => {
     });
     expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:edit");
     expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:publish");
+  });
+
+  it("lets catalog editors read current type contracts without managing types", () => {
+    const roleMap: ProductsRoleMap = {
+      ...defaultProductsRoleMap,
+      "products:catalog:edit": ["catalog-editor"],
+      "products:types:manage": ["type-manager"],
+    };
+
+    expect(() =>
+      assertProductsAnyCapabilityForRoles(
+        ["catalog-editor"],
+        ["products:types:manage", "products:catalog:edit"],
+        roleMap,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertProductsAnyCapabilityForRoles(
+        ["viewer"],
+        ["products:types:manage", "products:catalog:edit"],
+        roleMap,
+      ),
+    ).toThrow("Not found");
   });
 });

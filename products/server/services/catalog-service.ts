@@ -2,6 +2,7 @@ import {
   bulkDocs,
   getDocument,
   getView,
+  putDocument,
   type CouchDBDocument,
 } from "#database/utils/couchdb";
 import type {
@@ -46,6 +47,14 @@ export interface CatalogPersistence {
   getProduct(id: string): Promise<ProductDocument | null>;
   getSkus(productId: string): Promise<ProductSkuDocument[]>;
   getProductType(productTypeId: string): Promise<ProductTypeDocument | null>;
+  claimProductType(
+    productType: ProductTypeDocument,
+    productId: string,
+  ): Promise<ProductTypeDocument>;
+  releaseProductTypeClaim(
+    productType: ProductTypeDocument,
+    productId: string,
+  ): Promise<void>;
   findProductBySlug(slug: string): Promise<ProductDocument | null>;
   findProductByAlias(alias: string): Promise<ProductDocument | null>;
   findSkuByCode(code: string): Promise<ProductSkuDocument | null>;
@@ -173,6 +182,28 @@ const couchCatalogPersistence: CatalogPersistence = {
       getProductsDatabaseName(),
       `product_type:${productTypeId}`,
     ),
+  claimProductType: async (productType, productId) => {
+    if (!productType._rev) {
+      throw new Error(`PRODUCT_TYPE_CONFLICT: ${productType.id}`);
+    }
+    const document: ProductTypeDocument = {
+      ...productType,
+      productReferences: Array.from(
+        new Set([...(productType.productReferences ?? []), productId]),
+      ),
+    };
+    const result = await putDocument(getProductsDatabaseName(), document);
+    return { ...document, ...(result.rev ? { _rev: result.rev } : {}) };
+  },
+  releaseProductTypeClaim: async (productType, productId) => {
+    if (!productType._rev) return;
+    await putDocument(getProductsDatabaseName(), {
+      ...productType,
+      productReferences: (productType.productReferences ?? []).filter(
+        (reference) => reference !== productId,
+      ),
+    });
+  },
   findProductBySlug: async (slug) => {
     const response = await getView(
       getProductsDatabaseName(),
@@ -282,6 +313,10 @@ const effectiveDefinitions = (
   return Array.from(byField.values());
 };
 
+const hasCurrentTypeContract = (
+  productType: ProductTypeDocument,
+): boolean => Boolean(productType.resolvedLayout && productType.definitions);
+
 const validateValues = (
   productType: ProductTypeDocument,
   values: Record<string, unknown>,
@@ -388,7 +423,7 @@ export const createCatalogService = (
       persistence.getSkus(product._id),
       persistence.getProductType(product.productTypeId),
     ]);
-    if (!productType) return null;
+    if (!productType || !hasCurrentTypeContract(productType)) return null;
     return mapPublicProductAggregate({ product, skus }, productType);
   };
 
@@ -408,7 +443,7 @@ export const createCatalogService = (
           persistence.getSkus(product._id),
           persistence.getProductType(product.productTypeId),
         ]);
-        return productType
+        return productType && hasCurrentTypeContract(productType)
           ? mapPublicProductAggregate({ product, skus }, productType)
           : null;
       }),
@@ -439,6 +474,9 @@ export const createCatalogService = (
     }
     if (!productType) {
       throw new Error(`PRODUCT_TYPE_NOT_FOUND: ${input.productTypeId}`);
+    }
+    if (!hasCurrentTypeContract(productType)) {
+      throw new Error(`PRODUCT_TYPE_CONTRACT_MISSING: ${input.productTypeId}`);
     }
     if (productType.commerceMode !== input.commerceMode) {
       throw new Error(`COMMERCE_MODE_MISMATCH: ${input.productTypeId}`);
@@ -489,7 +527,22 @@ export const createCatalogService = (
       now(),
     );
 
-    await persistence.putDocuments([aggregate.product, ...aggregate.skus]);
+    const claimedType = existingProduct
+      ? null
+      : await persistence.claimProductType(productType, documentId);
+    try {
+      await persistence.putDocuments([aggregate.product, ...aggregate.skus]);
+    } catch (error) {
+      if (claimedType && !await persistence.getProduct(documentId)) {
+        try {
+          await persistence.releaseProductTypeClaim(claimedType, documentId);
+        } catch {
+          // A newer claim or type update owns the latest revision; keep the
+          // conservative reference instead of risking an orphan product.
+        }
+      }
+      throw error;
+    }
     return aggregate;
   };
 
@@ -523,6 +576,11 @@ export const createCatalogService = (
     ]);
     if (!productType) {
       throw new Error(`PRODUCT_TYPE_NOT_FOUND: ${aggregate.product.productTypeId}`);
+    }
+    if (!hasCurrentTypeContract(productType)) {
+      throw new Error(
+        `PRODUCT_TYPE_CONTRACT_MISSING: ${aggregate.product.productTypeId}`,
+      );
     }
     if (codeMatch && codeMatch._id !== documentId) {
       throw new Error(`SKU_CODE_CONFLICT: ${input.code}`);
