@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { ProductSkuInput } from "../../utils/commerce-documents";
-import type { ProductSchemaVersionDocument } from "../../types/schema";
+import type { ProductTypeDocument } from "../../types/schema";
 import ProductDynamicField from "./ProductDynamicField.vue";
 
 const props = defineProps<{
   modelValue: ProductSkuInput[];
-  schema: ProductSchemaVersionDocument;
+  productType: ProductTypeDocument;
   issues?: Array<{ fieldId: string; message: string }>;
   disabled?: boolean;
 }>();
@@ -46,7 +46,7 @@ const removeSku = (index: number) => {
 };
 
 const skuPlacements = computed(() =>
-  props.schema.layout.categories.flatMap((category) =>
+  props.productType.resolvedLayout.categories.flatMap((category) =>
     category.sections.flatMap((section) =>
       section.placements.filter((placement) => placement.visible && placement.scope === "sku"),
     ),
@@ -91,7 +91,7 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
             v-for="placement in skuPlacements"
             :key="placement.id"
             :model-value="sku.values[placement.fieldId]"
-            :definition="{ ...schema.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
+            :definition="{ ...productType.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
             :disabled="disabled"
             :issue="issueByField[placement.fieldId]"
             @update:model-value="updateSkuValue(index, placement.fieldId, $event)"

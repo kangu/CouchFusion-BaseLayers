@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProductAggregate } from "../app/utils/commerce-documents";
-import type { ProductSchemaVersionDocument } from "../app/types/schema";
+import type { ProductTypeDocument } from "../app/types/schema";
 import { mapPublicProductAggregate } from "../server/services/catalog-service";
 
 const now = "2026-07-19T16:00:00.000Z";
@@ -13,7 +13,6 @@ describe("public product mapping", () => {
         _rev: "2-secret",
         type: "product",
         productTypeId: "standard",
-        schemaVersion: 2,
         commerceMode: "simple",
         name: "Bracelet",
         slug: "bracelet",
@@ -55,16 +54,27 @@ describe("public product mapping", () => {
         },
       ],
     };
-    const schema = {
+    const productType = {
+      _id: "product_type:standard",
+      type: "product_type",
+      id: "standard",
+      name: "Standard",
+      slug: "standard",
+      commerceMode: "simple",
+      fragmentIds: [],
+      localLayout: { categories: [] },
+      resolvedLayout: { categories: [] },
       definitions: {
         public: { id: "public", scope: "product", public: true },
         private: { id: "private", scope: "product", public: false },
         skuPublic: { id: "skuPublic", scope: "sku", public: true },
         skuPrivate: { id: "skuPrivate", scope: "sku", public: false },
       },
-    } as unknown as ProductSchemaVersionDocument;
+      createdAt: now,
+      updatedAt: now,
+    } as unknown as ProductTypeDocument;
 
-    const result = mapPublicProductAggregate(aggregate, schema);
+    const result = mapPublicProductAggregate(aggregate, productType);
 
     expect(result).toMatchObject({
       id: "bracelet",
@@ -73,6 +83,7 @@ describe("public product mapping", () => {
       defaultSku: { code: "BRACELET", values: { skuPublic: "shown" } },
     });
     expect(result).not.toHaveProperty("_rev");
+    expect(result).not.toHaveProperty("schemaVersion");
     expect(result.skus).toHaveLength(1);
     expect(result.skus[0]).not.toHaveProperty("_rev");
   });

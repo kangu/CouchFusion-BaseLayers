@@ -3,7 +3,7 @@ import type {
   ProductDocument,
   ProductSkuDocument,
 } from "../app/types/products";
-import type { ProductSchemaVersionDocument } from "../app/types/schema";
+import type { ProductTypeDocument } from "../app/types/schema";
 import {
   createCatalogService,
   type CatalogPersistence,
@@ -12,13 +12,17 @@ import {
 
 const now = "2026-07-19T16:00:00.000Z";
 
-const schema: ProductSchemaVersionDocument = {
-  _id: "product_schema_version:standard:2",
-  type: "product_schema_version",
-  productTypeId: "standard",
-  version: 2,
+const productType: ProductTypeDocument = {
+  _id: "product_type:standard",
+  _rev: "1-type",
+  type: "product_type",
+  id: "standard",
+  name: "Standard",
+  slug: "standard",
   commerceMode: "simple",
-  layout: { categories: [] },
+  fragmentIds: [],
+  localLayout: { categories: [] },
+  resolvedLayout: { categories: [] },
   definitions: {
     "field-material": {
       type: "product_field_definition",
@@ -39,8 +43,8 @@ const schema: ProductSchemaVersionDocument = {
       updatedAt: now,
     },
   },
-  publishedBy: "radu",
-  publishedAt: now,
+  createdAt: now,
+  updatedAt: now,
 };
 
 const input = (overrides: Partial<SaveProductInput> = {}): SaveProductInput => ({
@@ -72,8 +76,7 @@ const createPersistence = () => {
     getProduct: async (id) => products.get(id) ?? null,
     getSkus: async (productId) =>
       Array.from(skus.values()).filter((sku) => sku.productId === productId),
-    getPublishedSchema: async () => structuredClone(schema),
-    getSchema: async () => structuredClone(schema),
+    getProductType: async () => structuredClone(productType),
     findProductBySlug: async (slug) =>
       Array.from(products.values()).find((product) => product.slug === slug) ?? null,
     findProductByAlias: async (alias) =>
@@ -96,7 +99,7 @@ const createPersistence = () => {
 };
 
 describe("catalog service", () => {
-  it("validates against the published schema and writes a simple aggregate", async () => {
+  it("validates against the current type and writes a simple aggregate", async () => {
     const { persistence, writes } = createPersistence();
     const service = createCatalogService(persistence, () => now);
 
@@ -107,9 +110,9 @@ describe("catalog service", () => {
       "product_sku",
     ]);
     expect(aggregate.product).toMatchObject({
-      schemaVersion: 2,
       values: { "field-material": "silver", retired: "preserve" },
     });
+    expect(aggregate.product).not.toHaveProperty("schemaVersion");
     expect(aggregate.skus[0]).toMatchObject({
       code: "BRACELET",
       currency: "RON",
@@ -124,7 +127,6 @@ describe("catalog service", () => {
       _rev: "3-existing",
       type: "product",
       productTypeId: "standard",
-      schemaVersion: 2,
       commerceMode: "simple",
       name: "Existing",
       slug: "taken",
@@ -164,11 +166,11 @@ describe("catalog service", () => {
     expect(writes).toHaveLength(0);
   });
 
-  it("validates fields from their published placement scope and overrides", async () => {
+  it("validates fields from their current placement scope and overrides", async () => {
     const { persistence } = createPersistence();
-    persistence.getPublishedSchema = async () => ({
-      ...structuredClone(schema),
-      layout: {
+    persistence.getProductType = async () => ({
+      ...structuredClone(productType),
+      resolvedLayout: {
         categories: [{
           id: "content",
           title: "Content",
@@ -190,7 +192,7 @@ describe("catalog service", () => {
       },
       definitions: {
         "field-material": {
-          ...structuredClone(schema.definitions["field-material"]!),
+          ...structuredClone(productType.definitions["field-material"]!),
           scope: "both",
           required: false,
         },
@@ -206,14 +208,13 @@ describe("catalog service", () => {
     await expect(service.saveProduct(input(), undefined, "radu")).resolves.toBeTruthy();
   });
 
-  it("loads active public products with their exact schema version", async () => {
+  it("loads active public products with their current type contract", async () => {
     const { persistence, products, skus } = createPersistence();
     products.set("product:bracelet", {
       _id: "product:bracelet",
       _rev: "2-private",
       type: "product",
       productTypeId: "standard",
-      schemaVersion: 2,
       commerceMode: "simple",
       name: "Bracelet",
       slug: "bracelet",
@@ -238,9 +239,9 @@ describe("catalog service", () => {
       createdAt: now,
       updatedAt: now,
     });
-    persistence.getSchema = async (productTypeId, version) => {
-      expect([productTypeId, version]).toEqual(["standard", 2]);
-      return structuredClone(schema);
+    persistence.getProductType = async (productTypeId) => {
+      expect(productTypeId).toBe("standard");
+      return structuredClone(productType);
     };
     const service = createCatalogService(persistence, () => now);
 
@@ -251,6 +252,7 @@ describe("catalog service", () => {
       defaultSku: { code: "BRACELET" },
     });
     expect(result).not.toHaveProperty("_rev");
+    expect(result).not.toHaveProperty("schemaVersion");
   });
 
   it("archives an aggregate and prevents direct simple-SKU editing", async () => {
@@ -260,7 +262,6 @@ describe("catalog service", () => {
       _rev: "2-current",
       type: "product",
       productTypeId: "standard",
-      schemaVersion: 2,
       commerceMode: "simple",
       name: "Bracelet",
       slug: "bracelet",
@@ -320,7 +321,6 @@ describe("catalog service", () => {
       _id: "product:legacy:old",
       type: "product",
       productTypeId: "standard",
-      schemaVersion: 2,
       commerceMode: "simple",
       name: "Legacy",
       slug: "legacy",

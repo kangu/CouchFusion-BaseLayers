@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { ProductCategoryNode } from "../../utils/category-tree";
-import type { ProductSchemaVersionDocument } from "../../types/schema";
+import type { ProductTypeDocument } from "../../types/schema";
 import type { SaveProductInput } from "../../../server/services/catalog-service";
 import ProductCategoryPicker from "./ProductCategoryPicker.vue";
 import ProductDynamicField from "./ProductDynamicField.vue";
@@ -10,7 +10,7 @@ import ProductSkuEditor from "./ProductSkuEditor.vue";
 const props = withDefaults(
   defineProps<{
     modelValue: SaveProductInput;
-    schema: ProductSchemaVersionDocument;
+    productType: ProductTypeDocument;
     categories?: ProductCategoryNode[];
     issues?: Array<{ fieldId: string; message: string }>;
     disabled?: boolean;
@@ -33,7 +33,7 @@ const updateDynamicValue = (fieldId: string, value: unknown) =>
   update({ values: { ...props.modelValue.values, [fieldId]: value } });
 
 const skuPlacements = computed(() =>
-  props.schema.layout.categories.flatMap((category) =>
+  props.productType.resolvedLayout.categories.flatMap((category) =>
     category.sections.flatMap((section) =>
       section.placements.filter((placement) => placement.visible && placement.scope === "sku"),
     ),
@@ -55,10 +55,10 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
   <form class="pe-editor" @submit.prevent>
     <header class="pe-editor__masthead">
       <div>
-        <p class="pe-editor__kicker">Catalog studio / {{ schema.productTypeId }}</p>
+        <p class="pe-editor__kicker">Catalog studio / {{ productType.id }}</p>
         <h1>{{ modelValue.name || 'Untitled product' }}</h1>
       </div>
-      <span class="pe-mode-stamp">{{ schema.commerceMode }}</span>
+      <span class="pe-mode-stamp">{{ productType.commerceMode }}</span>
     </header>
 
     <div class="pe-editor__grid">
@@ -75,7 +75,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
         </section>
 
         <section
-          v-for="(category, categoryIndex) in schema.layout.categories"
+          v-for="(category, categoryIndex) in productType.resolvedLayout.categories"
           :key="category.id"
           class="pe-card pe-schema-category"
         >
@@ -92,7 +92,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
                   :key="placement.id"
                   :class="`pe-width-${placement.width}`"
                   :model-value="modelValue.values[placement.fieldId]"
-                  :definition="schema.definitions[placement.fieldId]!"
+                  :definition="productType.definitions[placement.fieldId]!"
                   :disabled="disabled"
                   :issue="issueByField[placement.fieldId]"
                   @update:model-value="updateDynamicValue(placement.fieldId, $event)"
@@ -102,7 +102,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
           </div>
         </section>
 
-        <section v-if="schema.commerceMode === 'simple'" class="pe-card" data-testid="simple-sku-fields">
+        <section v-if="productType.commerceMode === 'simple'" class="pe-card" data-testid="simple-sku-fields">
           <div class="pe-section-number">SKU</div>
           <div class="pe-section-body">
             <p class="pe-eyebrow">Managed sellable unit</p>
@@ -118,7 +118,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
                 :key="placement.id"
                 :class="`pe-width-${placement.width}`"
                 :model-value="modelValue.simpleSku.values[placement.fieldId]"
-                :definition="{ ...schema.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
+                :definition="{ ...productType.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
                 :disabled="disabled"
                 :issue="issueByField[placement.fieldId]"
                 @update:model-value="updateSimpleSkuValue(placement.fieldId, $event)"
@@ -130,7 +130,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
         <ProductSkuEditor
           v-else
           :model-value="modelValue.skus"
-          :schema="schema"
+          :product-type="productType"
           :issues="issues"
           :disabled="disabled"
           @update:model-value="update({ skus: $event })"
@@ -139,7 +139,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
 
       <aside class="pe-editor__rail">
         <section class="pe-rail-card">
-          <p class="pe-eyebrow">Publication state</p>
+          <p class="pe-eyebrow">Catalog state</p>
           <label><span>Status</span><select :value="modelValue.status" :disabled="disabled" @change="update({ status: ($event.target as HTMLSelectElement).value as SaveProductInput['status'] })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
         </section>
         <section class="pe-rail-card">

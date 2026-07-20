@@ -11,7 +11,6 @@ import type {
 import type {
   ProductFieldDefinitionDocument,
   ProductFieldDefinitionSnapshot,
-  ProductSchemaVersionDocument,
   ProductTypeDocument,
 } from "#products/app/types/schema";
 import {
@@ -28,7 +27,7 @@ import { getProductsDatabaseName } from "#products/server/utils/database";
 
 export type SaveProductInput = Omit<
   ProductAggregateInput,
-  "schemaVersion" | "existingProduct" | "existingSkus"
+  "existingProduct" | "existingSkus"
 >;
 
 export interface CatalogListQuery {
@@ -46,13 +45,7 @@ export interface CatalogProductPage {
 export interface CatalogPersistence {
   getProduct(id: string): Promise<ProductDocument | null>;
   getSkus(productId: string): Promise<ProductSkuDocument[]>;
-  getPublishedSchema(
-    productTypeId: string,
-  ): Promise<ProductSchemaVersionDocument | null>;
-  getSchema(
-    productTypeId: string,
-    version: number,
-  ): Promise<ProductSchemaVersionDocument | null>;
+  getProductType(productTypeId: string): Promise<ProductTypeDocument | null>;
   findProductBySlug(slug: string): Promise<ProductDocument | null>;
   findProductByAlias(alias: string): Promise<ProductDocument | null>;
   findSkuByCode(code: string): Promise<ProductSkuDocument | null>;
@@ -175,24 +168,10 @@ const couchCatalogPersistence: CatalogPersistence = {
       .map((row) => row.doc)
       .filter(isSkuDocument);
   },
-  getPublishedSchema: async (productTypeId) => {
-    const databaseName = getProductsDatabaseName();
-    const productType = await getDocument<ProductTypeDocument>(
-      databaseName,
-      `product_type:${productTypeId}`,
-    );
-    if (!productType?.publishedVersion) {
-      return null;
-    }
-    return getDocument<ProductSchemaVersionDocument>(
-      databaseName,
-      `product_schema_version:${productTypeId}:${productType.publishedVersion}`,
-    );
-  },
-  getSchema: async (productTypeId, version) =>
-    getDocument<ProductSchemaVersionDocument>(
+  getProductType: async (productTypeId) =>
+    getDocument<ProductTypeDocument>(
       getProductsDatabaseName(),
-      `product_schema_version:${productTypeId}:${version}`,
+      `product_type:${productTypeId}`,
     ),
   findProductBySlug: async (slug) => {
     const response = await getView(
@@ -276,14 +255,14 @@ const toDefinition = (
 });
 
 const effectiveDefinitions = (
-  schema: ProductSchemaVersionDocument,
+  productType: ProductTypeDocument,
   scope: "product" | "sku",
 ): ProductFieldDefinitionDocument[] => {
-  const placements = (schema.layout?.categories ?? []).flatMap((category) =>
+  const placements = (productType.resolvedLayout?.categories ?? []).flatMap((category) =>
     category.sections.flatMap((section) => section.placements),
   );
   if (!placements.length) {
-    return Object.values(schema.definitions)
+    return Object.values(productType.definitions)
       .filter((definition) => definition.status !== "archived")
       .map((definition) => toDefinition(definition, scope));
   }
@@ -291,7 +270,7 @@ const effectiveDefinitions = (
   const byField = new Map<string, ProductFieldDefinitionDocument>();
   for (const placement of placements) {
     if (!placement.visible || placement.scope !== scope) continue;
-    const snapshot = schema.definitions[placement.fieldId];
+    const snapshot = productType.definitions[placement.fieldId];
     if (!snapshot || snapshot.status === "archived") continue;
     byField.set(placement.fieldId, {
       ...toDefinition(snapshot, scope),
@@ -304,11 +283,11 @@ const effectiveDefinitions = (
 };
 
 const validateValues = (
-  schema: ProductSchemaVersionDocument,
+  productType: ProductTypeDocument,
   values: Record<string, unknown>,
   scope: "product" | "sku",
 ): Record<string, unknown> => {
-  const definitions = effectiveDefinitions(schema, scope);
+  const definitions = effectiveDefinitions(productType, scope);
   const result = validateDynamicValues(definitions, values, scope);
   if (!result.valid) {
     throw new ProductValidationError(result.issues);
@@ -329,7 +308,6 @@ export interface PublicProductSku {
 export interface PublicProductAggregate {
   id: string;
   productTypeId: string;
-  schemaVersion: number;
   commerceMode: ProductDocument["commerceMode"];
   name: string;
   slug: string;
@@ -342,11 +320,11 @@ export interface PublicProductAggregate {
 
 const publicValues = (
   values: Record<string, unknown>,
-  schema: ProductSchemaVersionDocument,
+  productType: ProductTypeDocument,
   scope: "product" | "sku",
 ): Record<string, unknown> => {
   const allowed = new Set(
-    effectiveDefinitions(schema, scope)
+    effectiveDefinitions(productType, scope)
       .filter((definition) => definition.public)
       .map((definition) => definition.id),
   );
@@ -358,7 +336,7 @@ const publicValues = (
 
 export const mapPublicProductAggregate = (
   aggregate: ProductAggregate,
-  schema: ProductSchemaVersionDocument,
+  productType: ProductTypeDocument,
 ): PublicProductAggregate => {
   const skus = aggregate.skus
     .filter((sku) => sku.status === "active")
@@ -369,18 +347,17 @@ export const mapPublicProductAggregate = (
       price: sku.price,
       currency: sku.currency,
       isDefault: sku.isDefault,
-      values: publicValues(sku.values, schema, "sku"),
+      values: publicValues(sku.values, productType, "sku"),
     }));
 
   return {
     id: aggregate.product._id.slice("product:".length),
     productTypeId: aggregate.product.productTypeId,
-    schemaVersion: aggregate.product.schemaVersion,
     commerceMode: aggregate.product.commerceMode,
     name: aggregate.product.name,
     slug: aggregate.product.slug,
     categoryIds: [...aggregate.product.categoryIds],
-    values: publicValues(aggregate.product.values, schema, "product"),
+    values: publicValues(aggregate.product.values, productType, "product"),
     skus,
     defaultSku: skus.find((sku) => sku.isDefault) ?? null,
     updatedAt: aggregate.product.updatedAt,
@@ -407,12 +384,12 @@ export const createCatalogService = (
   ): Promise<PublicProductAggregate | null> => {
     const product = await persistence.findProductBySlug(slug);
     if (!product || product.status !== "active") return null;
-    const [skus, schema] = await Promise.all([
+    const [skus, productType] = await Promise.all([
       persistence.getSkus(product._id),
-      persistence.getSchema(product.productTypeId, product.schemaVersion),
+      persistence.getProductType(product.productTypeId),
     ]);
-    if (!schema) return null;
-    return mapPublicProductAggregate({ product, skus }, schema);
+    if (!productType) return null;
+    return mapPublicProductAggregate({ product, skus }, productType);
   };
 
   const listProducts = (query: CatalogListQuery) =>
@@ -427,12 +404,12 @@ export const createCatalogService = (
     const page = await listProducts({ ...query, status: "active" });
     const items = await Promise.all(
       page.items.map(async (product) => {
-        const [skus, schema] = await Promise.all([
+        const [skus, productType] = await Promise.all([
           persistence.getSkus(product._id),
-          persistence.getSchema(product.productTypeId, product.schemaVersion),
+          persistence.getProductType(product.productTypeId),
         ]);
-        return schema
-          ? mapPublicProductAggregate({ product, skus }, schema)
+        return productType
+          ? mapPublicProductAggregate({ product, skus }, productType)
           : null;
       }),
     );
@@ -453,17 +430,17 @@ export const createCatalogService = (
     void actor;
     assertSaveProductInput(input);
     const documentId = `product:${input.id}`;
-    const [existingProduct, schema] = await Promise.all([
+    const [existingProduct, productType] = await Promise.all([
       persistence.getProduct(documentId),
-      persistence.getPublishedSchema(input.productTypeId),
+      persistence.getProductType(input.productTypeId),
     ]);
     if (existingProduct?._rev !== expectedRevision) {
       throw new Error(`PRODUCT_CONFLICT: ${input.id}`);
     }
-    if (!schema) {
-      throw new Error(`PUBLISHED_SCHEMA_NOT_FOUND: ${input.productTypeId}`);
+    if (!productType) {
+      throw new Error(`PRODUCT_TYPE_NOT_FOUND: ${input.productTypeId}`);
     }
-    if (schema.commerceMode !== input.commerceMode) {
+    if (productType.commerceMode !== input.commerceMode) {
       throw new Error(`COMMERCE_MODE_MISMATCH: ${input.productTypeId}`);
     }
 
@@ -489,24 +466,23 @@ export const createCatalogService = (
 
     const normalizedInput: SaveProductInput = {
       ...input,
-      values: validateValues(schema, input.values, "product"),
+      values: validateValues(productType, input.values, "product"),
       ...(input.simpleSku
         ? {
             simpleSku: {
               ...input.simpleSku,
-              values: validateValues(schema, input.simpleSku.values, "sku"),
+              values: validateValues(productType, input.simpleSku.values, "sku"),
             },
           }
         : {}),
       skus: input.skus.map((sku) => ({
         ...sku,
-        values: validateValues(schema, sku.values, "sku"),
+        values: validateValues(productType, sku.values, "sku"),
       })),
     };
     const aggregate = buildProductAggregate(
       {
         ...normalizedInput,
-        schemaVersion: schema.version,
         existingProduct: existingProduct ?? undefined,
         existingSkus,
       },
@@ -541,17 +517,12 @@ export const createCatalogService = (
     if (existing?._rev !== expectedRevision) {
       throw new Error(`SKU_CONFLICT: ${skuId}`);
     }
-    const [schema, codeMatch] = await Promise.all([
-      persistence.getSchema(
-        aggregate.product.productTypeId,
-        aggregate.product.schemaVersion,
-      ),
+    const [productType, codeMatch] = await Promise.all([
+      persistence.getProductType(aggregate.product.productTypeId),
       persistence.findSkuByCode(input.code.trim()),
     ]);
-    if (!schema) {
-      throw new Error(
-        `PUBLISHED_SCHEMA_NOT_FOUND: ${aggregate.product.productTypeId}`,
-      );
+    if (!productType) {
+      throw new Error(`PRODUCT_TYPE_NOT_FOUND: ${aggregate.product.productTypeId}`);
     }
     if (codeMatch && codeMatch._id !== documentId) {
       throw new Error(`SKU_CODE_CONFLICT: ${input.code}`);
@@ -571,7 +542,7 @@ export const createCatalogService = (
       isDefault:
         input.isDefault ??
         aggregate.skus.filter((sku) => sku.status !== "archived").length === 0,
-      values: validateValues(schema, input.values, "sku"),
+      values: validateValues(productType, input.values, "sku"),
       ...(existing?.legacyAliases
         ? { legacyAliases: [...existing.legacyAliases] }
         : {}),

@@ -1,18 +1,21 @@
 /** @vitest-environment jsdom */
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import type { ProductSchemaVersionDocument } from "../app/types/schema";
+import type { ProductTypeDocument } from "../app/types/schema";
 import ProductEditor from "../app/components/editor/ProductEditor.vue";
 
-const schema = (
+const productType = (
   commerceMode: "simple" | "variant",
-): ProductSchemaVersionDocument => ({
-  _id: `product_schema_version:standard:1`,
-  type: "product_schema_version",
-  productTypeId: "standard",
-  version: 1,
+): ProductTypeDocument => ({
+  _id: "product_type:standard",
+  type: "product_type",
+  id: "standard",
+  name: "Standard",
+  slug: "standard",
   commerceMode,
-  layout: {
+  fragmentIds: [],
+  localLayout: { categories: [] },
+  resolvedLayout: {
     categories: [{
       id: "details",
       title: "Details",
@@ -51,8 +54,8 @@ const schema = (
       updatedAt: "2026-07-19T18:00:00.000Z",
     },
   },
-  publishedBy: "radu",
-  publishedAt: "2026-07-19T18:00:00.000Z",
+  createdAt: "2026-07-19T18:00:00.000Z",
+  updatedAt: "2026-07-19T18:00:00.000Z",
 });
 
 const value = (commerceMode: "simple" | "variant") => ({
@@ -95,7 +98,10 @@ const value = (commerceMode: "simple" | "variant") => ({
 describe("ProductEditor", () => {
   it("renders the managed SKU inline for simple products", () => {
     const wrapper = mount(ProductEditor, {
-      props: { modelValue: value("simple"), schema: schema("simple") },
+      props: {
+        modelValue: value("simple"),
+        productType: productType("simple"),
+      },
     });
 
     expect(wrapper.find('[data-testid="simple-sku-fields"]').exists()).toBe(
@@ -109,7 +115,10 @@ describe("ProductEditor", () => {
 
   it("renders explicit SKU management for variant products", () => {
     const wrapper = mount(ProductEditor, {
-      props: { modelValue: value("variant"), schema: schema("variant") },
+      props: {
+        modelValue: value("variant"),
+        productType: productType("variant"),
+      },
     });
 
     expect(wrapper.find('[data-testid="variant-sku-editor"]').exists()).toBe(
