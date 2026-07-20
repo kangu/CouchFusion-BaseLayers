@@ -7,7 +7,6 @@ import type {
 import type {
   ProductFieldDefinitionDocument,
   ProductFormFragmentDocument,
-  ProductSchemaVersionDocument,
   ProductTypeDocument,
 } from "../types/schema";
 
@@ -34,8 +33,7 @@ export interface LegacyOrdersProductDocument {
 export type LegacyScaffoldDocument =
   | ProductFieldDefinitionDocument
   | ProductFormFragmentDocument
-  | ProductTypeDocument
-  | ProductSchemaVersionDocument;
+  | ProductTypeDocument;
 
 export interface LegacyProductMapping {
   product: ProductDocument;
@@ -154,32 +152,21 @@ export const createLegacyCatalogScaffold = (
     id: fragmentId,
     name: `${appSlug} legacy product`,
     slug: fragmentId,
-    status: "active",
     commerceMode: "simple",
     fragmentIds: [fragmentId],
     localLayout: { categories: [] },
-    publishedVersion: 1,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-  const schema: ProductSchemaVersionDocument = {
-    _id: `product_schema_version:${fragmentId}:1`,
-    type: "product_schema_version",
-    productTypeId: fragmentId,
-    version: 1,
-    commerceMode: "simple",
-    layout: structuredClone(fragment.layout),
+    resolvedLayout: structuredClone(fragment.layout),
     definitions: Object.fromEntries(
       definitions.map(({ _id: _ignoredId, _rev: _ignoredRev, ...definition }) => [
         definition.id,
         definition,
       ]),
     ),
-    publishedBy: "legacy-migration",
-    publishedAt: timestamp,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   };
 
-  return [...definitions, fragment, productType, schema];
+  return [...definitions, fragment, productType];
 };
 
 export const mapLegacyOrdersProduct = (
@@ -203,7 +190,6 @@ export const mapLegacyOrdersProduct = (
       _id: productId,
       type: "product",
       productTypeId: appTypeId,
-      schemaVersion: 1,
       commerceMode: "simple",
       name: legacy.name,
       slug,

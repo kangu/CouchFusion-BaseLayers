@@ -6,6 +6,10 @@ import {
   type MigrationPersistence,
 } from "../server/services/migration-service";
 import { legacyOrdersProducts } from "./fixtures/legacy-orders-products";
+import {
+  createLegacyCatalogScaffold,
+  mapLegacyOrdersProduct,
+} from "../app/utils/legacy-orders-mapping";
 
 const now = "2026-07-19T22:00:00.000Z";
 
@@ -45,6 +49,27 @@ const createPersistence = () => {
 };
 
 describe("legacy orders product migration", () => {
+  it("materializes the current product type without version documents", () => {
+    const scaffold = createLegacyCatalogScaffold("kids-store", now);
+    const productType = scaffold.find((document) => document.type === "product_type");
+
+    expect(
+      scaffold.some((document) => document.type === "product_schema_version"),
+    ).toBe(false);
+    expect(productType).toMatchObject({
+      resolvedLayout: { categories: expect.any(Array) },
+      definitions: expect.objectContaining({}),
+    });
+
+    const mapped = mapLegacyOrdersProduct(
+      "kids-store",
+      legacyOrdersProducts[0]!,
+      "bracelet",
+      now,
+    );
+    expect(mapped.product).not.toHaveProperty("schemaVersion");
+  });
+
   it("creates an app schema and one simple aggregate per legacy product", async () => {
     const state = createPersistence();
     const service = createMigrationService(state.persistence, () => now);

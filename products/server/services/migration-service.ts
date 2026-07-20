@@ -14,7 +14,6 @@ import type {
 import type {
   ProductFieldDefinitionDocument,
   ProductFormFragmentDocument,
-  ProductSchemaVersionDocument,
   ProductTypeDocument,
 } from "#products/app/types/schema";
 import {
@@ -30,8 +29,7 @@ export type MigrationCatalogDocument =
   | ProductInventoryDocument
   | ProductFieldDefinitionDocument
   | ProductFormFragmentDocument
-  | ProductTypeDocument
-  | ProductSchemaVersionDocument;
+  | ProductTypeDocument;
 
 export interface LegacyProductSource {
   documents: LegacyOrdersProductDocument[];
