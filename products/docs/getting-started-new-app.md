@@ -1,6 +1,6 @@
 # Start using the products layer in a new app
 
-This guide integrates the reusable products layer into a new Nuxt application. The layer provides product schemas, a visual form builder, simple and variant products, SKUs, inventory, storefront categories, admin editing, public APIs, and optional migration from legacy `orders_product` documents.
+This guide integrates the reusable products layer into a new Nuxt application. The layer provides mutable product types, a visual form builder, simple and variant products, SKUs, inventory, storefront categories, admin editing, public APIs, and optional migration from legacy `orders_product` documents.
 
 ## 1. Prerequisites
 
@@ -65,8 +65,8 @@ export default defineNuxtConfig({
         'products:catalog:view': ['admin', 'catalog-editor'],
         'products:catalog:edit': ['admin', 'catalog-editor'],
         'products:inventory:edit': ['admin', 'stock-manager'],
-        'products:schema:edit': ['admin'],
-        'products:schema:publish': ['admin'],
+        'products:forms:manage': ['admin'],
+        'products:types:manage': ['admin'],
         'products:categories:manage': ['admin', 'catalog-editor'],
         'products:migrations:admin': ['admin'],
       },
@@ -88,8 +88,8 @@ Available capabilities are:
 - `products:catalog:view`
 - `products:catalog:edit`
 - `products:inventory:edit`
-- `products:schema:edit`
-- `products:schema:publish`
+- `products:forms:manage`
+- `products:types:manage`
 - `products:categories:manage`
 - `products:migrations:admin`
 
@@ -149,22 +149,22 @@ Navigate to `/admin/products` in the same cookie-preserving browser session. A p
 
 ## 7. Create the first product form
 
-Set up schema data in this order:
+Use this authoring flow: **Fields → Fragments → New type → Add type → New product**.
 
 1. Open **Fields** and create reusable definitions such as description, brand, size, color, material, or weight. Choose the value type, scope, renderer, cardinality, visibility, and options.
 2. Open **Fragments** when fields should be shared across multiple product types. Arrange field placements into visual categories and sections.
-3. Open **Product types** and create a type with a stable ID, name, slug, and commerce mode.
+3. Open **Product types** and click **New type**. The new form is local and unsaved. Its slug follows the name until you manually edit the slug.
 4. Attach reusable fragments and add any type-specific categories, sections, and field placements.
-5. Publish the product type. Publication creates an immutable resolved schema version used for validation and rendering.
+5. Click **Add type** beside the form. The saved type is immediately usable. Later edits use **Save type** and overwrite the current type revision-safely.
 6. Open **Categories** and create the storefront category tree. Storefront categories are separate from visual form categories.
-7. Open **Catalog** and create the first product using the published type.
+7. Open **Catalog** and create the first product using the saved type.
 
 There are two commerce modes:
 
 - **Simple product** — the editor manages one embedded default SKU. Use it when the sellable item does not have selectable variants.
 - **Product with variants** — the product owns one or more explicit SKUs. Use it for sizes, colors, packages, or other independently priced/stocked variants.
 
-Changing a draft does not mutate already published schema versions. Publish a new version when the form changes. Existing products retain their recorded schema version until an explicit update or migration moves them.
+There is no product-type draft, publication, version, preview, or rollback lifecycle. Saving a field or fragment does not silently update types that reference it; open and re-save each referencing type to adopt the reusable change. A type cannot be deleted while products reference it, and a populated type cannot switch commerce mode without an explicit migration.
 
 ## 8. Use the storefront API
 
@@ -260,7 +260,7 @@ Migration is deterministic and restartable. It refuses execution if the legacy s
 - [ ] The production build passes.
 - [ ] An authorized user can access every required `/admin/products/**` page.
 - [ ] Unauthorized product API access is rejected.
-- [ ] At least one product type has been published.
+- [ ] At least one product type has been added and is immediately selectable for a new product.
 - [ ] A simple or variant product can be created, edited, listed, and fetched publicly.
 - [ ] Storefront categories resolve through the canonical API.
 - [ ] SKU inventory updates correctly.
@@ -282,7 +282,7 @@ Confirm the app composes `admin_workspace` and `auth`, the current user has the 
 
 Protected product routes intentionally hide unauthorized resources. Confirm the `AuthSession` cookie and the relevant capability mapping.
 
-### A field renderer cannot be published or rendered
+### A field renderer cannot be saved or rendered
 
 For bundled renderers, use an exact `core:*` ID. For a custom renderer, add the same stable ID to `runtimeConfig.products.rendererIds` and register the Vue component in client code.
 

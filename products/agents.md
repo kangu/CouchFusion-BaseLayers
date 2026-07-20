@@ -2,7 +2,7 @@
 
 Runtime: Nuxt 3/4, Vue 3, TypeScript.
 
-The products layer owns schema-driven product and SKU catalogs, storefront categories, basic inventory reservations, admin editing, migration from legacy `orders_product` documents, and canonical product APIs.
+The products layer owns type-driven product and SKU catalogs, storefront categories, basic inventory reservations, admin editing, migration from legacy `orders_product` documents, and canonical product APIs.
 
 ## Core conventions
 
@@ -13,7 +13,10 @@ The products layer owns schema-driven product and SKU catalogs, storefront categ
 - Simple products always persist one default SKU; variant products persist explicit SKUs.
 - Keep stable commerce fields outside dynamic `values` maps.
 - Never delete unknown dynamic values implicitly.
-- Published schema versions are immutable resolved snapshots.
+- Saved product types are immediately usable. A save overwrites the current
+  resolved form contract revision-safely; there is no draft/publish/version lifecycle.
+- Re-save each referencing product type after changing a reusable field or
+  fragment so its embedded resolved contract adopts that change.
 - Compose this layer with `auth` and `admin_workspace` to activate the protected
   `/admin/products/**` pages and role-aware sidebar section.
 - Configure additional trusted renderer IDs in
@@ -49,6 +52,7 @@ by server-side products capabilities.
 
 - Canonical public APIs are `/api/products/**`; canonical editing APIs are `/api/admin/products/**`.
 - `/api/store/products/**` and `/api/orders/products/**` belong to the orders compatibility boundary and must carry deprecation metadata/headers.
-- Schema edits require explicit publication and create immutable resolved versions.
+- Product type deletion is blocked while products reference the type, and a
+  populated type cannot change commerce mode without an explicit migration.
 - Migration is dry-run gated, source-signature protected, deterministic, checkpointed, and restartable.
 - Before completion run the products+orders Vitest suites and build `tests/fixtures/consumer` with the auth layer's required fixture environment values.

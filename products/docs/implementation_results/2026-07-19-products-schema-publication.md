@@ -1,5 +1,10 @@
 # Products schema resolution and publication
 
+> Superseded on 2026-07-20 by the mutable product-type workflow documented in
+> `2026-07-20-mutable-product-types.md`. The publication routes, capabilities,
+> service, version documents, and admin controls described below were removed.
+> This file remains as a historical implementation record.
+
 ## Initial prompt
 
 Embed the Indux-style product type and field system fully in the new products

@@ -17,10 +17,10 @@ integration.
   is marked.
 - Added a guarded commerce-mode transition that blocks ambiguous
   variant-to-simple conversion unless exactly one SKU remains.
-- Added revision-safe catalog persistence, published-schema loading, dynamic
+- Added revision-safe catalog persistence, current-type loading, dynamic
   product/SKU validation, slug and SKU-code uniqueness checks, and bulk writes.
 - Preserved unknown dynamic values so retired fields remain migration-safe.
-- Added exact schema-version public mapping that removes revisions, private or
+- Added current-type public mapping that removes revisions, private or
   retired fields, archived SKUs, and internal persistence metadata.
 - Added cursor-based catalog pages and aggregate archiving.
 - Added protected admin routes and canonical public routes. All handlers return

@@ -2,7 +2,7 @@
 
 Apply this checklist independently in each consuming application repository: `bitvocation`, `forest-cabin`, `kangu`, `kids-store`, `nuxt-app-starter`, and `tulin-delivery`.
 
-Do not batch-write, batch-commit, or coordinate unreviewed changes across these repositories. Complete, verify, document, and commit one repository at a time so app-specific schemas, auth roles, data, and storefront behavior remain isolated.
+Do not batch-write, batch-commit, or coordinate unreviewed changes across these repositories. Complete, verify, document, and commit one repository at a time so app-specific product types, auth roles, data, and storefront behavior remain isolated.
 
 For each repository:
 
@@ -13,6 +13,9 @@ For each repository:
 - [ ] Build the application before touching production data.
 - [ ] Start the app and authenticate with `POST /api/login-with-password` in the same cookie-preserving browser context.
 - [ ] Verify Products navigation and `/admin/products`, `/new`, `/:id`, `/types`, `/fragments`, `/fields`, `/categories`, and `/migrations`.
+- [ ] Verify the author flow: **Fields → Fragments → New type → Add type → New product**; confirm the slug follows the name until manually edited and the saved type is immediately selectable.
+- [ ] Confirm `products:forms:manage` and `products:types:manage` are assigned to the intended roles.
+- [ ] Confirm deleting a referenced type and changing a populated type's commerce mode are blocked.
 - [ ] Run migration discovery and dry run against that app's legacy orders database.
 - [ ] Review the generated app-specific simple product type, visual form categories/sections, field definitions, and legacy fragment.
 - [ ] Execute the migration only after source signature/count review.

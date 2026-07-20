@@ -13,15 +13,15 @@ layout through `admin_workspace`.
 - Applied the configured admin workspace layout only to `/admin/products/**`
   routes and added auth/role middleware metadata to every page.
 - Added separate Pinia stores for catalog state and schema-builder state.
-- Added a dynamic product editor that renders published field definitions and
+- Added a dynamic product editor that renders the selected type's current field definitions and
   branches cleanly between an inline managed SKU and explicit variant SKUs.
 - Added a visual form builder with category → section → placement structure,
   reusable fragment insertion, global duplicate prevention, immutable draft
-  updates, field widths, and publication read-only mode.
+  updates and field widths.
 - Added catalog, new/edit product, product type, fragment, field, storefront
   category, and migration admin pages.
-- Added an exact schema-version endpoint so existing products always edit
-  against their persisted immutable schema contract.
+- Existing products load their saved product type and edit against its current
+  embedded resolved contract.
 - Split pure renderer IDs from client Vue component registration, preventing
   client SFCs from leaking into Nitro while supporting trusted consuming-app
   IDs through `runtimeConfig.products.rendererIds`.

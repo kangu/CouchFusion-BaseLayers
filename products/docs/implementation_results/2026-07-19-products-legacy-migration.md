@@ -11,8 +11,8 @@ specific app repository.
 - Added bounded `_all_docs` discovery so migration remains available after the
   orders layer removes its legacy product views, with a revision/count signature.
 - Added dry-run jobs that write migration state but no catalog documents.
-- Added one deterministic app-specific simple product type, published schema,
-  reusable legacy fragment, and five typed legacy field definitions.
+- Added one deterministic app-specific simple product type with its embedded
+  resolved contract, a reusable legacy fragment, and five typed legacy field definitions.
 - Mapped every legacy product to a product, hidden default SKU, and inventory
   document while preserving legacy ID and slug aliases.
 - Preserved active/draft/archived state, dynamic values, timestamps, price,
@@ -34,6 +34,6 @@ bunx vitest --config vitest.config.ts \
   products/tests/migration-routes.spec.ts
 ```
 
-Result: 2 test files passed, 5 tests passed. Coverage includes schema and
+Result: 2 test files passed, 5 tests passed. Coverage includes form-contract and
 aggregate creation, stock parity, duplicate slugs, archived records,
 idempotency, changed-source rejection, partial failure, and resume.

@@ -2,7 +2,7 @@
 
 `Runtime: nuxt 4.x, vue 3.5.x`
 
-Orders layer: purchase persistence, cash-on-delivery checkout, compatibility product APIs, and admin label settings. Product schemas, catalog data, SKUs, and inventory are owned by the `products` layer. Orders remain backed by a per-app CouchDB database (`<dbLoginPrefix>-orders`). Consuming applications live in independent repositories and adopt layer releases independently.
+Orders layer: purchase persistence, cash-on-delivery checkout, compatibility product APIs, and admin label settings. Product types, catalog data, SKUs, and inventory are owned by the `products` layer. Orders remain backed by a per-app CouchDB database (`<dbLoginPrefix>-orders`). Consuming applications live in independent repositories and adopt layer releases independently.
 
 ## Folder map
 - `app/pages/admin/orders/products.vue` — compatibility redirect from the former editor to `/admin/products`.
@@ -34,7 +34,7 @@ Orders layer: purchase persistence, cash-on-delivery checkout, compatibility pro
 - The orders database owns `purchase` documents only. `orders_product` exists solely as an in-memory compatibility response shape.
 - `dbLoginPrefix` is read from `runtimeConfig.dbLoginPrefix` (set by consuming app).
 - Public store endpoints (`/api/store/**`) must NOT require auth; admin endpoints (`/api/orders/**` except cash-on-delivery) require `admin` role via `server/utils/auth.ts`.
-- Set `runtimeConfig.orders.productsTypeId` to the published simple product type used by legacy write adapters. Canonical `/api/admin/products` writes do not depend on this compatibility setting.
+- Set `runtimeConfig.orders.productsTypeId` to the saved simple product type used by legacy write adapters. Canonical `/api/admin/products` writes do not depend on this compatibility setting.
 
 ## Dependencies
 - Peer: no `package.json` present — inherits from consuming app (Nuxt 4).

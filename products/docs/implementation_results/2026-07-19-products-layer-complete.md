@@ -5,7 +5,7 @@ Date: 2026-07-19
 ## Delivered
 
 - Dedicated `${dbLoginPrefix}-products` persistence and CouchDB design document.
-- Typed reusable fields, trusted renderer registry, fragments, product types, visual form categories/sections, and immutable published schema versions.
+- Typed reusable fields, trusted renderer registry, mutable product types, and visual form categories/sections. Product types now embed their current resolved contract and are immediately usable when saved.
 - Simple products with an embedded managed default SKU and variant products with explicit SKU management.
 - Canonical admin and storefront APIs, storefront category trees, and a complete `admin_workspace` editing surface.
 - Conflict-aware SKU inventory, idempotent reservations, commit/release transitions, and expired-reservation reconciliation.
@@ -26,4 +26,4 @@ The fixture build requires non-production values for `COUCHDB_ADMIN_AUTH` and `C
 
 ## Review hardening
 
-The completion review identified and drove fixes for migration/view coupling, stale checkpoint revisions, partial CouchDB bulk failures, persisted migration parity, legacy alias lookup, stable checkout idempotency, restartable released reservations, resumable per-reservation inventory transitions, placement-scoped validation, commerce-mode publication safety, stable-field runtime validation, SKU dynamic field editing, and full form/type/fragment/field/category editing controls.
+The completion review identified and drove fixes for migration/view coupling, stale checkpoint revisions, partial CouchDB bulk failures, persisted migration parity, legacy alias lookup, stable checkout idempotency, restartable released reservations, resumable per-reservation inventory transitions, placement-scoped validation, commerce-mode safety, stable-field runtime validation, SKU dynamic field editing, and full form/type/fragment/field/category editing controls.

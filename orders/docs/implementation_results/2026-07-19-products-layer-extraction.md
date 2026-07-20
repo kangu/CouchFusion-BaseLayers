@@ -11,7 +11,7 @@ The orders layer no longer owns product documents, CouchDB product views, stock 
 - `/api/store/products/**` and `/api/orders/products/**` remain available as deprecated adapters.
 - Responses retain the former flat `orders_product` and public storefront shapes and include replacement endpoint metadata.
 - The adapter maps product dynamic values, the default SKU price, and SKU inventory back to legacy fields.
-- Legacy writes require `runtimeConfig.orders.productsTypeId` to identify a published simple product type. New integrations should write through `/api/admin/products` instead.
+- Legacy writes require `runtimeConfig.orders.productsTypeId` to identify a saved simple product type. New integrations should write through `/api/admin/products` instead.
 - `/admin/orders/products` redirects to the products layer editor at `/admin/products`.
 
 ## Checkout and inventory

@@ -1,6 +1,6 @@
 # Products layer
 
-The products layer is the reusable source of truth for product schemas, form layouts, storefront categories, products, SKUs, and SKU inventory. It supports both simple products (one managed default SKU) and variant products (one or more explicitly managed SKUs), and provides a complete admin workspace under `/admin/products`.
+The products layer is the reusable source of truth for product types, form layouts, storefront categories, products, SKUs, and SKU inventory. It supports both simple products (one managed default SKU) and variant products (one or more explicitly managed SKUs), and provides a complete admin workspace under `/admin/products`.
 
 ## Composition and configuration
 
@@ -36,18 +36,20 @@ The default role for every capability is `admin`. Override capabilities with `ru
 - `products:catalog:view`
 - `products:catalog:edit`
 - `products:inventory:edit`
-- `products:schema:edit`
-- `products:schema:publish`
+- `products:forms:manage`
+- `products:types:manage`
 - `products:categories:manage`
 - `products:migrations:admin`
 
 Server endpoints validate capabilities independently of page middleware. Unauthorized access intentionally resolves as not found.
 
-## Product forms and schema publication
+## Product forms and types
 
-Fields are typed reusable definitions. Fragments organize placements into visual categories and sections. A product type composes fragments plus a local layout and fixes its commerce mode. Publication resolves that composition into an immutable schema-version snapshot, including the exact field definitions used for subsequent validation and rendering.
+Fields are typed reusable definitions. Fragments organize placements into visual categories and sections. A product type composes fragments plus a local layout and fixes its commerce mode. Saving a type embeds its resolved layout and exact field definitions in that type, making it immediately usable for product editing and validation.
 
-Draft edits do not change existing products. Publish a new schema version when the form changes. Existing products retain their recorded version until an explicit migration/update path moves them.
+The authoring flow is **Fields → Fragments → New type → Add type → New product**. A new type remains local and unsaved until **Add type** is clicked. Its slug follows the name until the slug is manually customized. Existing types use **Save type** and overwrite their current contract revision-safely. There is no draft, publication, preview, version, or rollback lifecycle.
+
+Saving a reusable field or fragment does not silently change its referencing types. Re-save each referencing type to materialize the latest reusable definitions. Deleting a type is blocked while any product references it. Changing the commerce mode of a populated type is also blocked and requires an explicit catalog migration.
 
 Built-in renderer IDs are `core:text`, `core:textarea`, `core:number`, `core:boolean`, `core:select`, `core:multiselect`, `core:money`, `core:image`, and `core:sku`. A consumer may allow a trusted custom renderer ID through `runtimeConfig.products.rendererIds`, then register its Vue component client-side with `registerProductRenderer(id, component)`. Renderer IDs are data; executable components are never persisted in CouchDB.
 
@@ -68,7 +70,14 @@ Canonical public routes:
 - `GET /api/products/categories`
 - `GET /api/products/categories/:slug`
 
-Canonical admin routes live below `/api/admin/products` and cover catalog CRUD, SKU CRUD, inventory, fields, fragments, types, schema publication/version reads, categories, and migrations.
+Canonical admin routes live below `/api/admin/products` and cover catalog CRUD, SKU CRUD, inventory, fields, fragments, mutable types, categories, and migrations.
+
+Product form routes are:
+
+- `GET|POST /api/admin/products/fields`
+- `GET|POST /api/admin/products/fragments`
+- `GET|POST /api/admin/products/types`
+- `PUT|DELETE /api/admin/products/types/:id`
 
 The old `/api/store/products/**` and `/api/orders/products/**` routes are temporary orders-layer adapters. They return the former shapes plus `Deprecation: true`, a successor `Link` header, and body metadata. New callers should use canonical routes.
 
