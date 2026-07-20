@@ -5,8 +5,8 @@ export type ProductsCapability =
   | "products:catalog:view"
   | "products:catalog:edit"
   | "products:inventory:edit"
-  | "products:schema:edit"
-  | "products:schema:publish"
+  | "products:forms:manage"
+  | "products:types:manage"
   | "products:categories:manage"
   | "products:migrations:admin";
 
@@ -16,8 +16,8 @@ export const defaultProductsRoleMap: ProductsRoleMap = {
   "products:catalog:view": ["admin"],
   "products:catalog:edit": ["admin"],
   "products:inventory:edit": ["admin"],
-  "products:schema:edit": ["admin"],
-  "products:schema:publish": ["admin"],
+  "products:forms:manage": ["admin"],
+  "products:types:manage": ["admin"],
   "products:categories:manage": ["admin"],
   "products:migrations:admin": ["admin"],
 };

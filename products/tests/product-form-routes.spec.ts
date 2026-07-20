@@ -1,0 +1,55 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const routeModules = [
+  () => import("../server/api/admin/products/fields/index.get"),
+  () => import("../server/api/admin/products/fields/index.post"),
+  () => import("../server/api/admin/products/fragments/index.get"),
+  () => import("../server/api/admin/products/fragments/index.post"),
+  () => import("../server/api/admin/products/types/index.get"),
+  () => import("../server/api/admin/products/types/index.post"),
+  () => import("../server/api/admin/products/types/[id].put"),
+  () => import("../server/api/admin/products/types/[id].delete"),
+];
+
+describe("product form authoring routes", () => {
+  it("exports canonical field, fragment, and type handlers", async () => {
+    const modules = await Promise.all(routeModules.map((load) => load()));
+    expect(modules.every((module) => typeof module.default === "function"))
+      .toBe(true);
+  });
+
+  it("uses form and type capabilities instead of schema lifecycle roles", () => {
+    const source = [
+      "fields/index.get.ts",
+      "fields/index.post.ts",
+      "fragments/index.get.ts",
+      "fragments/index.post.ts",
+    ]
+      .map((file) =>
+        readFileSync(
+          resolve(process.cwd(), "products/server/api/admin/products", file),
+          "utf8",
+        ),
+      )
+      .join("\n");
+    const typeSource = [
+      "types/index.get.ts",
+      "types/index.post.ts",
+      "types/[id].put.ts",
+      "types/[id].delete.ts",
+    ]
+      .map((file) =>
+        readFileSync(
+          resolve(process.cwd(), "products/server/api/admin/products", file),
+          "utf8",
+        ),
+      )
+      .join("\n");
+
+    expect(source).toContain("products:forms:manage");
+    expect(typeSource).toContain("products:types:manage");
+    expect(`${source}\n${typeSource}`).not.toContain("products:schema:");
+  });
+});

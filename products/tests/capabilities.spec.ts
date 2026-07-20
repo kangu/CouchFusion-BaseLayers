@@ -21,7 +21,7 @@ describe("products capabilities", () => {
     const roleMap: ProductsRoleMap = {
       ...defaultProductsRoleMap,
       "products:catalog:edit": ["catalog-editor"],
-      "products:schema:publish": ["schema-publisher"],
+      "products:types:manage": ["type-manager"],
     };
 
     expect(() =>
@@ -34,9 +34,18 @@ describe("products capabilities", () => {
     expect(() =>
       assertProductsCapabilityForRoles(
         ["catalog-editor"],
-        "products:schema:publish",
+        "products:types:manage",
         roleMap,
       ),
     ).toThrow("Not found");
+  });
+
+  it("exposes form and type management without schema lifecycle permissions", () => {
+    expect(defaultProductsRoleMap).toMatchObject({
+      "products:forms:manage": ["admin"],
+      "products:types:manage": ["admin"],
+    });
+    expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:edit");
+    expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:publish");
   });
 });

@@ -14,16 +14,45 @@ const now = "2026-07-19T14:00:00.000Z";
 
 const createPersistence = () => {
   const documents = new Map<string, SchemaAdminDocument>();
+  const populatedTypeIds = new Set<string>();
+  const removed: Array<{ id: string; revision: string }> = [];
   const persistence: SchemaAdminPersistence = {
     list: async (type) =>
       Array.from(documents.values()).filter((document) => document.type === type),
     get: async (id) => documents.get(id) ?? null,
     put: async (document) => {
-      documents.set(document._id, structuredClone(document));
-      return { id: document._id, rev: document._rev ? "2-updated" : "1-created" };
+      const revision = document._rev ? "2-updated" : "1-created";
+      const saved = { ...structuredClone(document), _rev: revision };
+      documents.set(document._id, saved);
+      return {
+        id: document._id,
+        rev: revision,
+      };
+    },
+    getFragments: async (ids) =>
+      ids
+        .map((id) => documents.get(`product_form_fragment:${id}`))
+        .filter(
+          (document): document is ProductFormFragmentDocument =>
+            document?.type === "product_form_fragment",
+        ),
+    getDefinitions: async () =>
+      Array.from(documents.values()).filter(
+        (document): document is ProductFieldDefinitionDocument =>
+          document.type === "product_field_definition",
+      ),
+    findProductTypeBySlug: async (slug) =>
+      (Array.from(documents.values()).find(
+        (document): document is ProductTypeDocument =>
+          document.type === "product_type" && document.slug === slug,
+      ) ?? null),
+    hasProducts: async (productTypeId) => populatedTypeIds.has(productTypeId),
+    remove: async (id, revision) => {
+      removed.push({ id, revision });
+      documents.delete(id);
     },
   };
-  return { documents, persistence };
+  return { documents, persistence, populatedTypeIds, removed };
 };
 
 describe("schema admin service", () => {
@@ -51,22 +80,51 @@ describe("schema admin service", () => {
       name: "Core",
       slug: "core",
       status: "active",
-      layout: { categories: [] },
+      layout: {
+        categories: [
+          {
+            id: "identity",
+            title: "Identity",
+            description: "",
+            sections: [
+              {
+                id: "identity-main",
+                title: "Main",
+                description: "",
+                placements: [
+                  {
+                    id: "placement-color",
+                    fieldId: "field-color",
+                    scope: "product",
+                    width: "full",
+                    visible: true,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
     });
     const savedType = await service.saveProductType({
       id: "standard",
       name: "Standard",
       slug: "standard",
-      status: "draft",
       commerceMode: "simple",
       fragmentIds: ["core"],
       localLayout: { categories: [] },
-      publishedVersion: null,
+      resolvedLayout: { categories: [] },
+      definitions: {},
     });
 
     expect(savedField._id).toBe("product_field_definition:field-color");
     expect(savedFragment._id).toBe("product_form_fragment:core");
     expect(savedType._id).toBe("product_type:standard");
+    expect(savedType).toMatchObject({
+      resolvedLayout: { categories: [{ id: "identity" }] },
+      definitions: { "field-color": { id: "field-color" } },
+    });
+    expect(savedType).not.toHaveProperty("publishedVersion");
     expect(documents.size).toBe(3);
   });
 
@@ -77,11 +135,11 @@ describe("schema admin service", () => {
       id: "standard",
       name: "Standard",
       slug: "standard",
-      status: "draft",
       commerceMode: "simple",
       fragmentIds: [],
       localLayout: { categories: [] },
-      publishedVersion: null,
+      resolvedLayout: { categories: [] },
+      definitions: {},
     })) as ProductTypeDocument;
 
     const updated = await service.saveProductType({
@@ -96,6 +154,70 @@ describe("schema admin service", () => {
       updatedAt: now,
       name: "Standard updated",
     });
+  });
+
+  it("blocks commerce-mode changes for a populated type", async () => {
+    const { persistence, populatedTypeIds } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const existing = await service.saveProductType({
+      id: "standard",
+      name: "Standard",
+      slug: "standard",
+      commerceMode: "simple",
+      fragmentIds: [],
+      localLayout: { categories: [] },
+      resolvedLayout: { categories: [] },
+      definitions: {},
+    });
+    populatedTypeIds.add("standard");
+
+    await expect(
+      service.saveProductType({
+        ...existing,
+        _rev: "1-created",
+        commerceMode: "variant",
+      }),
+    ).rejects.toThrow("COMMERCE_MODE_MIGRATION_REQUIRED");
+  });
+
+  it("blocks deleting a referenced type", async () => {
+    const { persistence, populatedTypeIds } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    await service.saveProductType({
+      id: "standard",
+      name: "Standard",
+      slug: "standard",
+      commerceMode: "simple",
+      fragmentIds: [],
+      localLayout: { categories: [] },
+      resolvedLayout: { categories: [] },
+      definitions: {},
+    });
+    populatedTypeIds.add("standard");
+
+    await expect(service.deleteProductType("standard", "1-created"))
+      .rejects.toThrow("PRODUCT_TYPE_IN_USE");
+  });
+
+  it("deletes an unused type with its expected revision", async () => {
+    const { persistence, removed } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    await service.saveProductType({
+      id: "standard",
+      name: "Standard",
+      slug: "standard",
+      commerceMode: "simple",
+      fragmentIds: [],
+      localLayout: { categories: [] },
+      resolvedLayout: { categories: [] },
+      definitions: {},
+    });
+
+    await service.deleteProductType("standard", "1-created");
+
+    expect(removed).toEqual([
+      { id: "product_type:standard", revision: "1-created" },
+    ]);
   });
 
   it("lists only the requested schema entity kind", async () => {
