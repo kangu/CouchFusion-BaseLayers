@@ -26,10 +26,12 @@ describe("products database foundation", () => {
         "skus_by_status",
         "categories_by_parent",
         "schema_entities_by_type",
-        "schema_versions_by_product_type",
         "migrations_by_state",
         "reservations_by_state_and_expiry",
       ]),
+    );
+    expect(productsDesignDocument.views).not.toHaveProperty(
+      "schema_versions_by_product_type",
     );
   });
 });

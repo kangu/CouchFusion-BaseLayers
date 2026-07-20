@@ -37,9 +37,6 @@ export const productsDesignDocument: CouchDBDesignDocument = {
     schema_entities_by_type: {
       map: `function (doc) { if (['product_field_definition', 'product_form_fragment', 'product_type'].indexOf(doc.type) !== -1) emit([doc.type, doc.status || 'active', doc.updatedAt, doc._id], null); }`,
     },
-    schema_versions_by_product_type: {
-      map: `function (doc) { if (doc.type === 'product_schema_version') emit([doc.productTypeId, doc.version], null); }`,
-    },
     migrations_by_state: {
       map: `function (doc) { if (doc.type === 'product_migration') emit([doc.state, doc.updatedAt, doc._id], null); }`,
     },
