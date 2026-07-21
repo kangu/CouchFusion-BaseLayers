@@ -270,6 +270,65 @@ describe("schema admin service", () => {
     ]);
   });
 
+  it("blocks deleting a fragment referenced by a product type", async () => {
+    const { persistence } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const fragment = await service.saveFragment({
+      id: "core",
+      name: "Core",
+      slug: "core",
+      status: "active",
+      layout: { categories: [] },
+    });
+    await service.saveProductType({
+      id: "standard",
+      name: "Standard",
+      slug: "standard",
+      commerceMode: "simple",
+      fragmentIds: ["core"],
+      localLayout: { categories: [] },
+      resolvedLayout: { categories: [] },
+      definitions: {},
+    });
+
+    await expect(service.deleteFragment("core", fragment._rev!))
+      .rejects.toThrow("PRODUCT_FORM_FRAGMENT_IN_USE: core");
+  });
+
+  it("rejects fragment deletion with a stale revision", async () => {
+    const { persistence } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    await service.saveFragment({
+      id: "core",
+      name: "Core",
+      slug: "core",
+      status: "active",
+      layout: { categories: [] },
+    });
+
+    await expect(service.deleteFragment("core", "stale"))
+      .rejects.toThrow("PRODUCT_FORM_FRAGMENT_CONFLICT: core");
+  });
+
+  it("deletes an unreferenced fragment with its expected revision", async () => {
+    const { persistence, removed } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const fragment = await service.saveFragment({
+      id: "core",
+      name: "Core",
+      slug: "core",
+      status: "active",
+      layout: { categories: [] },
+    });
+
+    await service.deleteFragment("core", fragment._rev!);
+
+    expect(removed).toContainEqual({
+      id: "product_form_fragment:core",
+      revision: "1-created",
+    });
+  });
+
   it("lists only the requested schema entity kind", async () => {
     const { persistence } = createPersistence();
     const service = createSchemaAdminService(persistence, () => now);

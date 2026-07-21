@@ -321,6 +321,26 @@ export const createSchemaAdminService = (
     await persistence.remove(document._id, expectedRevision);
   };
 
+  const deleteFragment = async (
+    id: string,
+    expectedRevision: string,
+  ): Promise<void> => {
+    const document = await persistence.get(`product_form_fragment:${id}`);
+    if (!document || document.type !== "product_form_fragment") {
+      throw new Error(`PRODUCT_FORM_FRAGMENT_NOT_FOUND: ${id}`);
+    }
+    if (document._rev !== expectedRevision) {
+      throw new Error(`PRODUCT_FORM_FRAGMENT_CONFLICT: ${id}`);
+    }
+    const referencingTypes = (await persistence.list("product_type"))
+      .filter(isProductType)
+      .filter((type) => type.fragmentIds.includes(id));
+    if (referencingTypes.length) {
+      throw new Error(`PRODUCT_FORM_FRAGMENT_IN_USE: ${id}`);
+    }
+    await persistence.remove(document._id, expectedRevision);
+  };
+
   const listFieldDefinitions = async () =>
     (await persistence.list("product_field_definition"))
       .filter(isFieldDefinition);
@@ -347,6 +367,7 @@ export const createSchemaAdminService = (
   };
 
   return {
+    deleteFragment,
     deleteProductType,
     listFieldDefinitions,
     listFragments,

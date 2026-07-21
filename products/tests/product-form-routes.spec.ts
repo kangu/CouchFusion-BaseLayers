@@ -7,6 +7,8 @@ const routeModules = [
   () => import("../server/api/admin/products/fields/index.post"),
   () => import("../server/api/admin/products/fragments/index.get"),
   () => import("../server/api/admin/products/fragments/index.post"),
+  () => import("../server/api/admin/products/fragments/[id].put"),
+  () => import("../server/api/admin/products/fragments/[id].delete"),
   () => import("../server/api/admin/products/types/index.get"),
   () => import("../server/api/admin/products/types/index.post"),
   () => import("../server/api/admin/products/types/[id].put"),
@@ -26,6 +28,8 @@ describe("product form authoring routes", () => {
       "fields/index.post.ts",
       "fragments/index.get.ts",
       "fragments/index.post.ts",
+      "fragments/[id].put.ts",
+      "fragments/[id].delete.ts",
     ]
       .map((file) =>
         readFileSync(
