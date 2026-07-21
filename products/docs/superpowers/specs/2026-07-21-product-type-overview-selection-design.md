@@ -31,6 +31,8 @@ Selection is distinct from editing:
 - **Save type** persists the editable copy and returns to the updated summary.
 - **Delete type** is available only while editing an existing saved type.
 - **New type** opens a new unsaved editable form immediately and clears the saved selection.
+- Saved-type list items are disabled while a draft is open, preventing an
+  accidental selection change from silently discarding unsaved edits.
 
 ## Summary panel
 
