@@ -1,12 +1,117 @@
 <script setup lang="ts">
-import type { ProductFieldDefinitionDocument } from "../../../types/schema";
+import { computed, onMounted, ref } from "vue";
+import ProductFieldEditor from "../../../components/builder/ProductFieldEditor.vue";
 import ProductAdminFrame from "../../../components/editor/ProductAdminFrame.vue";
 import { useProductSchemaStore } from "../../../stores/product-schema";
-definePageMeta({ layout:"admin-workspace",middleware:["auth","role-auth"],authAllowedRoles:["admin"] });
-const store=useProductSchemaStore();const selectedId=ref("");const draft=ref<ProductFieldDefinitionDocument|null>(null);
-onMounted(()=>store.loadWorkspace());watch(selectedId,(id)=>{const source=store.fields.find(item=>item.id===id);draft.value=source?structuredClone(source):null});
-const createField=()=>{const index=store.fields.length+1;const id=`field-${index}`;draft.value={_id:`product_field_definition:${id}`,type:"product_field_definition",id,key:`field_${index}`,label:`Field ${index}`,description:"",helpText:"",rendererId:"core:text",valueType:"string",cardinality:"one",scope:"product",options:[],required:false,public:true,status:"active",createdAt:"",updatedAt:""};selectedId.value=""};
-const save=async()=>{if(!draft.value)return;const response=await $fetch<{data:ProductFieldDefinitionDocument}>("/api/admin/products/fields",{method:"POST",body:draft.value});draft.value=response.data;await store.loadWorkspace();selectedId.value=response.data.id};
+import type { ProductFieldDefinitionDocument } from "../../../types/schema";
+import { createProductFieldDraft } from "../../../utils/product-field-editor";
+import {
+  canStartNewProductField,
+  chooseProductFieldId,
+  cloneProductFieldForEditing,
+} from "../../../utils/product-field-workbench";
+
+definePageMeta({
+  layout: "admin-workspace",
+  middleware: ["auth", "role-auth"],
+  authAllowedRoles: ["admin"],
+});
+
+const store = useProductSchemaStore();
+const draft = ref<ProductFieldDefinitionDocument | null>(null);
+const selectedFieldId = ref<string | null>(null);
+const error = ref("");
+
+const selectedField = computed(() =>
+  store.fields.find((field) => field.id === selectedFieldId.value) ?? null,
+);
+const canStartNewField = computed(() =>
+  canStartNewProductField(draft.value, store.saving),
+);
+
+onMounted(async () => {
+  await store.loadWorkspace();
+  selectedFieldId.value = chooseProductFieldId(store.fields);
+});
+
+const nextSequence = (): number => {
+  let sequence = 1;
+  const ids = new Set(store.fields.map((field) => field.id));
+  while (ids.has(`field-${sequence}`)) sequence += 1;
+  return sequence;
+};
+
+const createField = () => {
+  if (!canStartNewField.value) return;
+  error.value = "";
+  selectedFieldId.value = null;
+  draft.value = createProductFieldDraft(nextSequence());
+};
+
+const selectField = (id: string) => {
+  if (draft.value || store.saving) return;
+  error.value = "";
+  selectedFieldId.value = chooseProductFieldId(store.fields, id);
+};
+
+const editField = () => {
+  if (!selectedField.value || store.saving) return;
+  error.value = "";
+  draft.value = cloneProductFieldForEditing(selectedField.value);
+};
+
+const cancelEditing = () => {
+  if (store.saving) return;
+  error.value = "";
+  draft.value = null;
+  selectedFieldId.value = chooseProductFieldId(
+    store.fields,
+    selectedFieldId.value,
+  );
+};
+
+const messageFrom = (value: unknown): string =>
+  value instanceof Error ? value.message : String(value);
+
+const save = async () => {
+  if (!draft.value || store.saving) return;
+  error.value = "";
+  try {
+    const saved = await store.saveField(draft.value);
+    selectedFieldId.value = saved.id;
+    draft.value = null;
+  } catch (cause) {
+    error.value = messageFrom(cause);
+  }
+};
 </script>
-<template><ProductAdminFrame eyebrow="Typed vocabulary" title="Fields" description="Create and edit reusable typed definitions; visual placement remains in fragments and product types."><template #actions><button type="button" @click="createField">New field</button><button type="button" :disabled="!draft" @click="save">Save field</button></template><div class="field-workbench"><aside><button v-for="field in store.fields" :key="field.id" type="button" @click="selectedId=field.id"><span>{{ field.valueType }} / {{ field.scope }}</span><strong>{{ field.label }}</strong><code>{{ field.key }}</code></button></aside><form v-if="draft" @submit.prevent="save"><label>Label<input v-model="draft.label" /></label><label>Key<input v-model="draft.key" /></label><label>Renderer<input v-model="draft.rendererId" /></label><label>Value type<select v-model="draft.valueType"><option value="string">String</option><option value="number">Number</option><option value="boolean">Boolean</option><option value="money">Money</option><option value="image">Image</option></select></label><label>Cardinality<select v-model="draft.cardinality"><option value="one">One</option><option value="many">Many</option></select></label><label>Scope<select v-model="draft.scope"><option value="product">Product</option><option value="sku">SKU</option><option value="both">Both</option></select></label><label class="wide">Description<textarea v-model="draft.description" /></label><label class="wide">Help text<textarea v-model="draft.helpText" /></label><label><input v-model="draft.required" type="checkbox" /> Required</label><label><input v-model="draft.public" type="checkbox" /> Public</label></form><div v-else class="empty">Select a field or create a new definition.</div></div></ProductAdminFrame></template>
-<style scoped>.field-workbench{display:grid;grid-template-columns:18rem minmax(0,1fr);gap:1.25rem}.field-workbench aside{display:grid;align-content:start;gap:.5rem}.field-workbench aside button{display:grid;gap:.25rem;border:1px solid #d8cec0;background:#fffdf8;padding:.8rem;text-align:left}.field-workbench aside span{color:#d9480f;font-size:.58rem;font-weight:800;text-transform:uppercase}.field-workbench aside code{color:#7e7366}.field-workbench form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;background:#f3ece1;padding:1.2rem}.field-workbench label{display:grid;gap:.4rem;font-size:.65rem;font-weight:800;text-transform:uppercase}.field-workbench input,.field-workbench select,.field-workbench textarea{border:0;border-bottom:1px solid #9f9385;background:transparent;padding:.6rem}.field-workbench .wide{grid-column:1/-1}.empty{border:1px dashed #c6baaa;padding:3rem;text-align:center}@media(max-width:800px){.field-workbench{grid-template-columns:1fr}}</style>
+
+<template>
+  <ProductAdminFrame
+    eyebrow="Typed vocabulary"
+    title="Fields"
+    description="Create and inspect reusable typed definitions; visual placement remains in fragments and product types."
+  >
+    <template #actions>
+      <button
+        type="button"
+        :disabled="!canStartNewField"
+        @click="createField"
+      >
+        New field
+      </button>
+    </template>
+    <ProductFieldEditor
+      v-model="draft"
+      :selected-field="selectedField"
+      :saved-fields="store.fields"
+      :renderer-ids="store.rendererIds"
+      :saving="store.saving"
+      :error="error"
+      @select="selectField"
+      @edit="editField"
+      @cancel="cancelEditing"
+      @save="save"
+    />
+  </ProductAdminFrame>
+</template>

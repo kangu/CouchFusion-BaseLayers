@@ -48,9 +48,12 @@ describe("product field workbench", () => {
     expect(source.label).toBe("Field 1");
   });
 
-  it("blocks New while editing or saving", () => {
+  it("blocks New while a working copy exists", () => {
     expect(canStartNewProductField(null, false)).toBe(true);
     expect(canStartNewProductField(saved(1), false)).toBe(false);
+  });
+
+  it("blocks New throughout saving with or without a working copy", () => {
     expect(canStartNewProductField(null, true)).toBe(false);
     expect(canStartNewProductField(saved(1), true)).toBe(false);
   });

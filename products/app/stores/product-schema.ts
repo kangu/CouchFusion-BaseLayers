@@ -14,6 +14,7 @@ export const useProductSchemaStore = defineStore("products-schema", {
   state: () => ({
     fields: [] as ProductFieldDefinitionDocument[],
     fragments: [] as ProductFormFragmentDocument[],
+    rendererIds: [] as string[],
     productTypes: [] as ProductTypeDocument[],
     loading: false,
     saving: false,
@@ -30,20 +31,45 @@ export const useProductSchemaStore = defineStore("products-schema", {
     async loadWorkspace() {
       this.loading = true;
       try {
-        const [fields, fragments, productTypes] = await Promise.all([
+        const [fields, fragments, rendererIds, productTypes] = await Promise.all([
           $fetch<ApiEnvelope<ProductFieldDefinitionDocument[]>>(
             "/api/admin/products/fields",
           ),
           $fetch<ApiEnvelope<ProductFormFragmentDocument[]>>(
             "/api/admin/products/fragments",
           ),
+          $fetch<ApiEnvelope<string[]>>(
+            "/api/admin/products/renderers",
+          ),
           this.loadProductTypes(),
         ]);
         this.fields = fields.data;
         this.fragments = fragments.data;
+        this.rendererIds = rendererIds.data;
         this.productTypes = productTypes;
       } finally {
         this.loading = false;
+      }
+    },
+    async saveField(field: ProductFieldDefinitionDocument) {
+      this.saving = true;
+      try {
+        const isNew = !field._rev;
+        const response = await $fetch<ApiEnvelope<ProductFieldDefinitionDocument>>(
+          isNew
+            ? "/api/admin/products/fields"
+            : `/api/admin/products/fields/${encodeURIComponent(field.id)}`,
+          { method: isNew ? "POST" : "PUT", body: field },
+        );
+        const index = this.fields.findIndex((item) => item.id === field.id);
+        this.fields = index >= 0
+          ? this.fields.map((item, itemIndex) =>
+              itemIndex === index ? response.data : item,
+            )
+          : [...this.fields, response.data];
+        return response.data;
+      } finally {
+        this.saving = false;
       }
     },
     async saveFragment(fragment: ProductFormFragmentDocument) {
