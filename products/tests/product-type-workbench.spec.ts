@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reactive } from "vue";
 import { createProductTypeDraft } from "../app/utils/product-type-editor";
 import {
+  canStartNewProductType,
   chooseProductTypeId,
   cloneProductTypeForEditing,
 } from "../app/utils/product-type-workbench";
@@ -39,5 +40,12 @@ describe("product type workbench selection", () => {
     expect(draft).not.toBe(source);
     draft.name = "Edited";
     expect(source.name).toBe("Product type 1");
+  });
+
+  it("blocks starting a new type while a draft or mutation is active", () => {
+    expect(canStartNewProductType(null, false, false)).toBe(true);
+    expect(canStartNewProductType(saved(1), false, false)).toBe(false);
+    expect(canStartNewProductType(null, true, false)).toBe(false);
+    expect(canStartNewProductType(null, false, true)).toBe(false);
   });
 });

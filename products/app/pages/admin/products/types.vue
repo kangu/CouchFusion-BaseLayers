@@ -6,6 +6,7 @@ import ProductAdminFrame from "../../../components/editor/ProductAdminFrame.vue"
 import { useProductSchemaStore } from "../../../stores/product-schema";
 import { createProductTypeDraft } from "../../../utils/product-type-editor";
 import {
+  canStartNewProductType,
   chooseProductTypeId,
   cloneProductTypeForEditing,
 } from "../../../utils/product-type-workbench";
@@ -24,6 +25,9 @@ const error = ref("");
 const selectedType = computed(() =>
   store.productTypes.find((type) => type.id === selectedTypeId.value) ?? null,
 );
+const canStartNewType = computed(() =>
+  canStartNewProductType(draft.value, store.saving, store.deleting),
+);
 
 onMounted(async () => {
   await store.loadWorkspace();
@@ -38,6 +42,7 @@ const nextSequence = (): number => {
 };
 
 const createType = () => {
+  if (!canStartNewType.value) return;
   error.value = "";
   selectedTypeId.value = null;
   draft.value = createProductTypeDraft(nextSequence());
@@ -104,7 +109,9 @@ const remove = async () => {
     description="Compose reusable fields and fragments into immediately usable product forms."
   >
     <template #actions>
-      <button type="button" @click="createType">New type</button>
+      <button type="button" :disabled="!canStartNewType" @click="createType">
+        New type
+      </button>
     </template>
     <ProductTypeEditor
       v-model="draft"

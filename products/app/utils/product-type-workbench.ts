@@ -14,3 +14,9 @@ export const chooseProductTypeId = (
 export const cloneProductTypeForEditing = (
   productType: ProductTypeDocument,
 ): ProductTypeDocument => structuredClone(toRaw(productType));
+
+export const canStartNewProductType = (
+  draft: ProductTypeDocument | null,
+  saving: boolean,
+  deleting: boolean,
+): boolean => !draft && !saving && !deleting;
