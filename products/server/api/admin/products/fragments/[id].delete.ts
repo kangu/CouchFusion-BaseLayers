@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
 import { createRuntimeSchemaAdminService } from "#products/server/services/schema-admin-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { normalizeProductFormFragmentDeleteError } from "#products/server/utils/product-form-fragment-errors";
 
 interface DeleteFragmentBody {
   revision?: string;
@@ -16,6 +17,10 @@ export default defineEventHandler(async (event) => {
       statusMessage: "Fragment ID and revision required",
     });
   }
-  await createRuntimeSchemaAdminService().deleteFragment(id, body.revision);
+  try {
+    await createRuntimeSchemaAdminService().deleteFragment(id, body.revision);
+  } catch (cause) {
+    throw normalizeProductFormFragmentDeleteError(cause);
+  }
   return { data: { id }, issues: [] };
 });
