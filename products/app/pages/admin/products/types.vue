@@ -5,7 +5,10 @@ import ProductTypeEditor from "../../../components/builder/ProductTypeEditor.vue
 import ProductAdminFrame from "../../../components/editor/ProductAdminFrame.vue";
 import { useProductSchemaStore } from "../../../stores/product-schema";
 import { createProductTypeDraft } from "../../../utils/product-type-editor";
-import { chooseProductTypeId } from "../../../utils/product-type-workbench";
+import {
+  chooseProductTypeId,
+  cloneProductTypeForEditing,
+} from "../../../utils/product-type-workbench";
 
 definePageMeta({
   layout: "admin-workspace",
@@ -49,7 +52,7 @@ const selectType = (id: string) => {
 const editType = () => {
   if (!selectedType.value) return;
   error.value = "";
-  draft.value = structuredClone(selectedType.value);
+  draft.value = cloneProductTypeForEditing(selectedType.value);
 };
 
 const cancelEditing = () => {

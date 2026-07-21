@@ -1,4 +1,5 @@
 import type { ProductTypeDocument } from "../types/schema";
+import { toRaw } from "vue";
 
 export const chooseProductTypeId = (
   types: ProductTypeDocument[],
@@ -9,3 +10,7 @@ export const chooseProductTypeId = (
   }
   return types[0]?.id ?? null;
 };
+
+export const cloneProductTypeForEditing = (
+  productType: ProductTypeDocument,
+): ProductTypeDocument => structuredClone(toRaw(productType));

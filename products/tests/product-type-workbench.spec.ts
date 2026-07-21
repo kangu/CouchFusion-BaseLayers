@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { reactive } from "vue";
 import { createProductTypeDraft } from "../app/utils/product-type-editor";
-import { chooseProductTypeId } from "../app/utils/product-type-workbench";
+import {
+  chooseProductTypeId,
+  cloneProductTypeForEditing,
+} from "../app/utils/product-type-workbench";
 
 const saved = (sequence: number) => ({
   ...createProductTypeDraft(sequence),
@@ -25,5 +29,15 @@ describe("product type workbench selection", () => {
   it("selects a newly saved preferred type", () => {
     expect(chooseProductTypeId([saved(1), saved(4)], "product-type-4"))
       .toBe("product-type-4");
+  });
+
+  it("creates an isolated draft from a reactive saved type", () => {
+    const source = reactive(saved(1));
+    const draft = cloneProductTypeForEditing(source);
+
+    expect(draft).toEqual(source);
+    expect(draft).not.toBe(source);
+    draft.name = "Edited";
+    expect(source.name).toBe("Product type 1");
   });
 });
