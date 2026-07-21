@@ -21,4 +21,9 @@ describe("product type workbench selection", () => {
     expect(chooseProductTypeId([saved(1)], "deleted")).toBe("product-type-1");
     expect(chooseProductTypeId([], "deleted")).toBeNull();
   });
+
+  it("selects a newly saved preferred type", () => {
+    expect(chooseProductTypeId([saved(1), saved(4)], "product-type-4"))
+      .toBe("product-type-4");
+  });
 });

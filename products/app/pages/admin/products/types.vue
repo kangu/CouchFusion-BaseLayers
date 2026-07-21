@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import type { ProductTypeDocument } from "../../../types/schema";
 import ProductTypeEditor from "../../../components/builder/ProductTypeEditor.vue";
 import ProductAdminFrame from "../../../components/editor/ProductAdminFrame.vue";
 import { useProductSchemaStore } from "../../../stores/product-schema";
 import { createProductTypeDraft } from "../../../utils/product-type-editor";
+import { chooseProductTypeId } from "../../../utils/product-type-workbench";
 
 definePageMeta({
   layout: "admin-workspace",
@@ -14,9 +15,17 @@ definePageMeta({
 
 const store = useProductSchemaStore();
 const draft = ref<ProductTypeDocument | null>(null);
+const selectedTypeId = ref<string | null>(null);
 const error = ref("");
 
-onMounted(() => store.loadWorkspace());
+const selectedType = computed(() =>
+  store.productTypes.find((type) => type.id === selectedTypeId.value) ?? null,
+);
+
+onMounted(async () => {
+  await store.loadWorkspace();
+  selectedTypeId.value = chooseProductTypeId(store.productTypes);
+});
 
 const nextSequence = (): number => {
   let sequence = 1;
@@ -27,13 +36,29 @@ const nextSequence = (): number => {
 
 const createType = () => {
   error.value = "";
+  selectedTypeId.value = null;
   draft.value = createProductTypeDraft(nextSequence());
 };
 
 const selectType = (id: string) => {
+  if (draft.value) return;
   error.value = "";
-  const source = store.productTypes.find((type) => type.id === id);
-  draft.value = source ? structuredClone(source) : null;
+  selectedTypeId.value = chooseProductTypeId(store.productTypes, id);
+};
+
+const editType = () => {
+  if (!selectedType.value) return;
+  error.value = "";
+  draft.value = structuredClone(selectedType.value);
+};
+
+const cancelEditing = () => {
+  error.value = "";
+  draft.value = null;
+  selectedTypeId.value = chooseProductTypeId(
+    store.productTypes,
+    selectedTypeId.value,
+  );
 };
 
 const messageFrom = (value: unknown): string =>
@@ -43,7 +68,9 @@ const save = async () => {
   if (!draft.value) return;
   error.value = "";
   try {
-    draft.value = await store.saveType(draft.value);
+    const saved = await store.saveType(draft.value);
+    selectedTypeId.value = saved.id;
+    draft.value = null;
   } catch (cause) {
     error.value = messageFrom(cause);
   }
@@ -54,8 +81,13 @@ const remove = async () => {
   if (!globalThis.confirm(`Delete product type “${draft.value.name}”?`)) return;
   error.value = "";
   try {
+    const removedId = draft.value.id;
     await store.deleteType(draft.value);
     draft.value = null;
+    selectedTypeId.value = chooseProductTypeId(
+      store.productTypes,
+      selectedTypeId.value === removedId ? null : selectedTypeId.value,
+    );
   } catch (cause) {
     error.value = messageFrom(cause);
   }
@@ -73,6 +105,7 @@ const remove = async () => {
     </template>
     <ProductTypeEditor
       v-model="draft"
+      :selected-type="selectedType"
       :saved-types="store.productTypes"
       :fields="store.fields"
       :fragments="store.fragments"
@@ -80,6 +113,8 @@ const remove = async () => {
       :deleting="store.deleting"
       :error="error"
       @select="selectType"
+      @edit="editType"
+      @cancel="cancelEditing"
       @save="save"
       @delete="remove"
     />
