@@ -660,7 +660,11 @@ export const createCatalogService = (
     }
     const skuId = input.id?.trim();
     if (!skuId) {
-      throw new Error("VARIANT_SKU_ID_REQUIRED");
+      throw new ProductValidationError([{
+        fieldId: "sku.id",
+        code: "INVALID_STRUCTURE",
+        message: "A standalone variant SKU ID is required",
+      }]);
     }
     const documentId = `product_sku:${productId}:${skuId}`;
     const existing = aggregate.skus.find((sku) => sku._id === documentId);

@@ -62,7 +62,7 @@ export default defineNuxtConfig({
 
     products: {
       roleMap: {
-        'products:catalog:view': ['admin', 'catalog-editor'],
+        'products:catalog:view': ['admin', 'catalog-editor', 'stock-manager'],
         'products:catalog:edit': ['admin', 'catalog-editor'],
         'products:inventory:edit': ['admin', 'stock-manager'],
         'products:types:manage': ['admin'],
@@ -86,6 +86,13 @@ read-only type summaries needed by that workspace. Server routes enforce these
 permissions independently of the visible navigation. Do not configure
 `products:forms:manage`: its role names are fixed end-to-end; all other
 capability role mappings remain configurable.
+
+The canonical embedded product and stock editor at `/admin/products/:id` is an
+administrator-only page. `products:inventory:edit` protects the server inventory
+API and consumer-provided stock surfaces; assigning it to `stock-manager` does
+not grant that role access to the canonical editor. A non-admin stock surface
+must also grant `products:catalog:view` so it can load SKU/inventory aggregates,
+as shown above, and must provide its own page/navigation authorization.
 
 Available capabilities are:
 

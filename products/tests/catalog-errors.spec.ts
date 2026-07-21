@@ -7,6 +7,13 @@ describe("catalog route errors", () => {
     expect(normalizeCatalogError(new ProductValidationError([{ fieldId: "name", code: "required", message: "Required" } as any])))
       .toMatchObject({ statusCode: 422, data: { issues: [{ fieldId: "name" }] } });
   });
+  it("returns actionable document issues when bounded write recovery is exhausted", () => {
+    expect(normalizeCatalogError(new Error("CATALOG_WRITE_RECOVERY_REQUIRED: product:x,product_sku:x:a")))
+      .toMatchObject({ statusCode: 409, data: { issues: [
+        { fieldId: "product:x", message: expect.any(String) },
+        { fieldId: "product_sku:x:a", message: expect.any(String) },
+      ] } });
+  });
   it.each([
     ["PRODUCT_CONFLICT: x", 409], ["SKU_CONFLICT: x", 409], ["PRODUCT_SLUG_CONFLICT: x", 409],
     ["PRODUCT_NOT_FOUND: x", 404], ["PRODUCT_TYPE_NOT_FOUND: x", 404],

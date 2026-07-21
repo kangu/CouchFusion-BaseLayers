@@ -50,6 +50,12 @@ default. Fields and Form fragments also admit the canonical
 `product-forms-manager` role, while all writes remain protected by server-side
 products capabilities.
 
+The inventory controls embedded in the canonical product editor remain
+administrator-only. `products:inventory:edit` is a server API capability for
+that page or for a consumer-provided stock surface. A non-admin stock role also
+needs `products:catalog:view` to load product/SKU aggregates; do not infer page
+or navigation access from the inventory capability.
+
 ## Compatibility and release verification
 
 - Canonical public APIs are `/api/products/**`; canonical editing APIs are `/api/admin/products/**`.

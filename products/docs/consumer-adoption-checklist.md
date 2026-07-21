@@ -15,6 +15,7 @@ For each repository:
 - [ ] Verify Products navigation and `/admin/products`, `/new`, `/:id`, `/types`, `/fragments`, `/fields`, `/categories`, and `/migrations`.
 - [ ] Verify the author flow: **Fields → Fragments → New type → Add type → New product**; confirm the slug follows the name until manually edited and the saved type is immediately selectable.
 - [ ] Confirm the fixed `products:forms:manage` roles (`admin`, `product-forms-manager`) and configure the intended `products:types:manage` roles.
+- [ ] Keep the embedded `/admin/products/:id` stock editor administrator-only. If adding a custom non-admin stock surface, grant both `products:inventory:edit` and `products:catalog:view`, and provide matching consumer page/navigation authorization.
 - [ ] Confirm deleting a referenced type and changing a populated type's commerce mode are blocked.
 - [ ] Run migration discovery and dry run against that app's legacy orders database.
 - [ ] Review the generated app-specific simple product type, visual form categories/sections, field definitions, and legacy fragment.

@@ -48,6 +48,13 @@ navigation cannot drift.
 
 Server endpoints validate capabilities independently of page middleware. Unauthorized access intentionally resolves as not found.
 
+The stock controls embedded in `/admin/products/:id` are intentionally
+administrator-only with the rest of the canonical product editor.
+`products:inventory:edit` authorizes the inventory server API for custom
+consumer stock surfaces; it does not unlock that page. A non-admin stock role
+also needs `products:catalog:view` to load aggregates and a consumer-provided
+page/navigation entry.
+
 ## Product forms and types
 
 Fields are typed reusable definitions. Fragments organize placements into visual categories and sections. A product type composes fragments plus a local layout and fixes its commerce mode. Saving a type embeds its resolved layout and exact field definitions in that type, making it immediately usable for product editing and validation.

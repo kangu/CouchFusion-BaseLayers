@@ -553,4 +553,21 @@ describe("catalog service", () => {
         expect.objectContaining({ fieldId: "skus.1.code" }),
       ]) });
   });
+
+  it("returns a field-addressable issue when standalone SKU creation omits its ID", async () => {
+    const { persistence, products } = createPersistence();
+    products.set("product:bracelet", { _id: "product:bracelet", _rev: "1-p", type: "product", productTypeId: "standard", commerceMode: "variant", name: "Bracelet", slug: "bracelet", status: "active", categoryIds: [], values: {}, createdAt: now, updatedAt: now });
+    persistence.getProductType = async () => ({ ...structuredClone(productType), commerceMode: "variant" });
+    await expect(createCatalogService(persistence).saveProductSku("bracelet", { id: " ", code: "BLUE", name: "Blue", status: "active", price: 1, currency: "RON", values: {} }, undefined, "radu"))
+      .rejects.toMatchObject({ code: "PRODUCT_VALIDATION_FAILED", issues: [{ fieldId: "sku.id", code: "INVALID_STRUCTURE", message: expect.stringContaining("ID") }] });
+  });
+
+  it("bounds unknown bulk outcomes and returns a stable recovery error", async () => {
+    const { persistence } = createPersistence();
+    let attempts = 0;
+    persistence.putDocuments = async () => { attempts += 1; throw new Error("transport outcome unknown"); };
+    await expect(createCatalogService(persistence).saveProduct(input(), undefined, "radu"))
+      .rejects.toThrow("CATALOG_WRITE_RECOVERY_REQUIRED");
+    expect(attempts).toBe(3);
+  });
 });

@@ -57,6 +57,10 @@ new type claim when no product was created.
   pages need, but it cannot mutate types or catalog entries. Its role names are
   deliberately non-configurable so server, page, and navigation checks remain
   aligned; other capability role maps remain configurable.
+- The stock controls embedded in the canonical product editor remain
+  administrator-only. `products:inventory:edit` is documented as a server API
+  capability for custom stock surfaces; a non-admin stock manager also needs
+  `products:catalog:view` plus consumer-owned page and navigation authorization.
 - Product-type and category dependency checks fail closed when the
   authoritative CouchDB view cannot be read.
 - Product type identity inputs, commerce mode, fragment toggles, and the form
