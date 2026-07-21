@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { normalizeProductFormFragmentDeleteError } from "../server/utils/product-form-fragment-errors";
+import {
+  normalizeProductFormFragmentDeleteError,
+  normalizeProductFormFragmentSaveError,
+} from "../server/utils/product-form-fragment-errors";
 
 describe("product form fragment deletion errors", () => {
   it("maps reference conflicts to an actionable HTTP conflict", () => {
@@ -35,5 +38,16 @@ describe("product form fragment deletion errors", () => {
   it("preserves unexpected errors", () => {
     const cause = new Error("database unavailable");
     expect(normalizeProductFormFragmentDeleteError(cause)).toBe(cause);
+  });
+
+  it("maps stale saves to an actionable HTTP conflict", () => {
+    expect(
+      normalizeProductFormFragmentSaveError(
+        new Error("PRODUCT_FORM_FRAGMENT_CONFLICT: core"),
+      ),
+    ).toMatchObject({
+      statusCode: 409,
+      statusMessage: "This fragment changed; reload it before saving",
+    });
   });
 });

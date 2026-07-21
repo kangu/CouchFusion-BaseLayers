@@ -25,3 +25,16 @@ export const normalizeProductFormFragmentDeleteError = (
   }
   return cause;
 };
+
+export const normalizeProductFormFragmentSaveError = (
+  cause: unknown,
+): unknown => {
+  const message = cause instanceof Error ? cause.message : "";
+  if (message.startsWith("PRODUCT_FORM_FRAGMENT_CONFLICT:")) {
+    return createError({
+      statusCode: 409,
+      statusMessage: "This fragment changed; reload it before saving",
+    });
+  }
+  return cause;
+};

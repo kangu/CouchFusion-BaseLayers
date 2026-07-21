@@ -41,6 +41,10 @@ The schema admin service rejects deletion when:
 - the supplied revision is stale;
 - any Product Type includes the fragment ID in `fragmentIds`.
 
+The reference lookup fails closed: an unavailable Product Type view aborts the
+deletion instead of being interpreted as an empty dependency list. Saved
+fragment updates also validate the expected revision before writing.
+
 Deletion never cascades into Product Types. The DELETE route maps service
 failures into actionable HTTP errors. A referenced fragment reports:
 
@@ -58,6 +62,9 @@ failures into actionable HTTP errors. A referenced fragment reports:
 - store mutation cleanup after request failures;
 - revision-safe deletion and Product Type reference blocking;
 - actionable deletion error normalization;
+- actionable stale-save conflict normalization;
+- fail-closed Product Type reference lookup;
+- input and form-builder locking during active mutations;
 - route exports and form-management capabilities.
 
 ## Verification
@@ -68,7 +75,7 @@ Final automated verification command:
 bunx vitest --config vitest.config.ts products/tests orders/tests
 ```
 
-Result: **35 test files passed, 124 tests passed**, including the composed Nuxt
+Result: **35 test files passed, 128 tests passed**, including the composed Nuxt
 consumer production build.
 
 `git diff --check` completed with no errors.

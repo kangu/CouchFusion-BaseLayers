@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
 import { createRuntimeSchemaAdminService } from "#products/server/services/schema-admin-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { normalizeProductFormFragmentSaveError } from "#products/server/utils/product-form-fragment-errors";
 
 type SaveFragmentInput = Parameters<
   ReturnType<typeof createRuntimeSchemaAdminService>["saveFragment"]
@@ -16,9 +17,14 @@ export default defineEventHandler(async (event) => {
     });
   }
   const body = await readBody<SaveFragmentInput>(event);
-  const data = await createRuntimeSchemaAdminService().saveFragment({
-    ...body,
-    id,
-  });
+  let data;
+  try {
+    data = await createRuntimeSchemaAdminService().saveFragment({
+      ...body,
+      id,
+    });
+  } catch (cause) {
+    throw normalizeProductFormFragmentSaveError(cause);
+  }
   return { data, issues: [] };
 });

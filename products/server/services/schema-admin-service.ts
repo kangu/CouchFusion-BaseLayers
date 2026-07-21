@@ -33,6 +33,9 @@ export interface SchemaAdminPersistence {
   getFragments(ids: string[]): Promise<ProductFormFragmentDocument[]>;
   getDefinitions(): Promise<ProductFieldDefinitionDocument[]>;
   findProductTypeBySlug(slug: string): Promise<ProductTypeDocument | null>;
+  findProductTypesByFragment(
+    fragmentId: string,
+  ): Promise<ProductTypeDocument[]>;
   hasProducts(productTypeId: string): Promise<boolean>;
   remove(id: string, revision: string): Promise<void>;
 }
@@ -176,6 +179,28 @@ const couchSchemaAdminPersistence: SchemaAdminPersistence = {
     (await listSchemaDocuments("product_type"))
       .filter(isProductType)
       .find((type) => type.slug === slug) ?? null,
+  findProductTypesByFragment: async (fragmentId) => {
+    const response = await getView(
+      getProductsDatabaseName(),
+      "products",
+      "schema_entities_by_type",
+      {
+        startkey: ["product_type"],
+        endkey: ["product_type", {}],
+        include_docs: true,
+      },
+    );
+    if (!response) {
+      throw new Error(
+        `PRODUCT_FORM_FRAGMENT_REFERENCE_LOOKUP_FAILED: ${fragmentId}`,
+      );
+    }
+    return response.rows
+      .map((row) => row.doc)
+      .filter(isSchemaAdminDocument)
+      .filter(isProductType)
+      .filter((type) => type.fragmentIds.includes(fragmentId));
+  },
   hasProducts: async (productTypeId) => {
     const response = await getView(
       getProductsDatabaseName(),
@@ -206,6 +231,7 @@ export const createSchemaAdminService = (
   const save = async <T extends SchemaAdminDocument>(
     documentType: T["type"],
     input: SaveInput<T>,
+    requireMatchingRevision = false,
   ): Promise<T> => {
     assertSchemaAdminInput(
       documentType,
@@ -213,6 +239,13 @@ export const createSchemaAdminService = (
     );
     const documentId = `${documentType}:${input.id}`;
     const existing = await persistence.get(documentId);
+    if (
+      requireMatchingRevision &&
+      existing &&
+      input._rev !== existing._rev
+    ) {
+      throw new Error(`PRODUCT_FORM_FRAGMENT_CONFLICT: ${input.id}`);
+    }
     const timestamp = now();
     const document = {
       ...input,
@@ -238,7 +271,7 @@ export const createSchemaAdminService = (
   ) => save<ProductFieldDefinitionDocument>("product_field_definition", input);
 
   const saveFragment = (input: SaveInput<ProductFormFragmentDocument>) =>
-    save<ProductFormFragmentDocument>("product_form_fragment", input);
+    save<ProductFormFragmentDocument>("product_form_fragment", input, true);
 
   const saveProductType = async (
     input: SaveInput<ProductTypeDocument>,
@@ -332,9 +365,7 @@ export const createSchemaAdminService = (
     if (document._rev !== expectedRevision) {
       throw new Error(`PRODUCT_FORM_FRAGMENT_CONFLICT: ${id}`);
     }
-    const referencingTypes = (await persistence.list("product_type"))
-      .filter(isProductType)
-      .filter((type) => type.fragmentIds.includes(id));
+    const referencingTypes = await persistence.findProductTypesByFragment(id);
     if (referencingTypes.length) {
       throw new Error(`PRODUCT_FORM_FRAGMENT_IN_USE: ${id}`);
     }

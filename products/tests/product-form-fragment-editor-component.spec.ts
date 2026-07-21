@@ -96,11 +96,15 @@ const mountEditor = ({
   selectedFragment = null,
   savedFragments = selectedFragment ? [selectedFragment] : [],
   productTypes = [],
+  saving = false,
+  deleting = false,
 }: {
   modelValue?: ProductFormFragmentDocument | null;
   selectedFragment?: ProductFormFragmentDocument | null;
   savedFragments?: ProductFormFragmentDocument[];
   productTypes?: ProductTypeDocument[];
+  saving?: boolean;
+  deleting?: boolean;
 } = {}) =>
   mount(ProductFormFragmentEditor, {
     props: {
@@ -109,8 +113,8 @@ const mountEditor = ({
       savedFragments,
       fields: [],
       productTypes,
-      saving: false,
-      deleting: false,
+      saving,
+      deleting,
       error: "",
     },
     global: {
@@ -225,5 +229,23 @@ describe("ProductFormFragmentEditor", () => {
     await wrapper.get('[data-testid="cancel-editing"]').trigger("click");
 
     expect(wrapper.emitted("cancel")).toHaveLength(1);
+  });
+
+  it("locks every editable control while a fragment mutation is active", () => {
+    const selected = persistedFragment(1, "Core details");
+    const wrapper = mountEditor({
+      selectedFragment: selected,
+      modelValue: structuredClone(selected),
+      savedFragments: [selected],
+      saving: true,
+    });
+
+    expect(wrapper.get('[data-testid="fragment-name"]').attributes("disabled"))
+      .toBeDefined();
+    expect(wrapper.get('[data-testid="fragment-slug"]').attributes("disabled"))
+      .toBeDefined();
+    expect(wrapper.get("select").attributes("disabled")).toBeDefined();
+    expect(wrapper.get("product-form-builder-stub").attributes("readonly"))
+      .toBeDefined();
   });
 });

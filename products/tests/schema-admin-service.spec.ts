@@ -15,6 +15,7 @@ const now = "2026-07-19T14:00:00.000Z";
 const createPersistence = () => {
   const documents = new Map<string, SchemaAdminDocument>();
   const populatedTypeIds = new Set<string>();
+  const failedFragmentReferenceLookups = new Set<string>();
   const removed: Array<{ id: string; revision: string }> = [];
   const persistence: SchemaAdminPersistence = {
     list: async (type) =>
@@ -46,13 +47,29 @@ const createPersistence = () => {
         (document): document is ProductTypeDocument =>
           document.type === "product_type" && document.slug === slug,
       ) ?? null),
+    findProductTypesByFragment: async (fragmentId) => {
+      if (failedFragmentReferenceLookups.has(fragmentId)) {
+        throw new Error("reference lookup unavailable");
+      }
+      return Array.from(documents.values()).filter(
+        (document): document is ProductTypeDocument =>
+          document.type === "product_type" &&
+          document.fragmentIds.includes(fragmentId),
+      );
+    },
     hasProducts: async (productTypeId) => populatedTypeIds.has(productTypeId),
     remove: async (id, revision) => {
       removed.push({ id, revision });
       documents.delete(id);
     },
   };
-  return { documents, persistence, populatedTypeIds, removed };
+  return {
+    documents,
+    persistence,
+    populatedTypeIds,
+    failedFragmentReferenceLookups,
+    removed,
+  };
 };
 
 describe("schema admin service", () => {
@@ -154,6 +171,24 @@ describe("schema admin service", () => {
       updatedAt: now,
       name: "Standard updated",
     });
+  });
+
+  it("rejects fragment updates with a stale revision", async () => {
+    const { persistence } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const fragment = await service.saveFragment({
+      id: "core",
+      name: "Core",
+      slug: "core",
+      status: "active",
+      layout: { categories: [] },
+    });
+
+    await expect(service.saveFragment({
+      ...fragment,
+      _rev: "stale",
+      name: "Stale edit",
+    })).rejects.toThrow("PRODUCT_FORM_FRAGMENT_CONFLICT: core");
   });
 
   it("blocks commerce-mode changes for a populated type", async () => {
@@ -327,6 +362,24 @@ describe("schema admin service", () => {
       id: "product_form_fragment:core",
       revision: "1-created",
     });
+  });
+
+  it("fails closed when fragment reference lookup is unavailable", async () => {
+    const { persistence, failedFragmentReferenceLookups, removed } =
+      createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const fragment = await service.saveFragment({
+      id: "core",
+      name: "Core",
+      slug: "core",
+      status: "active",
+      layout: { categories: [] },
+    });
+    failedFragmentReferenceLookups.add("core");
+
+    await expect(service.deleteFragment("core", fragment._rev!))
+      .rejects.toThrow("reference lookup unavailable");
+    expect(removed).toHaveLength(0);
   });
 
   it("lists only the requested schema entity kind", async () => {

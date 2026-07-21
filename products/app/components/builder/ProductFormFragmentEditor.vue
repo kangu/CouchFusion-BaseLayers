@@ -36,6 +36,7 @@ const slugCustomized = ref(false);
 const identity = computed(
   () => `${props.modelValue?.id ?? "none"}:${props.modelValue?._rev ?? "new"}`,
 );
+const mutationActive = computed(() => props.saving || props.deleting);
 
 const summary = computed(() => {
   const categories = props.selectedFragment?.layout.categories ?? [];
@@ -147,6 +148,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
             <input
               data-testid="fragment-name"
               :value="modelValue.name"
+              :disabled="mutationActive"
               @input="updateName"
             >
           </label>
@@ -155,12 +157,17 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
             <input
               data-testid="fragment-slug"
               :value="modelValue.slug"
+              :disabled="mutationActive"
               @input="updateSlug"
             >
           </label>
           <label>
             Status
-            <select :value="modelValue.status" @change="updateStatus">
+            <select
+              :value="modelValue.status"
+              :disabled="mutationActive"
+              @change="updateStatus"
+            >
               <option value="active">Active</option>
               <option value="archived">Archived</option>
             </select>
@@ -205,6 +212,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
       <ProductFormBuilder
         :model-value="modelValue.layout"
         :definitions="fields"
+        :readonly="mutationActive"
         @update:model-value="updateLayout"
       />
     </section>
