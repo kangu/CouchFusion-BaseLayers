@@ -11,6 +11,7 @@ export type ProductsCapability =
   | "products:migrations:admin";
 
 export type ProductsRoleMap = Record<ProductsCapability, string[]>;
+export type ConfigurableProductsRoleMap = Omit<ProductsRoleMap, "products:forms:manage">;
 
 export const defaultProductsRoleMap: ProductsRoleMap = {
   "products:catalog:view": ["admin"],
@@ -26,10 +27,11 @@ const notFound = () =>
   createError({ statusCode: 404, statusMessage: "Not found" });
 
 export const resolveProductsRoleMap = (
-  configured?: Partial<ProductsRoleMap>,
+  configured?: Partial<ConfigurableProductsRoleMap>,
 ): ProductsRoleMap => ({
   ...defaultProductsRoleMap,
   ...configured,
+  "products:forms:manage": [...defaultProductsRoleMap["products:forms:manage"]],
 });
 
 export const assertProductsCapabilityForRoles = (
@@ -67,7 +69,7 @@ const getProductsSessionAccess = async (
     : [];
   const runtimeConfig = useRuntimeConfig();
   const configuredRoleMap = runtimeConfig.products?.roleMap as
-    | Partial<ProductsRoleMap>
+    | Partial<ConfigurableProductsRoleMap>
     | undefined;
   return {
     session,

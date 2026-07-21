@@ -34,12 +34,14 @@ The database is `${dbLoginPrefix}-products`. CouchDB connection/auth values are 
 Every capability includes `admin` by default. Form authoring additionally grants
 `product-forms-manager`, which can use Fields and Form fragments and read the
 type summaries those workspaces require. Override capabilities with
-`runtimeConfig.products.roleMap`:
+`runtimeConfig.products.roleMap`, except `products:forms:manage`: its role names
+are intentionally fixed so server authorization, page middleware, and admin
+navigation cannot drift.
 
 - `products:catalog:view`
 - `products:catalog:edit`
 - `products:inventory:edit`
-- `products:forms:manage`
+- `products:forms:manage` (fixed: `admin`, `product-forms-manager`)
 - `products:types:manage`
 - `products:categories:manage`
 - `products:migrations:admin`

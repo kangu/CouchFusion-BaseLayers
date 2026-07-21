@@ -5,6 +5,8 @@ import type {
   CatalogProductPage,
   SaveProductInput,
 } from "../../server/services/catalog-service";
+import type { ProductInventoryDocument } from "../types/products";
+import { replaceProductInventory } from "../utils/product-inventory-editor";
 
 interface ApiEnvelope<T> {
   data: T;
@@ -18,6 +20,7 @@ export const useProductsStore = defineStore("products-catalog", {
     active: null as ProductAggregate | null,
     loading: false,
     saving: false,
+    savingInventory: false,
     issues: [] as Array<{ fieldId?: string; message: string }>,
   }),
   actions: {
@@ -74,6 +77,21 @@ export const useProductsStore = defineStore("products-catalog", {
         throw error;
       } finally {
         this.saving = false;
+      }
+    },
+    async saveInventory(skuId: string, available: number, expectedRevision?: string) {
+      this.savingInventory = true;
+      try {
+        const response = await $fetch<ApiEnvelope<ProductInventoryDocument>>(
+          `/api/admin/products/inventory/${encodeURIComponent(skuId)}`,
+          { method: "PUT", body: { available, expectedRevision } },
+        );
+        if (this.active) {
+          this.active.inventory = replaceProductInventory(this.active.inventory ?? [], response.data);
+        }
+        return response.data;
+      } finally {
+        this.savingInventory = false;
       }
     },
   },

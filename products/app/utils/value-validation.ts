@@ -8,7 +8,8 @@ export type ProductValidationIssueCode =
   | "REQUIRED"
   | "INVALID_FIELD_VALUE"
   | "INVALID_SCOPE"
-  | "INVALID_OPTION";
+  | "INVALID_OPTION"
+  | "INVALID_STRUCTURE";
 
 export interface ProductValidationIssue {
   fieldId: string;

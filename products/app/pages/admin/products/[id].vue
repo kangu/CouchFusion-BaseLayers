@@ -67,6 +67,9 @@ const save = async () => {
   const saved = await products.saveProduct(draft.value, revision.value);
   revision.value = saved.product._rev;
 };
+const saveInventory = async (input: { skuId: string; available: number; expectedRevision?: string }) => {
+  await products.saveInventory(input.skuId, input.available, input.expectedRevision);
+};
 </script>
 
 <template>
@@ -89,6 +92,9 @@ const save = async () => {
       :product-type="productType"
       :categories="products.categories"
       :issues="products.issues.map(issue => ({ fieldId: issue.fieldId ?? '', message: issue.message }))"
+      :inventory="products.active?.inventory ?? []"
+      :disabled="products.saving || products.savingInventory"
+      @save-inventory="saveInventory"
     />
   </ProductAdminFrame>
 </template>

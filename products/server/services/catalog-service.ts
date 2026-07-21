@@ -77,7 +77,11 @@ export class ProductValidationError extends Error {
 }
 
 const invalidInput = (field: string): never => {
-  throw new Error(`INVALID_PRODUCT_INPUT: ${field}`);
+  throw new ProductValidationError([{
+    fieldId: field,
+    code: "INVALID_STRUCTURE",
+    message: `Invalid product input: ${field}`,
+  }]);
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -421,6 +425,52 @@ export const createCatalogService = (
   persistence: CatalogPersistence = couchCatalogPersistence,
   now: () => string = () => new Date().toISOString(),
 ) => {
+  type WritableCatalogDocument = ProductDocument | ProductSkuDocument | ProductInventoryDocument;
+  const withoutRevision = (document: WritableCatalogDocument) => {
+    const { _rev: _ignored, ...value } = document;
+    return value;
+  };
+  const persistedDocument = async (document: WritableCatalogDocument): Promise<WritableCatalogDocument | null> => {
+    if (document.type === "product") return persistence.getProduct(document._id);
+    if (document.type === "product_inventory") return persistence.getInventory(document.skuId);
+    return (await persistence.getSkus(document.productId)).find((sku) => sku._id === document._id) ?? null;
+  };
+  const persistDocumentsWithRecovery = async (documents: WritableCatalogDocument[]): Promise<void> => {
+    let pending = [...documents];
+    for (let attempt = 0; attempt < 3 && pending.length; attempt += 1) {
+      let results: CouchDBBulkDocsResponse[] = [];
+      try {
+        results = await persistence.putDocuments(pending);
+      } catch {
+        // The write outcome is unknown. Re-read each target below before retrying.
+      }
+      const byId = new Map(results.map((result) => [result.id, result]));
+      const retry: WritableCatalogDocument[] = [];
+      for (const document of pending) {
+        const result = byId.get(document._id);
+        if (result?.ok && result.rev) {
+          document._rev = result.rev;
+          continue;
+        }
+        const current = await persistedDocument(document);
+        if (current && JSON.stringify(withoutRevision(current)) === JSON.stringify(withoutRevision(document))) {
+          document._rev = current._rev;
+          continue;
+        }
+        if (current && current._rev === document._rev) {
+          retry.push(document);
+          continue;
+        }
+        if (current) throw new Error(`CATALOG_WRITE_CONFLICT: ${document._id}`);
+        retry.push(document);
+      }
+      pending = retry;
+    }
+    if (pending.length) {
+      throw new Error(`CATALOG_WRITE_RECOVERY_REQUIRED: ${pending.map((document) => document._id).join(",")}`);
+    }
+  };
+
   const getProductAggregate = async (
     id: string,
   ): Promise<ProductAggregate | null> => {
@@ -428,8 +478,10 @@ export const createCatalogService = (
     const product = await persistence.getProduct(documentId)
       ?? await persistence.findProductByAlias(id);
     if (!product) return null;
-    const skus = await persistence.getSkus(product._id);
-    return { product, skus: skus.filter((sku) => sku.status !== "archived") };
+    const skus = (await persistence.getSkus(product._id)).filter((sku) => sku.status !== "archived");
+    const inventory = (await Promise.all(skus.map((sku) => persistence.getInventory(sku._id))))
+      .filter((document): document is ProductInventoryDocument => Boolean(document));
+    return { product, skus, inventory };
   };
 
   const getPublicProductBySlug = async (
@@ -536,6 +588,22 @@ export const createCatalogService = (
         values: validateValues(productType, sku.values, "sku"),
       })),
     };
+    if (normalizedInput.commerceMode === "variant") {
+      const seenIds = new Set<string>();
+      const seenCodes = new Set<string>();
+      const issues: ProductValidationIssue[] = [];
+      normalizedInput.skus.forEach((sku, index) => {
+        const id = sku.id?.trim() ?? "";
+        const code = sku.code.trim();
+        if (!id || seenIds.has(id)) issues.push({ fieldId: `skus.${index}.id`, code: "INVALID_STRUCTURE", message: id ? "Variant SKU IDs must be unique" : "Variant SKU ID is required" });
+        if (seenCodes.has(code)) issues.push({ fieldId: `skus.${index}.code`, code: "INVALID_STRUCTURE", message: "Variant SKU codes must be unique" });
+        seenIds.add(id);
+        seenCodes.add(code);
+      });
+      if (!normalizedInput.skus.length) issues.push({ fieldId: "skus", code: "INVALID_STRUCTURE", message: "Variant products require at least one SKU" });
+      if (normalizedInput.skus.filter((sku) => sku.isDefault).length > 1) issues.push({ fieldId: "skus", code: "INVALID_STRUCTURE", message: "Only one default SKU is allowed" });
+      if (issues.length) throw new ProductValidationError(issues);
+    }
     const aggregate = buildProductAggregate(
       {
         ...normalizedInput,
@@ -548,32 +616,20 @@ export const createCatalogService = (
     const claimedType = existingProduct
       ? null
       : await persistence.claimProductType(productType, documentId);
-    const sellableSkus = aggregate.skus.filter((sku) => sku.status !== "archived");
-    const currentInventories = await Promise.all(
-      sellableSkus.map((sku) => persistence.getInventory(sku._id)),
-    );
-    const newInventories: ProductInventoryDocument[] = sellableSkus
-      .filter((_, index) => !currentInventories[index])
-      .map((sku) => ({
-        _id: `product_inventory:${sku._id}`,
-        type: "product_inventory",
-        skuId: sku._id,
-        available: 0,
-        reserved: 0,
-        reservationQuantities: {},
-        updatedAt: now(),
-      }));
-    const documents = [aggregate.product, ...aggregate.skus, ...newInventories];
     try {
-      const results = await persistence.putDocuments(documents);
-      const failures = results.filter((result) => result.error || result.ok === false);
-      if (failures.length) {
-        throw new Error(`CATALOG_PARTIAL_WRITE: ${failures.map((failure) => failure.id).join(",")}`);
-      }
-      const revisions = new Map(results.map((result) => [result.id, result.rev]));
-      aggregate.product._rev = revisions.get(aggregate.product._id) ?? aggregate.product._rev;
-      for (const sku of aggregate.skus) sku._rev = revisions.get(sku._id) ?? sku._rev;
-      for (const inventory of newInventories) inventory._rev = revisions.get(inventory._id) ?? inventory._rev;
+      const sellableSkus = aggregate.skus.filter((sku) => sku.status !== "archived");
+      const currentInventories = await Promise.all(
+        sellableSkus.map((sku) => persistence.getInventory(sku._id)),
+      );
+      const newInventories: ProductInventoryDocument[] = sellableSkus
+        .filter((_, index) => !currentInventories[index])
+        .map((sku) => ({ _id: `product_inventory:${sku._id}`, type: "product_inventory", skuId: sku._id, available: 0, reserved: 0, reservationQuantities: {}, updatedAt: now() }));
+      await persistDocumentsWithRecovery([aggregate.product, ...aggregate.skus, ...newInventories]);
+      return {
+        ...aggregate,
+        skus: aggregate.skus.filter((sku) => sku.status !== "archived"),
+        inventory: [...currentInventories.filter((document): document is ProductInventoryDocument => Boolean(document)), ...newInventories],
+      };
     } catch (error) {
       if (claimedType && !await persistence.getProduct(documentId)) {
         try {
@@ -585,11 +641,6 @@ export const createCatalogService = (
       }
       throw error;
     }
-    return {
-      ...aggregate,
-      skus: aggregate.skus.filter((sku) => sku.status !== "archived"),
-      inventory: newInventories,
-    };
   };
 
   const saveProductSku = async (
@@ -668,10 +719,7 @@ export const createCatalogService = (
       reservationQuantities: {},
       updatedAt: timestamp,
     };
-    const results = await persistence.putDocuments([document, ...demoted, ...(inventory ? [inventory] : [])]);
-    const failures = results.filter((result) => result.error || result.ok === false);
-    if (failures.length) throw new Error(`CATALOG_PARTIAL_WRITE: ${failures.map((item) => item.id).join(",")}`);
-    document._rev = results.find((result) => result.id === document._id)?.rev ?? document._rev;
+    await persistDocumentsWithRecovery([document, ...demoted, ...(inventory ? [inventory] : [])]);
     return document;
   };
 
@@ -701,10 +749,7 @@ export const createCatalogService = (
         updatedAt: timestamp,
       })),
     };
-    const results = await persistence.putDocuments([archived.product, ...archived.skus]);
-    const revisions = new Map(results.map((result) => [result.id, result.rev]));
-    archived.product._rev = revisions.get(archived.product._id) ?? archived.product._rev;
-    for (const sku of archived.skus) sku._rev = revisions.get(sku._id) ?? sku._rev;
+    await persistDocumentsWithRecovery([archived.product, ...archived.skus]);
     return archived;
   };
 

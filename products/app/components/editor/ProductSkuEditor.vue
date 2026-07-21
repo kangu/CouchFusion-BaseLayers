@@ -2,17 +2,22 @@
 import { computed } from "vue";
 import type { ProductSkuInput } from "../../utils/commerce-documents";
 import type { ProductTypeDocument } from "../../types/schema";
+import type { ProductInventoryDocument } from "../../types/products";
 import ProductDynamicField from "./ProductDynamicField.vue";
+import ProductInventoryEditor from "./ProductInventoryEditor.vue";
 
 const props = defineProps<{
   modelValue: ProductSkuInput[];
   productType: ProductTypeDocument;
+  productId: string;
+  inventory?: ProductInventoryDocument[];
   issues?: Array<{ fieldId: string; message: string }>;
   disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: "update:modelValue", value: ProductSkuInput[]): void;
+  (event: "save-inventory", value: { skuId: string; available: number; expectedRevision?: string }): void;
 }>();
 
 const updateSku = (index: number, patch: Partial<ProductSkuInput>) => {
@@ -29,7 +34,7 @@ const addSku = () => {
   emit("update:modelValue", [
     ...props.modelValue,
     {
-      id: `variant-${nextIndex}`,
+      id: `variant-${crypto.randomUUID()}`,
       code: "",
       name: `Variant ${nextIndex}`,
       status: "draft",
@@ -98,6 +103,13 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
             @update:model-value="updateSkuValue(index, placement.fieldId, $event)"
           />
         </div>
+        <ProductInventoryEditor
+          v-if="inventory?.find(item => item.skuId === `product_sku:${productId}:${sku.id}`)"
+          class="pe-sku-stock"
+          :inventory="inventory.find(item => item.skuId === `product_sku:${productId}:${sku.id}`)!"
+          :disabled="disabled"
+          @save="emit('save-inventory', $event)"
+        />
       </article>
       <p v-if="!modelValue.length" class="pe-empty">No variants yet. Add the first sellable SKU.</p>
     </div>
@@ -113,6 +125,7 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
 .pe-sku-table { display: grid; }
 .pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr .7fr .55fr .7fr 2.5rem; gap: .75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid #ebe5dc; }
 .pe-sku-dynamic { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; padding-top: .5rem; }
+.pe-sku-stock { grid-column: 2 / -1; }
 .pe-sku-row label { display: grid; gap: .35rem; }
 .pe-sku-row label span { color: #807568; font: 700 .62rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .pe-sku-row input,.pe-sku-row select { min-width: 0; border: 0; border-bottom: 1px solid #cfc5b8; background: transparent; padding: .4rem 0; color: #211d19; font: 500 .85rem/1.2 "IBM Plex Sans", sans-serif; }

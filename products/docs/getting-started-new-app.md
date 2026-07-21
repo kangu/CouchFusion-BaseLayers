@@ -65,7 +65,6 @@ export default defineNuxtConfig({
         'products:catalog:view': ['admin', 'catalog-editor'],
         'products:catalog:edit': ['admin', 'catalog-editor'],
         'products:inventory:edit': ['admin', 'stock-manager'],
-        'products:forms:manage': ['admin'],
         'products:types:manage': ['admin'],
         'products:categories:manage': ['admin', 'catalog-editor'],
         'products:migrations:admin': ['admin'],
@@ -84,7 +83,9 @@ export default defineNuxtConfig({
 Every capability includes `admin`, so `roleMap` may be omitted initially. The
 default `product-forms-manager` role is limited to form authoring and the
 read-only type summaries needed by that workspace. Server routes enforce these
-permissions independently of the visible navigation.
+permissions independently of the visible navigation. Do not configure
+`products:forms:manage`: its role names are fixed end-to-end; all other
+capability role mappings remain configurable.
 
 Available capabilities are:
 

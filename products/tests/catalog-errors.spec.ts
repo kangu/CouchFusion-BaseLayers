@@ -13,6 +13,8 @@ describe("catalog route errors", () => {
     ["COMMERCE_MODE_MISMATCH: x", 409], ["PRODUCT_TYPE_IN_USE: x", 409],
     ["CATEGORY_CONFLICT: x", 409], ["CATEGORY_SLUG_CONFLICT: x", 409],
     ["CATEGORY_NOT_FOUND: x", 404], ["CATEGORY_HAS_PRODUCTS: x", 409],
+    ["CATALOG_WRITE_CONFLICT: product:x", 409],
+    ["CATALOG_WRITE_RECOVERY_REQUIRED: product:x,product_sku:x:a", 409],
   ])("maps %s to %i", (message, statusCode) => {
     expect(normalizeCatalogError(new Error(message))).toMatchObject({ statusCode });
   });

@@ -14,7 +14,7 @@ For each repository:
 - [ ] Start the app and authenticate with `POST /api/login-with-password` in the same cookie-preserving browser context.
 - [ ] Verify Products navigation and `/admin/products`, `/new`, `/:id`, `/types`, `/fragments`, `/fields`, `/categories`, and `/migrations`.
 - [ ] Verify the author flow: **Fields → Fragments → New type → Add type → New product**; confirm the slug follows the name until manually edited and the saved type is immediately selectable.
-- [ ] Confirm `products:forms:manage` and `products:types:manage` are assigned to the intended roles.
+- [ ] Confirm the fixed `products:forms:manage` roles (`admin`, `product-forms-manager`) and configure the intended `products:types:manage` roles.
 - [ ] Confirm deleting a referenced type and changing a populated type's commerce mode are blocked.
 - [ ] Run migration discovery and dry run against that app's legacy orders database.
 - [ ] Review the generated app-specific simple product type, visual form categories/sections, field definitions, and legacy fragment.

@@ -2,10 +2,12 @@
 import { computed } from "vue";
 import type { ProductCategoryNode } from "../../utils/category-tree";
 import type { ProductTypeDocument } from "../../types/schema";
+import type { ProductInventoryDocument } from "../../types/products";
 import type { SaveProductInput } from "../../../server/services/catalog-service";
 import ProductCategoryPicker from "./ProductCategoryPicker.vue";
 import ProductDynamicField from "./ProductDynamicField.vue";
 import ProductSkuEditor from "./ProductSkuEditor.vue";
+import ProductInventoryEditor from "./ProductInventoryEditor.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -14,12 +16,14 @@ const props = withDefaults(
     categories?: ProductCategoryNode[];
     issues?: Array<{ fieldId: string; message: string }>;
     disabled?: boolean;
+    inventory?: ProductInventoryDocument[];
   }>(),
-  { categories: () => [], issues: () => [], disabled: false },
+  { categories: () => [], issues: () => [], inventory: () => [], disabled: false },
 );
 
 const emit = defineEmits<{
   (event: "update:modelValue", value: SaveProductInput): void;
+  (event: "save-inventory", value: { skuId: string; available: number; expectedRevision?: string }): void;
 }>();
 
 const update = (patch: Partial<SaveProductInput>) =>
@@ -49,6 +53,9 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
     },
   });
 };
+const simpleInventory = computed(() =>
+  props.inventory.find((document) => document.skuId === `product_sku:${props.modelValue.id}:default`),
+);
 </script>
 
 <template>
@@ -126,6 +133,7 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
                 @update:model-value="updateSimpleSkuValue(placement.fieldId, $event)"
               />
             </div>
+            <ProductInventoryEditor v-if="simpleInventory" :inventory="simpleInventory" :disabled="disabled" @save="emit('save-inventory', $event)" />
           </div>
         </section>
 
@@ -134,8 +142,11 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
           :model-value="modelValue.skus"
           :product-type="productType"
           :issues="issues"
+          :product-id="modelValue.id"
+          :inventory="inventory"
           :disabled="disabled"
           @update:model-value="update({ skus: $event })"
+          @save-inventory="emit('save-inventory', $event)"
         />
       </main>
 

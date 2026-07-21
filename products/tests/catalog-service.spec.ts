@@ -211,7 +211,7 @@ describe("catalog service", () => {
     expect(received).toMatchObject({ status: "active", productTypeId: "standard" });
   });
 
-  it("surfaces partial bulk success and retries idempotently using returned revisions", async () => {
+  it("recovers partial bulk success internally without client revision injection", async () => {
     const { persistence, products, skus, inventory } = createPersistence();
     let attempt = 0;
     persistence.putDocuments = async (documents) => {
@@ -229,10 +229,65 @@ describe("catalog service", () => {
       });
     };
     await expect(createCatalogService(persistence, () => now).saveProduct(input(), undefined, "radu"))
-      .rejects.toThrow("CATALOG_PARTIAL_WRITE");
-    await expect(createCatalogService(persistence, () => now).saveProduct(input(), "1-product", "radu"))
-      .resolves.toMatchObject({ product: { _rev: expect.any(String) } });
+      .resolves.toMatchObject({ product: { _rev: "1-product" }, skus: [{ _rev: "1-sku" }] });
+    expect(attempt).toBe(2);
     expect(inventory.has("product_inventory:product_sku:bracelet:default")).toBe(true);
+  });
+
+  it("releases a new type claim when inventory lookup fails before any product write", async () => {
+    const { persistence } = createPersistence();
+    const released: string[] = [];
+    persistence.getInventory = async () => { throw new Error("inventory lookup unavailable"); };
+    persistence.releaseProductTypeClaim = async (_type, id) => { released.push(id); };
+    await expect(createCatalogService(persistence).saveProduct(input(), undefined, "radu"))
+      .rejects.toThrow("inventory lookup unavailable");
+    expect(released).toEqual(["product:bracelet"]);
+  });
+
+  it("loads inventory documents with the editable admin aggregate", async () => {
+    const { persistence, products, skus, inventory } = createPersistence();
+    products.set("product:bracelet", { _id: "product:bracelet", _rev: "1-p", type: "product", productTypeId: "standard", commerceMode: "simple", name: "Bracelet", slug: "bracelet", status: "active", categoryIds: [], values: {}, createdAt: now, updatedAt: now });
+    skus.set("product_sku:bracelet:default", { _id: "product_sku:bracelet:default", _rev: "1-s", type: "product_sku", productId: "product:bracelet", code: "B", name: "Bracelet", status: "active", price: 1, currency: "RON", isDefault: true, values: {}, createdAt: now, updatedAt: now });
+    inventory.set("product_inventory:product_sku:bracelet:default", { _id: "product_inventory:product_sku:bracelet:default", _rev: "2-i", type: "product_inventory", skuId: "product_sku:bracelet:default", available: 7, reserved: 2, updatedAt: now });
+    expect(await createCatalogService(persistence).getProductAggregate("bracelet"))
+      .toMatchObject({ inventory: [{ skuId: "product_sku:bracelet:default", available: 7, reserved: 2, _rev: "2-i" }] });
+  });
+
+  it("recovers a partial variant SKU plus inventory save inside one call", async () => {
+    const { persistence, products, skus, inventory } = createPersistence();
+    products.set("product:bracelet", { _id: "product:bracelet", _rev: "1-p", type: "product", productTypeId: "standard", commerceMode: "variant", name: "Bracelet", slug: "bracelet", status: "active", categoryIds: [], values: {}, createdAt: now, updatedAt: now });
+    persistence.getProductType = async () => ({ ...structuredClone(productType), commerceMode: "variant" });
+    let attempts = 0;
+    persistence.putDocuments = async (documents) => {
+      attempts += 1;
+      return documents.map((document, index) => {
+        if (attempts === 1 && document.type === "product_sku") skus.set(document._id, { ...document, _rev: "1-sku" });
+        if (attempts === 2 && document.type === "product_inventory") inventory.set(document._id, { ...document, _rev: "1-stock" });
+        return attempts === 1 && index === documents.length - 1
+          ? { id: document._id, error: "conflict", reason: "simulated" }
+          : { id: document._id, ok: true, rev: document.type === "product_sku" ? "1-sku" : "1-stock" };
+      });
+    };
+    await expect(createCatalogService(persistence).saveProductSku("bracelet", { id: "blue", code: "BLUE", name: "Blue", status: "active", price: 2, currency: "RON", values: {} }, undefined, "radu"))
+      .resolves.toMatchObject({ _rev: "1-sku" });
+    expect(attempts).toBe(2);
+    expect(inventory.has("product_inventory:product_sku:bracelet:blue")).toBe(true);
+  });
+
+  it("inspects and recovers every partial archive result", async () => {
+    const { persistence, products, skus } = createPersistence();
+    products.set("product:bracelet", { _id: "product:bracelet", _rev: "1-p", type: "product", productTypeId: "standard", commerceMode: "simple", name: "Bracelet", slug: "bracelet", status: "active", categoryIds: [], values: {}, createdAt: now, updatedAt: now });
+    skus.set("product_sku:bracelet:default", { _id: "product_sku:bracelet:default", _rev: "1-s", type: "product_sku", productId: "product:bracelet", code: "B", name: "Bracelet", status: "active", price: 1, currency: "RON", isDefault: true, values: {}, createdAt: now, updatedAt: now });
+    let attempts = 0;
+    persistence.putDocuments = async (documents) => {
+      attempts += 1;
+      return documents.map((document, index) => attempts === 1 && index === 1
+        ? { id: document._id, error: "conflict", reason: "simulated" }
+        : { id: document._id, ok: true, rev: `2-${document.type}` });
+    };
+    const archived = await createCatalogService(persistence).archiveProduct("bracelet", "1-p", "radu");
+    expect(attempts).toBe(2);
+    expect(archived).toMatchObject({ product: { _rev: "2-product", status: "archived" }, skus: [{ _rev: "2-product_sku", status: "archived" }] });
   });
 
   it("claims the type before creating a product", async () => {
@@ -242,9 +297,9 @@ describe("catalog service", () => {
       events.push(`claim:${productId}`);
       return { ...type, _rev: "2-claimed", productReferences: [productId] };
     };
-    persistence.putDocuments = async () => {
+    persistence.putDocuments = async (documents) => {
       events.push("write-product");
-      return [];
+      return documents.map((document, index) => ({ id: document._id, ok: true, rev: `1-${index}` }));
     };
     const service = createCatalogService(persistence, () => now);
 
@@ -481,7 +536,21 @@ describe("catalog service", () => {
         price: Number.NaN,
         currency: "ron!",
       },
-    }), undefined, "radu")).rejects.toThrow("INVALID_PRODUCT_INPUT");
+    }), undefined, "radu")).rejects.toMatchObject({
+      code: "PRODUCT_VALIDATION_FAILED",
+      issues: [expect.objectContaining({ fieldId: "status" })],
+    });
     expect(writes).toHaveLength(0);
+  });
+
+  it("returns field-addressable issues for duplicate variant IDs and codes", async () => {
+    const { persistence } = createPersistence();
+    persistence.getProductType = async () => ({ ...structuredClone(productType), commerceMode: "variant" });
+    const duplicate = { id: "same", code: "SAME", name: "Same", status: "active" as const, price: 1, currency: "RON", values: {} };
+    await expect(createCatalogService(persistence).saveProduct(input({ commerceMode: "variant", simpleSku: undefined, skus: [duplicate, { ...duplicate }] }), undefined, "radu"))
+      .rejects.toMatchObject({ code: "PRODUCT_VALIDATION_FAILED", issues: expect.arrayContaining([
+        expect.objectContaining({ fieldId: "skus.1.id" }),
+        expect.objectContaining({ fieldId: "skus.1.code" }),
+      ]) });
   });
 });

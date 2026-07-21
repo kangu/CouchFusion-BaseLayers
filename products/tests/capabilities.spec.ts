@@ -3,6 +3,7 @@ import {
   assertProductsAnyCapabilityForRoles,
   assertProductsCapabilityForRoles,
   defaultProductsRoleMap,
+  resolveProductsRoleMap,
   type ProductsCapability,
   type ProductsRoleMap,
 } from "../server/utils/capabilities";
@@ -39,6 +40,15 @@ describe("products capabilities", () => {
         roleMap,
       ),
     ).toThrow("Not found");
+  });
+
+  it("keeps form-manager roles canonical while allowing other role overrides", () => {
+    const resolved = resolveProductsRoleMap({
+      "products:forms:manage": ["custom-forms"],
+      "products:catalog:edit": ["catalog-editor"],
+    } as any);
+    expect(resolved["products:forms:manage"]).toEqual(["admin", "product-forms-manager"]);
+    expect(resolved["products:catalog:edit"]).toEqual(["catalog-editor"]);
   });
 
   it("exposes form and type management without schema lifecycle permissions", () => {
