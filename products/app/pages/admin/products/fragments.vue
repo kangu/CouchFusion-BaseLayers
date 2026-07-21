@@ -1,13 +1,149 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
 import type { ProductFormFragmentDocument } from "../../../types/schema";
+import ProductFormFragmentEditor from "../../../components/builder/ProductFormFragmentEditor.vue";
 import ProductAdminFrame from "../../../components/editor/ProductAdminFrame.vue";
-import ProductFormBuilder from "../../../components/builder/ProductFormBuilder.vue";
 import { useProductSchemaStore } from "../../../stores/product-schema";
-definePageMeta({ layout: "admin-workspace", middleware: ["auth", "role-auth"], authAllowedRoles: ["admin"] });
-const store=useProductSchemaStore();const selectedId=ref("");const draft=ref<ProductFormFragmentDocument|null>(null);
-onMounted(()=>store.loadWorkspace());watch(selectedId,(id)=>{const source=store.fragments.find(item=>item.id===id);draft.value=source?structuredClone(source):null});
-const createFragment=()=>{const index=store.fragments.length+1;const id=`fragment-${index}`;draft.value={_id:`product_form_fragment:${id}`,type:"product_form_fragment",id,name:`Fragment ${index}`,slug:id,status:"active",layout:{categories:[]},createdAt:"",updatedAt:""};selectedId.value=""};
-const save=async()=>{if(!draft.value)return;const response=await $fetch<{data:ProductFormFragmentDocument}>("/api/admin/products/fragments",{method:"POST",body:draft.value});draft.value=response.data;await store.loadWorkspace();selectedId.value=response.data.id};
+import { createProductFormFragmentDraft } from "../../../utils/product-form-fragment-editor";
+import {
+  canStartNewProductFormFragment,
+  chooseProductFormFragmentId,
+  cloneProductFormFragmentForEditing,
+} from "../../../utils/product-form-fragment-workbench";
+
+definePageMeta({
+  layout: "admin-workspace",
+  middleware: ["auth", "role-auth"],
+  authAllowedRoles: ["admin"],
+});
+
+const store = useProductSchemaStore();
+const draft = ref<ProductFormFragmentDocument | null>(null);
+const selectedFragmentId = ref<string | null>(null);
+const error = ref("");
+
+const selectedFragment = computed(() =>
+  store.fragments.find((fragment) =>
+    fragment.id === selectedFragmentId.value,
+  ) ?? null,
+);
+const canStartNewFragment = computed(() =>
+  canStartNewProductFormFragment(
+    draft.value,
+    store.saving,
+    store.deleting,
+  ),
+);
+
+onMounted(async () => {
+  await store.loadWorkspace();
+  selectedFragmentId.value = chooseProductFormFragmentId(store.fragments);
+});
+
+const nextSequence = (): number => {
+  let sequence = 1;
+  const ids = new Set(store.fragments.map((fragment) => fragment.id));
+  while (ids.has(`fragment-${sequence}`)) sequence += 1;
+  return sequence;
+};
+
+const createFragment = () => {
+  if (!canStartNewFragment.value) return;
+  error.value = "";
+  selectedFragmentId.value = null;
+  draft.value = createProductFormFragmentDraft(nextSequence());
+};
+
+const selectFragment = (id: string) => {
+  if (draft.value) return;
+  error.value = "";
+  selectedFragmentId.value = chooseProductFormFragmentId(
+    store.fragments,
+    id,
+  );
+};
+
+const editFragment = () => {
+  if (!selectedFragment.value) return;
+  error.value = "";
+  draft.value = cloneProductFormFragmentForEditing(selectedFragment.value);
+};
+
+const cancelEditing = () => {
+  error.value = "";
+  draft.value = null;
+  selectedFragmentId.value = chooseProductFormFragmentId(
+    store.fragments,
+    selectedFragmentId.value,
+  );
+};
+
+const messageFrom = (value: unknown): string =>
+  value instanceof Error ? value.message : String(value);
+
+const save = async () => {
+  if (!draft.value) return;
+  error.value = "";
+  try {
+    const saved = await store.saveFragment(draft.value);
+    selectedFragmentId.value = saved.id;
+    draft.value = null;
+  } catch (cause) {
+    error.value = messageFrom(cause);
+  }
+};
+
+const remove = async () => {
+  if (!draft.value?._rev) return;
+  if (!globalThis.confirm(`Delete form fragment “${draft.value.name}”?`)) {
+    return;
+  }
+  error.value = "";
+  try {
+    const removedId = draft.value.id;
+    await store.deleteFragment(draft.value);
+    draft.value = null;
+    selectedFragmentId.value = chooseProductFormFragmentId(
+      store.fragments,
+      selectedFragmentId.value === removedId
+        ? null
+        : selectedFragmentId.value,
+    );
+  } catch (cause) {
+    error.value = messageFrom(cause);
+  }
+};
 </script>
-<template><ProductAdminFrame eyebrow="Reusable schema" title="Form fragments" description="Maintain reusable category and section groups that product types reference in deterministic order."><template #actions><button type="button" @click="createFragment">New fragment</button><button type="button" :disabled="!draft" @click="save">Save fragment</button></template><div class="fragment-editor"><aside><label>Fragment<select v-model="selectedId"><option value="">Select…</option><option v-for="fragment in store.fragments" :key="fragment.id" :value="fragment.id">{{ fragment.name }}</option></select></label><template v-if="draft"><label>Name<input v-model="draft.name" /></label><label>Slug<input v-model="draft.slug" /></label></template></aside><ProductFormBuilder v-if="draft" v-model="draft.layout" :definitions="store.fields" /></div></ProductAdminFrame></template>
-<style scoped>.fragment-editor{display:grid;grid-template-columns:18rem minmax(0,1fr);gap:1.5rem}.fragment-editor aside{display:grid;align-content:start;gap:1rem;background:#eee6da;padding:1rem}.fragment-editor label{display:grid;gap:.5rem;font-size:.65rem;font-weight:800;text-transform:uppercase}.fragment-editor input,.fragment-editor select{border:0;border-bottom:1px solid #302a24;background:transparent;padding:.7rem}@media(max-width:850px){.fragment-editor{grid-template-columns:1fr}}</style>
+
+<template>
+  <ProductAdminFrame
+    eyebrow="Reusable form architecture"
+    title="Form fragments"
+    description="Compose reusable visual categories, sections, and field placements for product types."
+  >
+    <template #actions>
+      <button
+        type="button"
+        :disabled="!canStartNewFragment"
+        @click="createFragment"
+      >
+        New fragment
+      </button>
+    </template>
+    <ProductFormFragmentEditor
+      v-model="draft"
+      :selected-fragment="selectedFragment"
+      :saved-fragments="store.fragments"
+      :fields="store.fields"
+      :product-types="store.productTypes"
+      :saving="store.saving"
+      :deleting="store.deleting"
+      :error="error"
+      @select="selectFragment"
+      @edit="editFragment"
+      @cancel="cancelEditing"
+      @save="save"
+      @delete="remove"
+    />
+  </ProductAdminFrame>
+</template>

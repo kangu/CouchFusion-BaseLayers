@@ -46,6 +46,41 @@ export const useProductSchemaStore = defineStore("products-schema", {
         this.loading = false;
       }
     },
+    async saveFragment(fragment: ProductFormFragmentDocument) {
+      this.saving = true;
+      try {
+        const isNew = !fragment._rev;
+        const response = await $fetch<ApiEnvelope<ProductFormFragmentDocument>>(
+          isNew
+            ? "/api/admin/products/fragments"
+            : `/api/admin/products/fragments/${encodeURIComponent(fragment.id)}`,
+          { method: isNew ? "POST" : "PUT", body: fragment },
+        );
+        const index = this.fragments.findIndex(
+          (item) => item.id === fragment.id,
+        );
+        if (index >= 0) this.fragments[index] = response.data;
+        else this.fragments.push(response.data);
+        return response.data;
+      } finally {
+        this.saving = false;
+      }
+    },
+    async deleteFragment(fragment: ProductFormFragmentDocument) {
+      if (!fragment._rev) return;
+      this.deleting = true;
+      try {
+        await $fetch(
+          `/api/admin/products/fragments/${encodeURIComponent(fragment.id)}`,
+          { method: "DELETE", body: { revision: fragment._rev } },
+        );
+        this.fragments = this.fragments.filter(
+          (item) => item.id !== fragment.id,
+        );
+      } finally {
+        this.deleting = false;
+      }
+    },
     async saveType(type: ProductTypeDocument) {
       this.saving = true;
       try {

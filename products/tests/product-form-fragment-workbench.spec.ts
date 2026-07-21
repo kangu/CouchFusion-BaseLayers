@@ -39,6 +39,8 @@ describe("product form fragment workbench", () => {
     expect(canStartNewProductFormFragment(saved(1), false, false)).toBe(false);
     expect(canStartNewProductFormFragment(null, true, false)).toBe(false);
     expect(canStartNewProductFormFragment(null, false, true)).toBe(false);
+    expect(canStartNewProductFormFragment(saved(1), true, false)).toBe(false);
+    expect(canStartNewProductFormFragment(saved(1), false, true)).toBe(false);
   });
 
   it("creates deterministic new fragments with normalized slugs", () => {
