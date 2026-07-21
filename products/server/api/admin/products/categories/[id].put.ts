@@ -4,6 +4,7 @@ import {
   type SaveCategoryInput,
 } from "#products/server/services/category-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 interface UpdateCategoryBody {
   category: SaveCategoryInput;
@@ -17,10 +18,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: "Category ID required" });
   }
   const body = await readBody<UpdateCategoryBody>(event);
-  const data = await createCategoryService().saveCategory(
+  const data = await withCatalogErrorNormalization(() => createCategoryService().saveCategory(
     { ...body.category, id },
     body.expectedRevision,
-  );
+  ));
 
   return { data, issues: [] };
 });

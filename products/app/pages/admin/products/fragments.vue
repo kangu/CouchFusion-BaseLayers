@@ -14,7 +14,7 @@ import {
 definePageMeta({
   layout: "admin-workspace",
   middleware: ["auth", "role-auth"],
-  authAllowedRoles: ["admin"],
+  authAllowedRoles: ["admin", "product-forms-manager"],
 });
 
 const store = useProductSchemaStore();

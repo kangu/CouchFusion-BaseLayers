@@ -45,8 +45,10 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
 - Storefront categories: `/admin/products/categories`
 - Legacy migration: `/admin/products/migrations`
 
-The default page middleware requires `admin`, while all writes remain protected
-by server-side products capabilities.
+Catalog, type, category, inventory, and migration pages require `admin` by
+default. Fields and Form fragments also admit the canonical
+`product-forms-manager` role, while all writes remain protected by server-side
+products capabilities.
 
 ## Compatibility and release verification
 

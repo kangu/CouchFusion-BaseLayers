@@ -6,6 +6,7 @@ import {
 } from "h3";
 import { createCategoryService } from "#products/server/services/category-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 export default defineEventHandler(async (event) => {
   await assertProductsCapability(event, "products:categories:manage");
@@ -17,7 +18,7 @@ export default defineEventHandler(async (event) => {
       statusMessage: "Category ID and revision required",
     });
   }
-  await createCategoryService().deleteCategory(id, revision);
+  await withCatalogErrorNormalization(() => createCategoryService().deleteCategory(id, revision));
 
   return { data: { id }, issues: [] };
 });

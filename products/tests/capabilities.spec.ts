@@ -43,11 +43,16 @@ describe("products capabilities", () => {
 
   it("exposes form and type management without schema lifecycle permissions", () => {
     expect(defaultProductsRoleMap).toMatchObject({
-      "products:forms:manage": ["admin"],
+      "products:forms:manage": ["admin", "product-forms-manager"],
       "products:types:manage": ["admin"],
     });
     expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:edit");
     expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:publish");
+  });
+
+  it("grants the canonical forms-only role only form authoring access", () => {
+    expect(() => assertProductsCapabilityForRoles(["product-forms-manager"], "products:forms:manage")).not.toThrow();
+    expect(() => assertProductsCapabilityForRoles(["product-forms-manager"], "products:catalog:edit")).toThrow("Not found");
   });
 
   it("lets catalog editors read current type contracts without managing types", () => {

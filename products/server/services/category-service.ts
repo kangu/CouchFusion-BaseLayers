@@ -3,6 +3,7 @@ import {
   getDocument,
   getView,
   putDocument,
+  type CouchDBResponse,
 } from "#database/utils/couchdb";
 import type { ProductCategoryDocument } from "#products/app/types/products";
 import {
@@ -27,7 +28,7 @@ export interface CategoryPersistence {
   list(): Promise<ProductCategoryDocument[]>;
   get(id: string): Promise<ProductCategoryDocument | null>;
   hasAssignedProducts(categoryId: string): Promise<boolean>;
-  put(document: ProductCategoryDocument): Promise<void>;
+  put(document: ProductCategoryDocument): Promise<CouchDBResponse>;
   remove(document: ProductCategoryDocument): Promise<void>;
 }
 
@@ -68,10 +69,13 @@ const couchCategoryPersistence: CategoryPersistence = {
         limit: 1,
       },
     );
-    return Boolean(response?.rows.length);
+    if (!response) {
+      throw new Error(`CATEGORY_REFERENCE_LOOKUP_FAILED: ${categoryId}`);
+    }
+    return Boolean(response.rows.length);
   },
   put: async (document) => {
-    await putDocument(getProductsDatabaseName(), document);
+    return await putDocument(getProductsDatabaseName(), document);
   },
   remove: async (document) => {
     if (!document._rev) {
@@ -110,7 +114,6 @@ export const createCategoryService = (
     const duplicate = documents.find(
       (document) =>
         document.id !== input.id &&
-        document.parentId === input.parentId &&
         document.slug.trim().toLowerCase() === slug,
     );
     if (duplicate) {
@@ -132,8 +135,8 @@ export const createCategoryService = (
       createdAt: existing?.createdAt ?? input.createdAt ?? timestamp,
       updatedAt: timestamp,
     };
-    await persistence.put(document);
-    return document;
+    const result = await persistence.put(document);
+    return { ...document, ...(result?.rev ? { _rev: result.rev } : {}) };
   };
 
   const deleteCategory = async (

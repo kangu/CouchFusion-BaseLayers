@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { ProductValidationError } from "../server/services/catalog-service";
+import { normalizeCatalogError } from "../server/utils/catalog-errors";
+
+describe("catalog route errors", () => {
+  it("preserves field issues as a stable validation response", () => {
+    expect(normalizeCatalogError(new ProductValidationError([{ fieldId: "name", code: "required", message: "Required" } as any])))
+      .toMatchObject({ statusCode: 422, data: { issues: [{ fieldId: "name" }] } });
+  });
+  it.each([
+    ["PRODUCT_CONFLICT: x", 409], ["SKU_CONFLICT: x", 409], ["PRODUCT_SLUG_CONFLICT: x", 409],
+    ["PRODUCT_NOT_FOUND: x", 404], ["PRODUCT_TYPE_NOT_FOUND: x", 404],
+    ["COMMERCE_MODE_MISMATCH: x", 409], ["PRODUCT_TYPE_IN_USE: x", 409],
+    ["CATEGORY_CONFLICT: x", 409], ["CATEGORY_SLUG_CONFLICT: x", 409],
+    ["CATEGORY_NOT_FOUND: x", 404], ["CATEGORY_HAS_PRODUCTS: x", 409],
+  ])("maps %s to %i", (message, statusCode) => {
+    expect(normalizeCatalogError(new Error(message))).toMatchObject({ statusCode });
+  });
+});

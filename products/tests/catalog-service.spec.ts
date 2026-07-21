@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type {
   ProductDocument,
+  ProductInventoryDocument,
   ProductSkuDocument,
 } from "../app/types/products";
+import type { CouchDBBulkDocsResponse } from "#database/utils/couchdb";
 import type { ProductTypeDocument } from "../app/types/schema";
 import {
   createCatalogService,
   type CatalogPersistence,
   type SaveProductInput,
 } from "../server/services/catalog-service";
+import { createInventoryService, type InventoryPersistence } from "../server/services/inventory-service";
+import type { ProductStockReservationDocument } from "../app/types/products";
 
 const now = "2026-07-19T16:00:00.000Z";
 
@@ -71,13 +75,15 @@ const input = (overrides: Partial<SaveProductInput> = {}): SaveProductInput => (
 const createPersistence = () => {
   const products = new Map<string, ProductDocument>();
   const skus = new Map<string, ProductSkuDocument>();
-  const writes: Array<ProductDocument | ProductSkuDocument> = [];
+  const inventory = new Map<string, ProductInventoryDocument>();
+  const writes: Array<ProductDocument | ProductSkuDocument | ProductInventoryDocument> = [];
   const claims: string[] = [];
   const persistence: CatalogPersistence = {
     getProduct: async (id) => products.get(id) ?? null,
     getSkus: async (productId) =>
       Array.from(skus.values()).filter((sku) => sku.productId === productId),
     getProductType: async () => structuredClone(productType),
+    getInventory: async (skuId) => inventory.get(`product_inventory:${skuId}`) ?? null,
     claimProductType: async (type, productId) => {
       claims.push(productId);
       return {
@@ -97,17 +103,22 @@ const createPersistence = () => {
       Array.from(skus.values()).find((sku) => sku.code === code) ?? null,
     putDocuments: async (documents) => {
       writes.push(...structuredClone(documents));
-      for (const document of documents) {
-        if (document.type === "product") products.set(document._id, document);
-        else skus.set(document._id, document);
+      const results: CouchDBBulkDocsResponse[] = [];
+      for (const [index, document] of documents.entries()) {
+        const saved = { ...document, _rev: `${((Number(document._rev?.split("-")[0]) || 0) + 1)}-saved-${index}` };
+        if (saved.type === "product") products.set(saved._id, saved);
+        else if (saved.type === "product_sku") skus.set(saved._id, saved);
+        else inventory.set(saved._id, saved);
+        results.push({ id: saved._id, ok: true, rev: saved._rev });
       }
+      return results;
     },
     listProducts: async () => ({
       items: Array.from(products.values()),
       nextCursor: null,
     }),
   };
-  return { persistence, products, skus, writes, claims };
+  return { persistence, products, skus, inventory, writes, claims };
 };
 
 describe("catalog service", () => {
@@ -120,6 +131,7 @@ describe("catalog service", () => {
     expect(writes.map((document) => document.type)).toEqual([
       "product",
       "product_sku",
+      "product_inventory",
     ]);
     expect(claims).toEqual(["product:bracelet"]);
     expect(aggregate.product).toMatchObject({
@@ -131,6 +143,96 @@ describe("catalog service", () => {
       currency: "RON",
       isDefault: true,
     });
+    expect(aggregate.product._rev).toBe("1-saved-0");
+    expect(aggregate.skus[0]?._rev).toBe("1-saved-1");
+  });
+
+  it("creates zero-stock inventory for every new SKU and returns fresh revisions", async () => {
+    const { persistence, inventory } = createPersistence();
+    const saved = await createCatalogService(persistence, () => now)
+      .saveProduct(input(), undefined, "radu");
+    expect(inventory.get("product_inventory:product_sku:bracelet:default")).toMatchObject({
+      skuId: "product_sku:bracelet:default", available: 0, reserved: 0, _rev: "1-saved-2",
+    });
+    expect(saved.inventory).toHaveLength(1);
+  });
+
+  it.each(["simple", "variant"] as const)("supports stock setup and checkout reservation for a new %s product", async (mode) => {
+    const { persistence, inventory } = createPersistence();
+    persistence.getProductType = async () => ({ ...structuredClone(productType), commerceMode: mode });
+    const productInput = mode === "simple" ? input() : input({
+      commerceMode: "variant", simpleSku: undefined,
+      skus: [{ id: "one", code: "ONE", name: "One", status: "active", price: 10, currency: "RON", isDefault: true, values: {} }],
+    });
+    const aggregate = await createCatalogService(persistence, () => now).saveProduct(productInput, undefined, "radu");
+    const skuId = aggregate.skus[0]!._id;
+    const reservations = new Map<string, ProductStockReservationDocument>();
+    let writes = 1;
+    const inventoryPersistence: InventoryPersistence = {
+      getInventory: async (id) => inventory.get(`product_inventory:${id}`) ?? null,
+      putInventory: async (document) => {
+        const saved = { ...document, _rev: `${++writes}-inventory` };
+        inventory.set(document._id, saved);
+        return saved;
+      },
+      getReservation: async (id) => reservations.get(id) ?? null,
+      putReservation: async (document) => {
+        const saved = { ...document, _rev: `${(Number(document._rev?.split("-")[0]) || 0) + 1}-reservation` };
+        reservations.set(document._id, saved);
+        return saved;
+      },
+      listPendingExpired: async () => [],
+    };
+    const stock = createInventoryService(inventoryPersistence, () => now);
+    const current = await stock.getInventory(skuId);
+    await stock.setInventory(skuId, 5, current?._rev);
+    await stock.reserveStock({ idempotencyKey: `checkout-${mode}`, items: [{ skuId, quantity: 2 }], expiresAt: "2026-07-20T00:00:00.000Z" });
+    expect(await stock.getInventory(skuId)).toMatchObject({ available: 3, reserved: 2 });
+  });
+
+  it("archives omitted persisted variants and excludes them from admin and public reads", async () => {
+    const { persistence, products, skus } = createPersistence();
+    products.set("product:bracelet", { ...input() as any, _id: "product:bracelet", _rev: "1-product", type: "product", createdAt: now, updatedAt: now, commerceMode: "variant" });
+    skus.set("product_sku:bracelet:keep", { _id: "product_sku:bracelet:keep", _rev: "1-keep", type: "product_sku", productId: "product:bracelet", code: "KEEP", name: "Keep", status: "active", price: 1, currency: "RON", isDefault: true, values: {}, createdAt: now, updatedAt: now });
+    skus.set("product_sku:bracelet:remove", { _id: "product_sku:bracelet:remove", _rev: "1-remove", type: "product_sku", productId: "product:bracelet", code: "REMOVE", name: "Remove", status: "active", price: 1, currency: "RON", isDefault: false, values: {}, createdAt: now, updatedAt: now });
+    persistence.getProductType = async () => ({ ...structuredClone(productType), commerceMode: "variant" });
+    const service = createCatalogService(persistence, () => now);
+    await service.saveProduct(input({ commerceMode: "variant", simpleSku: undefined, skus: [{ id: "keep", code: "KEEP", name: "Keep", status: "active", price: 1, currency: "RON", isDefault: true, values: {} }] }), "1-product", "radu");
+    expect(skus.get("product_sku:bracelet:remove")?.status).toBe("archived");
+    expect((await service.getProductAggregate("bracelet"))?.skus.map((sku) => sku.code)).toEqual(["KEEP"]);
+    expect((await service.getPublicProductBySlug("bracelet"))?.skus.map((sku) => sku.code)).toEqual(["KEEP"]);
+  });
+
+  it("combines active status and product type filtering before pagination", async () => {
+    const { persistence } = createPersistence();
+    let received: any;
+    persistence.listProducts = async (query) => { received = query; return { items: [], nextCursor: null }; };
+    await createCatalogService(persistence).listPublicProducts({ limit: 10, productTypeId: "standard" });
+    expect(received).toMatchObject({ status: "active", productTypeId: "standard" });
+  });
+
+  it("surfaces partial bulk success and retries idempotently using returned revisions", async () => {
+    const { persistence, products, skus, inventory } = createPersistence();
+    let attempt = 0;
+    persistence.putDocuments = async (documents) => {
+      attempt += 1;
+      if (attempt === 1) {
+        products.set(documents[0]!._id, { ...(documents[0] as ProductDocument), _rev: "1-product" });
+        skus.set(documents[1]!._id, { ...(documents[1] as ProductSkuDocument), _rev: "1-sku" });
+        return documents.map((document, index) => index < 2
+          ? { id: document._id, ok: true, rev: index === 0 ? "1-product" : "1-sku" }
+          : { id: document._id, error: "conflict", reason: "simulated" });
+      }
+      return documents.map((document, index) => {
+        if (document.type === "product_inventory") inventory.set(document._id, { ...document, _rev: `1-retry-${index}` });
+        return { id: document._id, ok: true, rev: `1-retry-${index}` };
+      });
+    };
+    await expect(createCatalogService(persistence, () => now).saveProduct(input(), undefined, "radu"))
+      .rejects.toThrow("CATALOG_PARTIAL_WRITE");
+    await expect(createCatalogService(persistence, () => now).saveProduct(input(), "1-product", "radu"))
+      .resolves.toMatchObject({ product: { _rev: expect.any(String) } });
+    expect(inventory.has("product_inventory:product_sku:bracelet:default")).toBe(true);
   });
 
   it("claims the type before creating a product", async () => {
@@ -142,6 +244,7 @@ describe("catalog service", () => {
     };
     persistence.putDocuments = async () => {
       events.push("write-product");
+      return [];
     };
     const service = createCatalogService(persistence, () => now);
 

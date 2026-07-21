@@ -16,7 +16,7 @@ export const defaultProductsRoleMap: ProductsRoleMap = {
   "products:catalog:view": ["admin"],
   "products:catalog:edit": ["admin"],
   "products:inventory:edit": ["admin"],
-  "products:forms:manage": ["admin"],
+  "products:forms:manage": ["admin", "product-forms-manager"],
   "products:types:manage": ["admin"],
   "products:categories:manage": ["admin"],
   "products:migrations:admin": ["admin"],

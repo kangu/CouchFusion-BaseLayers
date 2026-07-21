@@ -127,4 +127,13 @@ describe("ProductEditor", () => {
     expect(wrapper.text()).toContain("BRACELET-SILVER");
     expect(wrapper.find('[data-testid="variant-sku-editor"]').text()).toContain("Size");
   });
+
+  it("exposes sellable status controls for simple and variant SKUs", () => {
+    const simple = mount(ProductEditor, { props: { modelValue: value("simple"), productType: productType("simple") } });
+    expect(simple.find('[data-testid="simple-sku-name"]').exists()).toBe(true);
+    expect(simple.find('[data-testid="simple-sku-status"]').exists()).toBe(true);
+
+    const variant = mount(ProductEditor, { props: { modelValue: value("variant"), productType: productType("variant") } });
+    expect(variant.find('[data-testid="variant-sku-status"]').exists()).toBe(true);
+  });
 });

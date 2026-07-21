@@ -107,10 +107,12 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
           <div class="pe-section-body">
             <p class="pe-eyebrow">Managed sellable unit</p>
             <h2>Price &amp; stock identity</h2>
-            <div v-if="modelValue.simpleSku" class="pe-three-column">
+            <div v-if="modelValue.simpleSku" class="pe-sku-grid">
+              <label><span>SKU name</span><input data-testid="simple-sku-name" :value="modelValue.simpleSku.name" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, name: ($event.target as HTMLInputElement).value } })" /></label>
               <label><span>SKU code</span><input :value="modelValue.simpleSku.code" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, code: ($event.target as HTMLInputElement).value } })" /></label>
               <label><span>Price</span><input type="number" :value="modelValue.simpleSku.price" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, price: Number(($event.target as HTMLInputElement).value) } })" /></label>
               <label><span>Currency</span><input :value="modelValue.simpleSku.currency" maxlength="3" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, currency: ($event.target as HTMLInputElement).value } })" /></label>
+              <label><span>Sellable status</span><select data-testid="simple-sku-status" :value="modelValue.simpleSku.status" :disabled="disabled" @change="update({ simpleSku: { ...modelValue.simpleSku!, status: ($event.target as HTMLSelectElement).value as SaveProductInput['status'] } })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
             </div>
             <div v-if="modelValue.simpleSku && skuPlacements.length" class="pe-fields-grid pe-sku-dynamic-fields">
               <ProductDynamicField
@@ -163,9 +165,10 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
 .pe-section-body { min-width:0; padding:1.4rem; }
 .pe-section-body h2 { margin:.35rem 0 .3rem; font:600 1.45rem/1.15 Georgia,serif; }
 .pe-description,.pe-form-section header p { color:var(--muted); font-size:.84rem; }
-.pe-two-column,.pe-three-column,.pe-fields-grid { display:grid; gap:1rem; margin-top:1rem; }
+.pe-two-column,.pe-three-column,.pe-sku-grid,.pe-fields-grid { display:grid; gap:1rem; margin-top:1rem; }
 .pe-two-column { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .pe-three-column { grid-template-columns:1.4fr .7fr .55fr; }
+.pe-sku-grid { grid-template-columns:1.4fr 1fr .7fr .55fr .8fr; }
 .pe-fields-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
 .pe-width-full { grid-column:span 6; }.pe-width-half { grid-column:span 3; }.pe-width-third { grid-column:span 2; }
 .pe-editor label { display:grid; gap:.4rem; }.pe-editor label>span { color:var(--muted); font-size:.65rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
@@ -173,5 +176,5 @@ const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
 .pe-editor input:focus,.pe-editor select:focus { border-color:var(--proof); box-shadow:0 2px 0 var(--proof); }
 .pe-form-section { margin-top:1.3rem; border-top:1px dashed var(--line); padding-top:1rem; }.pe-form-section h3 { margin:0; font:600 1rem/1.2 Georgia,serif; }
 .pe-editor__rail { display:grid; align-content:start; gap:1rem; position:sticky; top:1rem; height:max-content; }.pe-rail-card { border-top:3px solid var(--ink); background:#ece5da; padding:1.1rem; }
-@media(max-width:900px){.pe-editor__grid{grid-template-columns:1fr}.pe-editor__rail{position:static;grid-row:1}.pe-two-column,.pe-three-column{grid-template-columns:1fr}.pe-card{grid-template-columns:2.6rem 1fr}}
+@media(max-width:900px){.pe-editor__grid{grid-template-columns:1fr}.pe-editor__rail{position:static;grid-row:1}.pe-two-column,.pe-three-column,.pe-sku-grid{grid-template-columns:1fr}.pe-card{grid-template-columns:2.6rem 1fr}}
 </style>

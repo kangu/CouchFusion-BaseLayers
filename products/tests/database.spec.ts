@@ -17,6 +17,7 @@ describe("products database foundation", () => {
     expect(Object.keys(productsDesignDocument.views)).toEqual(
       expect.arrayContaining([
         "products_by_status",
+        "products_by_status_and_type",
         "products_by_type",
         "products_by_slug",
         "products_by_category",

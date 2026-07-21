@@ -85,6 +85,7 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
         <label><span>Code</span><input :value="sku.code" :disabled="disabled" @input="updateSku(index, { code: ($event.target as HTMLInputElement).value })" /></label>
         <label><span>Price</span><input type="number" :value="sku.price" :disabled="disabled" @input="updateSku(index, { price: Number(($event.target as HTMLInputElement).value) })" /></label>
         <label><span>Currency</span><input :value="sku.currency" maxlength="3" :disabled="disabled" @input="updateSku(index, { currency: ($event.target as HTMLInputElement).value })" /></label>
+        <label><span>Status</span><select data-testid="variant-sku-status" :value="sku.status" :disabled="disabled" @change="updateSku(index, { status: ($event.target as HTMLSelectElement).value as ProductSkuInput['status'] })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
         <button class="pe-remove" type="button" :disabled="disabled" :aria-label="`Remove ${sku.name}`" @click="removeSku(index)">×</button>
         <div v-if="skuPlacements.length" class="pe-sku-dynamic">
           <ProductDynamicField
@@ -110,11 +111,11 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
 .pe-eyebrow { margin: 0; color: #d9480f; font: 700 .66rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
 .pe-sku-editor button { border: 1px solid #29241f; background: #29241f; color: #fffaf1; padding: .6rem .85rem; font: 700 .72rem/1 "IBM Plex Sans", sans-serif; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
 .pe-sku-table { display: grid; }
-.pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr .7fr .55fr 2.5rem; gap: .75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid #ebe5dc; }
+.pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr .7fr .55fr .7fr 2.5rem; gap: .75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid #ebe5dc; }
 .pe-sku-dynamic { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; padding-top: .5rem; }
 .pe-sku-row label { display: grid; gap: .35rem; }
 .pe-sku-row label span { color: #807568; font: 700 .62rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
-.pe-sku-row input { min-width: 0; border: 0; border-bottom: 1px solid #cfc5b8; background: transparent; padding: .4rem 0; color: #211d19; font: 500 .85rem/1.2 "IBM Plex Sans", sans-serif; }
+.pe-sku-row input,.pe-sku-row select { min-width: 0; border: 0; border-bottom: 1px solid #cfc5b8; background: transparent; padding: .4rem 0; color: #211d19; font: 500 .85rem/1.2 "IBM Plex Sans", sans-serif; }
 .pe-sku-index { align-self: center; color: #b7aa99; font: 600 .75rem/1 Georgia, serif; }
 .pe-sku-index code { display: block; width: 2.2rem; margin-top: .35rem; overflow: hidden; color: #d9480f; font: 700 .5rem/1 "IBM Plex Sans", sans-serif; text-overflow: ellipsis; }
 .pe-remove { align-self: center; border-color: transparent !important; background: transparent !important; color: #9b3c21 !important; font-size: 1.25rem !important; }

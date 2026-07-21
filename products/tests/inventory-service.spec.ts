@@ -19,10 +19,12 @@ const createPersistence = () => {
     getInventory: async (skuId) => inventory.get(skuId) ?? null,
     putInventory: async (document) => {
       inventoryWrites += 1;
-      inventory.set(document.skuId, {
+      const saved = {
         ...structuredClone(document),
         _rev: `${inventoryWrites}-inventory`,
-      });
+      };
+      inventory.set(document.skuId, saved);
+      return saved;
     },
     getReservation: async (id) => reservations.get(id) ?? null,
     putReservation: async (document) => {
@@ -65,6 +67,14 @@ const createPersistence = () => {
 };
 
 describe("inventory reservation service", () => {
+  it("returns fresh revisions for consecutive stock saves", async () => {
+    const { persistence } = createPersistence();
+    const service = createInventoryService(persistence, () => now);
+    const first = await service.setInventory("new-sku", 5, undefined);
+    const second = await service.setInventory("new-sku", 7, first._rev);
+    expect(first._rev).toBe("1-inventory");
+    expect(second._rev).toBe("2-inventory");
+  });
   it("returns the same reservation for an idempotency key without double counting", async () => {
     const { inventory, persistence } = createPersistence();
     const service = createInventoryService(persistence, () => now);

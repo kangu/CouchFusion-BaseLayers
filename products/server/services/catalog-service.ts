@@ -1,12 +1,15 @@
 import {
   bulkDocs,
+  CouchDBBulkDocsError,
   getDocument,
   getView,
   putDocument,
   type CouchDBDocument,
+  type CouchDBBulkDocsResponse,
 } from "#database/utils/couchdb";
 import type {
   ProductDocument,
+  ProductInventoryDocument,
   ProductSkuDocument,
 } from "#products/app/types/products";
 import type {
@@ -47,6 +50,7 @@ export interface CatalogPersistence {
   getProduct(id: string): Promise<ProductDocument | null>;
   getSkus(productId: string): Promise<ProductSkuDocument[]>;
   getProductType(productTypeId: string): Promise<ProductTypeDocument | null>;
+  getInventory(skuId: string): Promise<ProductInventoryDocument | null>;
   claimProductType(
     productType: ProductTypeDocument,
     productId: string,
@@ -59,8 +63,8 @@ export interface CatalogPersistence {
   findProductByAlias(alias: string): Promise<ProductDocument | null>;
   findSkuByCode(code: string): Promise<ProductSkuDocument | null>;
   putDocuments(
-    documents: Array<ProductDocument | ProductSkuDocument>,
-  ): Promise<void>;
+    documents: Array<ProductDocument | ProductSkuDocument | ProductInventoryDocument>,
+  ): Promise<CouchDBBulkDocsResponse[]>;
   listProducts(query: CatalogListQuery): Promise<CatalogProductPage>;
 }
 
@@ -182,6 +186,11 @@ const couchCatalogPersistence: CatalogPersistence = {
       getProductsDatabaseName(),
       `product_type:${productTypeId}`,
     ),
+  getInventory: async (skuId) =>
+    getDocument<ProductInventoryDocument>(
+      getProductsDatabaseName(),
+      `product_inventory:${skuId}`,
+    ),
   claimProductType: async (productType, productId) => {
     if (!productType._rev) {
       throw new Error(`PRODUCT_TYPE_CONFLICT: ${productType.id}`);
@@ -232,16 +241,25 @@ const couchCatalogPersistence: CatalogPersistence = {
     return firstViewDocument(response?.rows, isSkuDocument);
   },
   putDocuments: async (documents) => {
-    await bulkDocs(getProductsDatabaseName(), documents);
+    try {
+      return await bulkDocs(getProductsDatabaseName(), documents);
+    } catch (cause) {
+      if (cause instanceof CouchDBBulkDocsError) return cause.results;
+      throw cause;
+    }
   },
   listProducts: async (query) => {
     const cursor = decodeCursor(query.cursor);
-    const viewName = query.status
+    const viewName = query.status && query.productTypeId
+      ? "products_by_status_and_type"
+      : query.status
       ? "products_by_status"
       : query.productTypeId
         ? "products_by_type"
         : "products_by_updated_at";
-    const prefix = query.status
+    const prefix = query.status && query.productTypeId
+      ? [query.status, query.productTypeId]
+      : query.status
       ? [query.status]
       : query.productTypeId
         ? [query.productTypeId]
@@ -411,7 +429,7 @@ export const createCatalogService = (
       ?? await persistence.findProductByAlias(id);
     if (!product) return null;
     const skus = await persistence.getSkus(product._id);
-    return { product, skus };
+    return { product, skus: skus.filter((sku) => sku.status !== "archived") };
   };
 
   const getPublicProductBySlug = async (
@@ -530,8 +548,32 @@ export const createCatalogService = (
     const claimedType = existingProduct
       ? null
       : await persistence.claimProductType(productType, documentId);
+    const sellableSkus = aggregate.skus.filter((sku) => sku.status !== "archived");
+    const currentInventories = await Promise.all(
+      sellableSkus.map((sku) => persistence.getInventory(sku._id)),
+    );
+    const newInventories: ProductInventoryDocument[] = sellableSkus
+      .filter((_, index) => !currentInventories[index])
+      .map((sku) => ({
+        _id: `product_inventory:${sku._id}`,
+        type: "product_inventory",
+        skuId: sku._id,
+        available: 0,
+        reserved: 0,
+        reservationQuantities: {},
+        updatedAt: now(),
+      }));
+    const documents = [aggregate.product, ...aggregate.skus, ...newInventories];
     try {
-      await persistence.putDocuments([aggregate.product, ...aggregate.skus]);
+      const results = await persistence.putDocuments(documents);
+      const failures = results.filter((result) => result.error || result.ok === false);
+      if (failures.length) {
+        throw new Error(`CATALOG_PARTIAL_WRITE: ${failures.map((failure) => failure.id).join(",")}`);
+      }
+      const revisions = new Map(results.map((result) => [result.id, result.rev]));
+      aggregate.product._rev = revisions.get(aggregate.product._id) ?? aggregate.product._rev;
+      for (const sku of aggregate.skus) sku._rev = revisions.get(sku._id) ?? sku._rev;
+      for (const inventory of newInventories) inventory._rev = revisions.get(inventory._id) ?? inventory._rev;
     } catch (error) {
       if (claimedType && !await persistence.getProduct(documentId)) {
         try {
@@ -543,7 +585,11 @@ export const createCatalogService = (
       }
       throw error;
     }
-    return aggregate;
+    return {
+      ...aggregate,
+      skus: aggregate.skus.filter((sku) => sku.status !== "archived"),
+      inventory: newInventories,
+    };
   };
 
   const saveProductSku = async (
@@ -612,7 +658,20 @@ export const createCatalogService = (
           .filter((sku) => sku._id !== documentId && sku.isDefault)
           .map((sku) => ({ ...sku, isDefault: false, updatedAt: timestamp }))
       : [];
-    await persistence.putDocuments([document, ...demoted]);
+    const currentInventory = await persistence.getInventory(document._id);
+    const inventory: ProductInventoryDocument | null = currentInventory ? null : {
+      _id: `product_inventory:${document._id}`,
+      type: "product_inventory",
+      skuId: document._id,
+      available: 0,
+      reserved: 0,
+      reservationQuantities: {},
+      updatedAt: timestamp,
+    };
+    const results = await persistence.putDocuments([document, ...demoted, ...(inventory ? [inventory] : [])]);
+    const failures = results.filter((result) => result.error || result.ok === false);
+    if (failures.length) throw new Error(`CATALOG_PARTIAL_WRITE: ${failures.map((item) => item.id).join(",")}`);
+    document._rev = results.find((result) => result.id === document._id)?.rev ?? document._rev;
     return document;
   };
 
@@ -642,7 +701,10 @@ export const createCatalogService = (
         updatedAt: timestamp,
       })),
     };
-    await persistence.putDocuments([archived.product, ...archived.skus]);
+    const results = await persistence.putDocuments([archived.product, ...archived.skus]);
+    const revisions = new Map(results.map((result) => [result.id, result.rev]));
+    archived.product._rev = revisions.get(archived.product._id) ?? archived.product._rev;
+    for (const sku of archived.skus) sku._rev = revisions.get(sku._id) ?? sku._rev;
     return archived;
   };
 

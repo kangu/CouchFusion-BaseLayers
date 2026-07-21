@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
     "products:types:manage",
     "products:catalog:edit",
     "products:catalog:view",
+    "products:forms:manage",
   ]);
   const data = await createRuntimeSchemaAdminService().listProductTypes();
   return { data, issues: [] };

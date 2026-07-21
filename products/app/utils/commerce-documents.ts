@@ -34,6 +34,7 @@ export interface ProductAggregateInput {
 export interface ProductAggregate {
   product: ProductDocument;
   skus: ProductSkuDocument[];
+  inventory?: import("../types/products").ProductInventoryDocument[];
 }
 
 export const assertCommerceModeTransition = (
@@ -167,5 +168,10 @@ export const buildProductAggregate = (
     );
   });
 
-  return { product, skus };
+  const retainedIds = new Set(skus.map((sku) => sku._id));
+  const archivedOmissions = (input.existingSkus ?? [])
+    .filter((sku) => !retainedIds.has(sku._id) && sku.status !== "archived")
+    .map((sku) => ({ ...sku, status: "archived" as const, isDefault: false, updatedAt: timestamp }));
+
+  return { product, skus: [...skus, ...archivedOmissions] };
 };

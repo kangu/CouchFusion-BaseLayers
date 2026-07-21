@@ -81,7 +81,10 @@ export default defineNuxtConfig({
 })
 ```
 
-Every capability defaults to `admin`, so `roleMap` may be omitted initially. Server routes enforce these permissions independently of the visible navigation.
+Every capability includes `admin`, so `roleMap` may be omitted initially. The
+default `product-forms-manager` role is limited to form authoring and the
+read-only type summaries needed by that workspace. Server routes enforce these
+permissions independently of the visible navigation.
 
 Available capabilities are:
 

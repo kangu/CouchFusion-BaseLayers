@@ -14,7 +14,9 @@ const createPersistence = () => {
     get: async (id) => documents.get(id) ?? null,
     hasAssignedProducts: async () => false,
     put: async (document) => {
-      documents.set(document._id, structuredClone(document));
+      const revision = `${(Number(document._rev?.split("-")[0]) || 0) + 1}-saved`;
+      documents.set(document._id, structuredClone({ ...document, _rev: revision }));
+      return { id: document._id, ok: true, rev: revision };
     },
     remove: async (document) => {
       documents.delete(document._id);
@@ -50,19 +52,37 @@ describe("category service", () => {
     ).rejects.toThrow("CATEGORY_SLUG_CONFLICT");
   });
 
+  it("returns fresh revisions so consecutive saves remain revision-safe", async () => {
+    const { persistence } = createPersistence();
+    const service = createCategoryService(persistence, () => now);
+    const first = await service.saveCategory(input("jewellery"));
+    const second = await service.saveCategory({ ...first, name: "Jewellery" }, first._rev);
+    expect(first._rev).toBe("1-saved");
+    expect(second._rev).toBe("2-saved");
+  });
+
+  it("enforces globally unique public slugs", async () => {
+    const { persistence } = createPersistence();
+    const service = createCategoryService(persistence, () => now);
+    await service.saveCategory(input("root"));
+    await service.saveCategory({ ...input("child", "root"), slug: "shared" });
+    await expect(service.saveCategory({ ...input("other"), slug: "shared" }))
+      .rejects.toThrow("CATEGORY_SLUG_CONFLICT");
+  });
+
   it("blocks deletion with children or assigned products", async () => {
     const { documents, persistence } = createPersistence();
     const service = createCategoryService(persistence, () => now);
-    await service.saveCategory(input("root"));
+    const root = await service.saveCategory(input("root"));
     await service.saveCategory(input("child", "root"));
 
-    await expect(service.deleteCategory("root", undefined)).rejects.toThrow(
+    await expect(service.deleteCategory("root", root._rev)).rejects.toThrow(
       "CATEGORY_HAS_CHILDREN",
     );
 
     documents.delete("product_category:child");
     persistence.hasAssignedProducts = async () => true;
-    await expect(service.deleteCategory("root", undefined)).rejects.toThrow(
+    await expect(service.deleteCategory("root", root._rev)).rejects.toThrow(
       "CATEGORY_HAS_PRODUCTS",
     );
   });

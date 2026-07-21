@@ -85,6 +85,18 @@ const mountEditor = ({
   });
 
 describe("ProductTypeEditor", () => {
+  it.each([{ saving: true, deleting: false }, { saving: false, deleting: true }])(
+    "locks every editor mutation while persistence is pending: %o",
+    ({ saving, deleting }) => {
+      const wrapper = mount(ProductTypeEditor, {
+        props: { modelValue: createProductTypeDraft(1), selectedType: null, savedTypes: [], fields: [], fragments: [], saving, deleting },
+        global: { stubs: { ProductFormBuilder: true } },
+      });
+      expect(wrapper.get('[data-testid="type-name"]').attributes("disabled")).toBeDefined();
+      expect(wrapper.get('select').attributes("disabled")).toBeDefined();
+      expect(wrapper.get('product-form-builder-stub').attributes("readonly")).toBeDefined();
+    },
+  );
   it("shows an explicit empty saved-type state", () => {
     const wrapper = mountEditor();
 

@@ -57,7 +57,7 @@ watch(identity, () => {
 });
 
 const update = (patch: Partial<ProductTypeDocument>) => {
-  if (!props.modelValue) return;
+  if (!props.modelValue || props.saving || props.deleting) return;
   emit("update:modelValue", { ...props.modelValue, ...patch });
 };
 
@@ -140,6 +140,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
             <input
               data-testid="type-name"
               :value="modelValue.name"
+              :disabled="saving || deleting"
               @input="updateName"
             >
           </label>
@@ -148,12 +149,13 @@ const updateLayout = (localLayout: ProductFormLayout) =>
             <input
               data-testid="type-slug"
               :value="modelValue.slug"
+              :disabled="saving || deleting"
               @input="updateSlug"
             >
           </label>
           <label>
             Commerce mode
-            <select :value="modelValue.commerceMode" @change="updateCommerceMode">
+            <select :value="modelValue.commerceMode" :disabled="saving || deleting" @change="updateCommerceMode">
               <option value="simple">Simple / one SKU</option>
               <option value="variant">Product with SKUs</option>
             </select>
@@ -170,6 +172,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
           >
             <input
               type="checkbox"
+              :disabled="saving || deleting"
               :checked="modelValue.fragmentIds.includes(fragment.id)"
               @change="toggleFragment(fragment.id, ($event.target as HTMLInputElement).checked)"
             >
@@ -216,6 +219,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
         :model-value="modelValue.localLayout"
         :definitions="fields"
         :fragments="fragments"
+        :readonly="saving || deleting"
         @update:model-value="updateLayout"
       />
     </section>

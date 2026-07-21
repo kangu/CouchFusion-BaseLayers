@@ -6,6 +6,7 @@ import {
 } from "h3";
 import { createCatalogService } from "#products/server/services/catalog-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 export default defineEventHandler(async (event) => {
   const session = await assertProductsCapability(event, "products:catalog:edit");
@@ -17,11 +18,11 @@ export default defineEventHandler(async (event) => {
       statusMessage: "Product ID and revision required",
     });
   }
-  const data = await createCatalogService().archiveProduct(
+  const data = await withCatalogErrorNormalization(() => createCatalogService().archiveProduct(
     id,
     revision,
     session.userCtx.name ?? "unknown",
-  );
+  ));
 
   return { data, issues: [] };
 });

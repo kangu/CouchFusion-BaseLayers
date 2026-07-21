@@ -407,6 +407,18 @@ describe("schema admin service", () => {
     expect(removed).toHaveLength(0);
   });
 
+  it("fails closed when product references cannot be checked", async () => {
+    const { persistence } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const type = await service.saveProductType({
+      id: "standard", name: "Standard", slug: "standard", commerceMode: "simple",
+      fragmentIds: [], localLayout: { categories: [] }, resolvedLayout: { categories: [] }, definitions: {},
+    });
+    persistence.hasProducts = async () => { throw new Error("product reference lookup unavailable"); };
+    await expect(service.deleteProductType("standard", type._rev!))
+      .rejects.toThrow("product reference lookup unavailable");
+  });
+
   it("lists only the requested schema entity kind", async () => {
     const { persistence } = createPersistence();
     const service = createSchemaAdminService(persistence, () => now);

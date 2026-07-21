@@ -2,6 +2,7 @@ import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
 import type { ProductSkuInput } from "#products/app/utils/commerce-documents";
 import { createCatalogService } from "#products/server/services/catalog-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 interface UpdateSkuBody {
   sku: ProductSkuInput;
@@ -19,12 +20,12 @@ export default defineEventHandler(async (event) => {
     });
   }
   const body = await readBody<UpdateSkuBody>(event);
-  const data = await createCatalogService().saveProductSku(
+  const data = await withCatalogErrorNormalization(() => createCatalogService().saveProductSku(
     productId,
     { ...body.sku, id: skuId },
     body.expectedRevision,
     session.userCtx.name ?? "unknown",
-  );
+  ));
 
   return { data, issues: [] };
 });

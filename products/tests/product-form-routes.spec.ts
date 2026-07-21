@@ -71,5 +71,6 @@ describe("product form authoring routes", () => {
     );
     expect(source).toContain("assertProductsAnyCapability");
     expect(source).toContain("products:catalog:edit");
+    expect(source).toContain("products:forms:manage");
   });
 });

@@ -42,8 +42,8 @@ const selectType = () => {
           selected.commerceMode === "simple"
             ? {
                 code: "",
-                name: "",
-                status: "draft",
+                name: "Untitled product",
+                status: "active",
                 price: 0,
                 currency: "RON",
                 values: {},

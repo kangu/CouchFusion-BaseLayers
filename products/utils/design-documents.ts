@@ -7,6 +7,9 @@ export const productsDesignDocument: CouchDBDesignDocument = {
     products_by_status: {
       map: `function (doc) { if (doc.type === 'product') emit([doc.status, doc.updatedAt, doc._id], null); }`,
     },
+    products_by_status_and_type: {
+      map: `function (doc) { if (doc.type === 'product') emit([doc.status, doc.productTypeId, doc.updatedAt, doc._id], null); }`,
+    },
     products_by_type: {
       map: `function (doc) { if (doc.type === 'product') emit([doc.productTypeId, doc.updatedAt, doc._id], null); }`,
     },

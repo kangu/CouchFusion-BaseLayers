@@ -212,7 +212,10 @@ const couchSchemaAdminPersistence: SchemaAdminPersistence = {
         limit: 1,
       },
     );
-    return Boolean(response?.rows?.length);
+    if (!response) {
+      throw new Error(`PRODUCT_TYPE_REFERENCE_LOOKUP_FAILED: ${productTypeId}`);
+    }
+    return Boolean(response.rows?.length);
   },
   remove: async (id, revision) => {
     await putDocument(getProductsDatabaseName(), {

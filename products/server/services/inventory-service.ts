@@ -20,7 +20,7 @@ export interface ReserveStockRequest {
 
 export interface InventoryPersistence {
   getInventory(skuId: string): Promise<ProductInventoryDocument | null>;
-  putInventory(document: ProductInventoryDocument): Promise<void>;
+  putInventory(document: ProductInventoryDocument): Promise<ProductInventoryDocument>;
   getReservation(id: string): Promise<ProductStockReservationDocument | null>;
   putReservation(
     document: ProductStockReservationDocument,
@@ -44,7 +44,8 @@ const couchInventoryPersistence: InventoryPersistence = {
       `product_inventory:${skuId}`,
     ),
   putInventory: async (document) => {
-    await putDocument(getProductsDatabaseName(), document);
+    const result = await putDocument(getProductsDatabaseName(), document);
+    return { ...document, ...(result.rev ? { _rev: result.rev } : {}) };
   },
   getReservation: async (id) =>
     getDocument<ProductStockReservationDocument>(getProductsDatabaseName(), id),
@@ -410,8 +411,7 @@ export const createInventoryService = (
         : {}),
       updatedAt: now(),
     };
-    await persistence.putInventory(document);
-    return document;
+    return await persistence.putInventory(document);
   };
 
   return {

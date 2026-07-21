@@ -4,6 +4,7 @@ import {
   type SaveProductInput,
 } from "#products/server/services/catalog-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 interface UpdateProductBody {
   product: SaveProductInput;
@@ -17,11 +18,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: "Product ID required" });
   }
   const body = await readBody<UpdateProductBody>(event);
-  const data = await createCatalogService().saveProduct(
+  const data = await withCatalogErrorNormalization(() => createCatalogService().saveProduct(
     { ...body.product, id },
     body.expectedRevision,
     session.userCtx.name ?? "unknown",
-  );
+  ));
 
   return { data, issues: [] };
 });
