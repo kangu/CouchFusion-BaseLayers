@@ -231,7 +231,7 @@ export const createSchemaAdminService = (
   const save = async <T extends SchemaAdminDocument>(
     documentType: T["type"],
     input: SaveInput<T>,
-    requireMatchingRevision = false,
+    conflictPrefix?: string,
   ): Promise<T> => {
     assertSchemaAdminInput(
       documentType,
@@ -239,12 +239,8 @@ export const createSchemaAdminService = (
     );
     const documentId = `${documentType}:${input.id}`;
     const existing = await persistence.get(documentId);
-    if (
-      requireMatchingRevision &&
-      existing &&
-      input._rev !== existing._rev
-    ) {
-      throw new Error(`PRODUCT_FORM_FRAGMENT_CONFLICT: ${input.id}`);
+    if (conflictPrefix && existing && input._rev !== existing._rev) {
+      throw new Error(`${conflictPrefix}: ${input.id}`);
     }
     const timestamp = now();
     const document = {
@@ -268,10 +264,18 @@ export const createSchemaAdminService = (
 
   const saveFieldDefinition = (
     input: SaveInput<ProductFieldDefinitionDocument>,
-  ) => save<ProductFieldDefinitionDocument>("product_field_definition", input);
+  ) => save<ProductFieldDefinitionDocument>(
+    "product_field_definition",
+    input,
+    "PRODUCT_FIELD_DEFINITION_CONFLICT",
+  );
 
   const saveFragment = (input: SaveInput<ProductFormFragmentDocument>) =>
-    save<ProductFormFragmentDocument>("product_form_fragment", input, true);
+    save<ProductFormFragmentDocument>(
+      "product_form_fragment",
+      input,
+      "PRODUCT_FORM_FRAGMENT_CONFLICT",
+    );
 
   const saveProductType = async (
     input: SaveInput<ProductTypeDocument>,

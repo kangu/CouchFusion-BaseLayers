@@ -191,6 +191,31 @@ describe("schema admin service", () => {
     })).rejects.toThrow("PRODUCT_FORM_FRAGMENT_CONFLICT: core");
   });
 
+  it("rejects field updates with a stale revision", async () => {
+    const { persistence } = createPersistence();
+    const service = createSchemaAdminService(persistence, () => now);
+    const field = await service.saveFieldDefinition({
+      id: "field-color",
+      key: "color",
+      label: "Color",
+      description: "",
+      helpText: "",
+      rendererId: "core:select",
+      valueType: "string",
+      cardinality: "one",
+      scope: "both",
+      options: [{ label: "Red", value: "red" }],
+      required: false,
+      public: true,
+      status: "active",
+    });
+    await expect(service.saveFieldDefinition({
+      ...field,
+      _rev: "stale",
+      label: "Stale edit",
+    })).rejects.toThrow("PRODUCT_FIELD_DEFINITION_CONFLICT: field-color");
+  });
+
   it("blocks commerce-mode changes for a populated type", async () => {
     const { persistence, populatedTypeIds } = createPersistence();
     const service = createSchemaAdminService(persistence, () => now);

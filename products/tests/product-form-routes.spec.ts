@@ -3,8 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const routeModules = [
+  () => import("../server/api/admin/products/renderers/index.get"),
   () => import("../server/api/admin/products/fields/index.get"),
   () => import("../server/api/admin/products/fields/index.post"),
+  () => import("../server/api/admin/products/fields/[id].put"),
   () => import("../server/api/admin/products/fragments/index.get"),
   () => import("../server/api/admin/products/fragments/index.post"),
   () => import("../server/api/admin/products/fragments/[id].put"),
@@ -24,8 +26,10 @@ describe("product form authoring routes", () => {
 
   it("uses form and type capabilities instead of schema lifecycle roles", () => {
     const source = [
+      "renderers/index.get.ts",
       "fields/index.get.ts",
       "fields/index.post.ts",
+      "fields/[id].put.ts",
       "fragments/index.get.ts",
       "fragments/index.post.ts",
       "fragments/[id].put.ts",
