@@ -18,4 +18,5 @@ export const cloneProductFieldForEditing = (
 export const canStartNewProductField = (
   draft: ProductFieldDefinitionDocument | null,
   saving: boolean,
-): boolean => !draft && !saving;
+  loading = false,
+): boolean => !draft && !saving && !loading;

@@ -58,6 +58,11 @@ describe("product field workbench", () => {
     expect(canStartNewProductField(saved(1), true)).toBe(false);
   });
 
+  it("blocks New while saved fields are loading with or without a working copy", () => {
+    expect(canStartNewProductField(null, false, true)).toBe(false);
+    expect(canStartNewProductField(saved(1), false, true)).toBe(false);
+  });
+
   it("formats bundled, custom, and obsolete renderer options", () => {
     expect(productRendererOptions(
       ["core:text", "shop:dimension-grid"],

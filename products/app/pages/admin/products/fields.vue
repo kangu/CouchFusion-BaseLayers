@@ -26,7 +26,7 @@ const selectedField = computed(() =>
   store.fields.find((field) => field.id === selectedFieldId.value) ?? null,
 );
 const canStartNewField = computed(() =>
-  canStartNewProductField(draft.value, store.saving),
+  canStartNewProductField(draft.value, store.saving, store.loading),
 );
 
 onMounted(async () => {
