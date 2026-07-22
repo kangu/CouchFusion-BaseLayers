@@ -80,6 +80,14 @@ describe("products admin visual system", () => {
     expect(css).toContain("min-height: 2.75rem");
   });
 
+  it("keeps stacked mobile form actions full width without stretching vertically", () => {
+    const css = source("products/app/assets/css/products-admin.css");
+
+    expect(css).toMatch(
+      /@media \(max-width: 800px\)[\s\S]*:is\(\.summary-actions, \.form-actions\) button \{\s*flex: 0 0 auto;\s*width: 100%;/,
+    );
+  });
+
   it("uses the shared frame vocabulary without legacy editorial treatments", () => {
     const frame = source("products/app/components/editor/ProductAdminFrame.vue");
 
