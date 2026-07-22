@@ -96,13 +96,14 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 </script>
 
 <template>
-  <div class="type-workbench">
-    <aside class="type-list-panel">
+  <div class="type-workbench pa-grid">
+    <aside class="type-list-panel pa-card">
       <p class="panel-label">Saved types</p>
-      <div class="saved-type-list" data-testid="saved-type-list">
+      <div class="saved-type-list pa-list" data-testid="saved-type-list">
         <button
           v-for="type in savedTypes"
           :key="type.id"
+          class="pa-list-item"
           data-testid="saved-type-item"
           type="button"
           :aria-current="selectedType?.id === type.id ? 'true' : undefined"
@@ -122,7 +123,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
       </p>
     </aside>
 
-    <section v-if="modelValue" class="type-editing" data-testid="type-editing">
+    <section v-if="modelValue" class="type-editing pa-stack" data-testid="type-editing">
       <div class="editing-details">
         <div class="editing-heading">
           <div>
@@ -226,7 +227,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 
     <section
       v-else-if="selectedType"
-      class="type-summary"
+      class="type-summary pa-card"
       data-testid="type-summary"
     >
       <header class="summary-heading">
@@ -274,13 +275,13 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 
       <div class="summary-actions">
         <p>Editing creates an isolated working copy. This overview stays read-only.</p>
-        <button data-testid="edit-type" type="button" @click="emit('edit')">
+        <button class="pa-button pa-button--primary" data-testid="edit-type" type="button" @click="emit('edit')">
           Edit type
         </button>
       </div>
     </section>
 
-    <div v-else class="editor-empty">
+    <div v-else class="editor-empty pa-empty">
       <strong>No type selected</strong>
       <span>Create a new product type to begin.</span>
     </div>
@@ -297,7 +298,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 .type-list-panel {
   align-self: start;
   border-top: 3px solid #28231e;
-  background: #eee6da;
+  background: var(--pa-surface);
   padding: 1.1rem;
 }
 
@@ -349,7 +350,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 
 .saved-type-list button[aria-current="true"] {
   border-left-color: #d9480f;
-  background: #fff8ed;
+  background: var(--pa-accent-soft);
 }
 
 .saved-type-list button:focus-visible {
@@ -396,7 +397,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  border-bottom: 2px solid #28231e;
+  border-bottom: 1px solid var(--pa-border);
   padding-bottom: 1.25rem;
 }
 
@@ -404,7 +405,9 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 .editing-heading h2 {
   margin: 0;
   color: #211d19;
-  font: 600 clamp(2rem, 4vw, 3.6rem)/0.95 Georgia, serif;
+  font: inherit;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 750;
 }
 
 .summary-slug {
@@ -452,7 +455,9 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 .summary-metrics dd {
   margin: 0.35rem 0 0;
   color: #d9480f;
-  font: 600 2rem/1 Georgia, serif;
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 750;
 }
 
 .summary-facts {
@@ -512,7 +517,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 
 .editing-details {
   border-top: 3px solid #28231e;
-  background: #eee6da;
+  background: var(--pa-surface);
   padding: 1.2rem;
 }
 
@@ -583,7 +588,7 @@ const updateLayout = (localLayout: ProductFormLayout) =>
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 1rem;
-  border-top: 2px solid #28231e;
+  border-top: 1px solid var(--pa-border);
   padding-top: 1rem;
 }
 
@@ -623,7 +628,9 @@ const updateLayout = (localLayout: ProductFormLayout) =>
 }
 
 .editor-empty strong {
-  font: 600 1.4rem/1 Georgia, serif;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 750;
 }
 
 .editor-empty span {

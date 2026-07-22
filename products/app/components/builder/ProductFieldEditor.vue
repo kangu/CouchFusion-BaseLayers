@@ -86,13 +86,14 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 </script>
 
 <template>
-  <div class="field-workbench">
-    <aside class="field-list-panel">
+  <div class="field-workbench pa-grid">
+    <aside class="field-list-panel pa-card">
       <p class="panel-label">Saved fields</p>
-      <div class="saved-field-list" data-testid="saved-field-list">
+      <div class="saved-field-list pa-list" data-testid="saved-field-list">
         <button
           v-for="field in savedFields"
           :key="field.id"
+          class="pa-list-item"
           data-testid="saved-field-item"
           type="button"
           :aria-current="selectedField?.id === field.id ? 'true' : undefined"
@@ -122,7 +123,7 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 
     <section
       v-if="modelValue"
-      class="field-editing"
+      class="field-editing pa-card"
       data-testid="field-editing"
     >
       <header class="editing-heading">
@@ -307,7 +308,7 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 
     <section
       v-else-if="selectedField"
-      class="field-summary"
+      class="field-summary pa-card"
       data-testid="field-summary"
     >
       <header class="summary-heading">
@@ -374,13 +375,13 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
         <p>
           Editing creates an isolated working copy. This overview stays read-only.
         </p>
-        <button data-testid="edit-field" type="button" @click="emit('edit')">
+        <button class="pa-button pa-button--primary" data-testid="edit-field" type="button" @click="emit('edit')">
           Edit field
         </button>
       </div>
     </section>
 
-    <div v-else class="editor-empty">
+    <div v-else class="editor-empty pa-empty">
       <strong>No field selected</strong>
       <span>Create a new product field to begin.</span>
     </div>
@@ -390,8 +391,8 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 <style scoped>
 .field-workbench {
   --ink: #28231e;
-  --paper: #eee6da;
-  --paper-light: #fff8ed;
+  --paper: var(--pa-surface);
+  --paper-light: var(--pa-surface-muted);
   --muted: #7e7367;
   --proof: #d9480f;
   display: grid;
@@ -527,7 +528,9 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 .summary-heading h2,
 .editor-empty strong {
   margin: 0;
-  font: 600 clamp(2rem, 4vw, 3rem)/0.95 Georgia, serif;
+  font: inherit;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 750;
   letter-spacing: -0.04em;
 }
 
@@ -658,7 +661,7 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 }
 
 .form-actions {
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--pa-border);
   padding-top: 1rem;
 }
 
@@ -723,7 +726,9 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
 .summary-metrics dd {
   margin: 0.35rem 0 0;
   color: var(--proof);
-  font: 600 clamp(1.15rem, 2.5vw, 1.7rem)/1 Georgia, serif;
+  font: inherit;
+  font-size: clamp(1.15rem, 2.5vw, 1.7rem);
+  font-weight: 750;
   overflow-wrap: anywhere;
 }
 
@@ -751,7 +756,7 @@ const updateBoolean = (key: "required" | "public", event: Event) =>
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin-top: 1.6rem;
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--pa-border);
   padding-top: 1rem;
 }
 

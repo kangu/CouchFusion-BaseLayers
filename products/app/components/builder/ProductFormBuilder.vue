@@ -112,7 +112,7 @@ const insertFragment = (fragment: ProductFormFragmentDocument) => emit("update:m
 </script>
 
 <template>
-  <section class="pfb-builder" :class="{ 'pfb-builder--readonly': readonly }">
+  <section class="pfb-builder pa-card" :class="{ 'pfb-builder--readonly': readonly }">
     <header class="pfb-builder__masthead">
       <div><p>Schema composition desk</p><h2>Product form</h2><span>Category → section → field placement</span></div>
       <button type="button" data-testid="add-category" :disabled="readonly" @click="addCategory">Add category</button>
@@ -141,11 +141,25 @@ const insertFragment = (fragment: ProductFormFragmentDocument) => emit("update:m
         @remove-placement="removePlacement"
         @update-placement="updatePlacement"
       />
-      <div v-if="!modelValue.categories.length" class="pfb-empty"><strong>No visual categories</strong><span>Start with a category, then divide it into purposeful sections.</span></div>
+      <div v-if="!modelValue.categories.length" class="pfb-empty pa-empty"><strong>No visual categories</strong><span>Start with a category, then divide it into purposeful sections.</span></div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.pfb-builder{--ink:#27221d;--paper:#f2ece2;--proof:#d9480f;color:var(--ink);font-family:"IBM Plex Sans",sans-serif}.pfb-builder__masthead{display:flex;justify-content:space-between;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:1rem}.pfb-builder__masthead p{margin:0;color:var(--proof);font-size:.64rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}.pfb-builder__masthead h2{margin:.25rem 0;font:500 2.6rem/.95 Georgia,serif;letter-spacing:-.04em}.pfb-builder__masthead span{color:#817569;font-size:.78rem}.pfb-builder__masthead button,.pfb-fragments button{border:1px solid var(--ink);background:var(--ink);color:#fffaf1;padding:.65rem .8rem;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}.pfb-fragments{display:flex;align-items:center;gap:.5rem;border-bottom:1px solid #d6ccbe;padding:.8rem 0}.pfb-fragments>span{margin-right:auto;color:#83776a;font-size:.65rem;font-weight:800;text-transform:uppercase}.pfb-fragments button{background:transparent;color:var(--ink);padding:.45rem .6rem}.pfb-canvas{display:grid;gap:1rem;padding:1rem 0}.pfb-empty{display:grid;gap:.4rem;border:1px dashed #baad9d;background:var(--paper);padding:3rem;text-align:center}.pfb-empty strong{font:600 1.3rem/1 Georgia,serif}.pfb-empty span{color:#83776a;font-size:.78rem}.pfb-builder--readonly{opacity:.82}.pfb-builder button:disabled{opacity:.4;cursor:not-allowed}
+.pfb-builder { display: grid; gap: 1rem; }
+.pfb-builder__masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.pfb-builder__masthead p { margin: 0; color: var(--pa-accent); font-size: 0.75rem; font-weight: 700; }
+.pfb-builder__masthead h2 { margin: 0.2rem 0; font-size: 1.5rem; line-height: 1.2; }
+.pfb-builder__masthead span, .pfb-empty span { color: var(--pa-text-muted); font-size: 0.875rem; }
+.pfb-builder__masthead button, .pfb-fragments button { min-height: 2.75rem; border: 1px solid var(--pa-border-strong); border-radius: var(--pa-radius-sm); background: var(--pa-surface); padding: 0.6rem 0.8rem; color: var(--pa-text); font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.pfb-builder__masthead button { border-color: var(--pa-accent); background: var(--pa-accent); color: white; }
+.pfb-fragments { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; border-radius: var(--pa-radius); background: var(--pa-surface-muted); }
+.pfb-fragments > span { margin-right: auto; color: var(--pa-text-muted); font-size: 0.75rem; font-weight: 700; }
+.pfb-canvas { display: grid; gap: 1rem; }
+.pfb-empty { gap: 0.4rem; }
+.pfb-empty strong { font-size: 1.1rem; }
+.pfb-builder--readonly { opacity: 0.82; }
+.pfb-builder button:disabled { cursor: not-allowed; opacity: 0.45; }
+@media (max-width: 700px) { .pfb-builder__masthead { align-items: stretch; flex-direction: column; } }
 </style>

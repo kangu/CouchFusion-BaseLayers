@@ -93,16 +93,17 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 </script>
 
 <template>
-  <div class="fragment-workbench">
-    <aside class="fragment-list-panel">
+  <div class="fragment-workbench pa-grid">
+    <aside class="fragment-list-panel pa-card">
       <p class="panel-label">Saved fragments</p>
       <div
-        class="saved-fragment-list"
+        class="saved-fragment-list pa-list"
         data-testid="saved-fragment-list"
       >
         <button
           v-for="fragment in savedFragments"
           :key="fragment.id"
+          class="pa-list-item"
           data-testid="saved-fragment-item"
           type="button"
           :aria-current="selectedFragment?.id === fragment.id ? 'true' : undefined"
@@ -126,7 +127,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 
     <section
       v-if="modelValue"
-      class="fragment-editing"
+      class="fragment-editing pa-stack"
       data-testid="fragment-editing"
     >
       <div class="editing-details">
@@ -219,7 +220,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 
     <section
       v-else-if="selectedFragment"
-      class="fragment-summary"
+      class="fragment-summary pa-card"
       data-testid="fragment-summary"
     >
       <header class="summary-heading">
@@ -282,6 +283,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
           Editing creates an isolated working copy. This overview stays read-only.
         </p>
         <button
+          class="pa-button pa-button--primary"
           data-testid="edit-fragment"
           type="button"
           @click="emit('edit')"
@@ -291,7 +293,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
       </div>
     </section>
 
-    <div v-else class="editor-empty">
+    <div v-else class="editor-empty pa-empty">
       <strong>No fragment selected</strong>
       <span>Create a new reusable form fragment to begin.</span>
     </div>
@@ -301,8 +303,8 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 <style scoped>
 .fragment-workbench {
   --ink: #28231e;
-  --paper: #eee6da;
-  --paper-light: #fff8ed;
+  --paper: var(--pa-surface);
+  --paper-light: var(--pa-surface-muted);
   --muted: #7e7367;
   --proof: #d9480f;
   display: grid;
@@ -423,7 +425,9 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 .summary-heading h2,
 .editor-empty strong {
   margin: 0;
-  font: 600 2.4rem/0.95 Georgia, serif;
+  font: inherit;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 750;
   letter-spacing: -0.04em;
 }
 
@@ -549,7 +553,9 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 .summary-metrics dd {
   margin: 0.35rem 0 0;
   color: var(--proof);
-  font: 600 2rem/1 Georgia, serif;
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 750;
 }
 
 .summary-facts {
@@ -570,7 +576,7 @@ const updateLayout = (layout: ProductFormLayout) => update({ layout });
 
 .reference-ledger {
   margin-top: 1.6rem;
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--pa-border);
   padding-top: 1rem;
 }
 

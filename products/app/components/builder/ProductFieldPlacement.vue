@@ -18,7 +18,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <article class="pfb-placement" :data-placement-id="placement.id">
+  <article class="pfb-placement pa-panel" :data-placement-id="placement.id">
     <span class="pfb-placement__grip" aria-hidden="true">⠿</span>
     <span class="pfb-placement__move"><button type="button" :disabled="readonly" aria-label="Move field up" @click="emit('move', -1)">↑</button><button type="button" :disabled="readonly" aria-label="Move field down" @click="emit('move', 1)">↓</button></span>
     <div class="pfb-placement__identity">
@@ -45,5 +45,14 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.pfb-placement{display:grid;grid-template-columns:1.2rem 2.5rem minmax(8rem,1fr) 5rem 5rem auto auto minmax(8rem,1fr) minmax(8rem,1fr) 2rem;gap:.6rem;align-items:center;border:1px solid #ddd5ca;background:#fffdf8;padding:.7rem}.pfb-placement__grip{color:#aaa094;cursor:grab}.pfb-placement__move{display:flex}.pfb-placement__move button{font-size:.7rem;color:#61574d}.pfb-placement__identity{display:grid}.pfb-placement strong{font:700 .82rem/1.2 "IBM Plex Sans",sans-serif}.pfb-placement code{color:#8c8174;font-size:.64rem}.pfb-placement select,.pfb-placement__help{border:0;border-bottom:1px solid #c8beb1;background:transparent;font-size:.72rem}.pfb-placement__flag{display:flex;gap:.25rem;align-items:center;font-size:.64rem}.pfb-placement button{border:0;background:transparent;color:#a13d20;font-size:1.15rem;cursor:pointer}
+.pfb-placement { display: grid; grid-template-columns: auto auto minmax(8rem, 1fr) repeat(2, minmax(6rem, 0.65fr)) auto auto minmax(8rem, 1fr) minmax(8rem, 1fr) auto; gap: 0.6rem; align-items: center; padding: 0.75rem; }
+.pfb-placement__grip { color: var(--pa-text-muted); cursor: grab; }
+.pfb-placement__move { display: flex; gap: 0.2rem; }
+.pfb-placement__identity { display: grid; }
+.pfb-placement strong { font-size: 0.85rem; }
+.pfb-placement code { color: var(--pa-text-muted); font-size: 0.7rem; }
+.pfb-placement__flag { display: flex; min-height: 2.75rem; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
+.pfb-placement button { min-width: 2.75rem; min-height: 2.75rem; border: 1px solid var(--pa-border-strong); border-radius: var(--pa-radius-sm); background: var(--pa-surface); color: var(--pa-text); cursor: pointer; }
+@media (max-width: 1100px) { .pfb-placement { grid-template-columns: auto auto minmax(0, 1fr) minmax(7rem, 1fr); } }
+@media (max-width: 620px) { .pfb-placement { grid-template-columns: auto minmax(0, 1fr); } .pfb-placement > :is(select, input, label) { grid-column: 1 / -1; } }
 </style>

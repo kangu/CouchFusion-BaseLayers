@@ -5,6 +5,19 @@ import { describe, expect, it } from "vitest";
 const source = (path: string): string =>
   readFileSync(resolve(process.cwd(), path), "utf8");
 
+const schemaWorkbenchSources = [
+  "products/app/pages/admin/products/types.vue",
+  "products/app/pages/admin/products/fragments.vue",
+  "products/app/pages/admin/products/fields.vue",
+  "products/app/components/builder/ProductTypeEditor.vue",
+  "products/app/components/builder/ProductFormFragmentEditor.vue",
+  "products/app/components/builder/ProductFieldEditor.vue",
+  "products/app/components/builder/ProductFormBuilder.vue",
+  "products/app/components/builder/ProductFormCategory.vue",
+  "products/app/components/builder/ProductFormSection.vue",
+  "products/app/components/builder/ProductFieldPlacement.vue",
+];
+
 describe("products admin visual system", () => {
   it("registers the Products-owned admin stylesheet", () => {
     const config = source("products/nuxt.config.ts");
@@ -68,5 +81,42 @@ describe("products admin visual system", () => {
     expect(frame).not.toMatch(/Georgia|font-family:[^;]*(?:^|,)\s*serif/i);
     expect(frame).not.toMatch(/#eee6da|#fff8ed|#f3ece1/i);
     expect(frame).not.toContain("border-bottom:2px");
+  });
+
+  it("gives schema workbenches shared cards, lists, and actions", () => {
+    for (const path of [
+      "products/app/components/builder/ProductTypeEditor.vue",
+      "products/app/components/builder/ProductFormFragmentEditor.vue",
+      "products/app/components/builder/ProductFieldEditor.vue",
+    ]) {
+      const component = source(path);
+      expect(component).toContain("pa-grid");
+      expect(component).toContain("pa-card");
+      expect(component).toContain("pa-list");
+      expect(component).toContain("pa-list-item");
+      expect(component).toContain("pa-button");
+      expect(component).toContain("aria-current");
+    }
+  });
+
+  it("keeps native schema controls and adjacent boolean labels", () => {
+    const fields = source(
+      "products/app/components/builder/ProductFieldEditor.vue",
+    );
+
+    expect(fields).toContain('<select\n            data-testid="field-renderer"');
+    expect(fields).toContain('data-testid="required-option"');
+    expect(fields).toContain('data-testid="public-option"');
+    expect(fields).toContain('data-testid="save-field"');
+    expect(fields).toContain('data-testid="cancel-editing"');
+  });
+
+  it("removes legacy editorial treatments from schema workbenches", () => {
+    const workbenches = schemaWorkbenchSources.map(source).join("\n");
+
+    expect(workbenches).not.toMatch(/Georgia|font-family:[^;]*(?:^|,)\s*serif/i);
+    expect(workbenches).not.toMatch(/#eee6da|#fff8ed|#f3ece1/i);
+    expect(workbenches).not.toMatch(/rotate\(|repeating-linear-gradient/i);
+    expect(workbenches).not.toMatch(/border(?:-top|-bottom)?:\s*2px/i);
   });
 });

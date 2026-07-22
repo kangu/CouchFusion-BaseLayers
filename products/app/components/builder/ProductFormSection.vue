@@ -22,7 +22,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="pfb-section">
+  <section class="pfb-section pa-card">
     <header><div class="pfb-section__identity"><span>Section</span><input :value="section.title" :disabled="readonly" aria-label="Section title" @input="emit('update-section', { title: ($event.target as HTMLInputElement).value })" /><input :value="section.description" :disabled="readonly" aria-label="Section description" placeholder="Section guidance" @input="emit('update-section', { description: ($event.target as HTMLInputElement).value })" /></div><div><button type="button" :disabled="readonly" aria-label="Move section up" @click="emit('move-section', -1)">↑</button><button type="button" :disabled="readonly" aria-label="Move section down" @click="emit('move-section', 1)">↓</button><small>{{ section.placements.length }} fields</small></div></header>
     <div class="pfb-placement-list">
       <ProductFieldPlacement
@@ -55,6 +55,16 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.pfb-section{border-top:1px dashed #cfc5b8;padding:1rem 0}.pfb-section>header{display:flex;justify-content:space-between;align-items:end;margin-bottom:.8rem}.pfb-section header span{color:#d9480f;font-size:.58rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.pfb-section h4{margin:.15rem 0 0;font:600 1rem/1.1 Georgia,serif}.pfb-section small{color:#8a7f72;font-size:.68rem}.pfb-placement-list{display:grid;gap:.45rem}.pfb-field-palette{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}.pfb-field-palette button{border:1px solid #cec3b5;background:transparent;padding:.4rem .55rem;color:#62594f;font-size:.66rem;cursor:pointer}.pfb-field-palette button:disabled{opacity:.35;cursor:not-allowed}
-.pfb-section__identity{display:grid;gap:.25rem;min-width:18rem}.pfb-section__identity input{border:0;border-bottom:1px solid #d2c8bb;background:transparent;padding:.25rem 0}.pfb-section__identity input:first-of-type{font:600 1rem/1.1 Georgia,serif}
+.pfb-section { display: grid; gap: 0.85rem; padding: 1rem; box-shadow: none; }
+.pfb-section > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.pfb-section > header > div:last-child { display: flex; align-items: center; gap: 0.35rem; }
+.pfb-section header span { color: var(--pa-accent); font-size: 0.75rem; font-weight: 700; }
+.pfb-section header button, .pfb-field-palette button { min-height: 2.75rem; border: 1px solid var(--pa-border-strong); border-radius: var(--pa-radius-sm); background: var(--pa-surface); padding: 0.5rem 0.65rem; color: var(--pa-text); cursor: pointer; }
+.pfb-section small { color: var(--pa-text-muted); font-size: 0.75rem; }
+.pfb-section__identity { display: grid; flex: 1; gap: 0.4rem; min-width: 0; }
+.pfb-section__identity input:first-of-type { font-weight: 700; }
+.pfb-placement-list { display: grid; gap: 0.55rem; }
+.pfb-field-palette { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pfb-field-palette button:disabled { cursor: not-allowed; opacity: 0.4; }
+@media (max-width: 700px) { .pfb-section > header { align-items: stretch; flex-direction: column; } }
 </style>

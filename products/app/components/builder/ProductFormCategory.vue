@@ -25,7 +25,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <article class="pfb-category">
+  <article class="pfb-category pa-panel">
     <header class="pfb-category__header">
       <div class="pfb-category__identity">
         <span>Visual category</span>
@@ -50,12 +50,19 @@ const emit = defineEmits<{
       @move-placement="emit('move-placement', $event[0], $event[1])"
       @move-placement-to-section="emit('move-placement-to-section', $event[0], $event[1])"
     />
-    <p v-if="!category.sections.length" class="pfb-category__empty">Add a section to begin arranging fields.</p>
+    <p v-if="!category.sections.length" class="pfb-category__empty pa-empty">Add a section to begin arranging fields.</p>
   </article>
 </template>
 
 <style scoped>
-.pfb-category{border:1px solid #d8cec0;background:#f9f5ed;padding:1.15rem}.pfb-category__header{display:flex;justify-content:space-between;gap:1rem;align-items:start}.pfb-category__header span{color:#d9480f;font-size:.6rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}.pfb-category h3{margin:.25rem 0 0;font:600 1.35rem/1 Georgia,serif}.pfb-category p{margin:.4rem 0;color:#83786b;font-size:.78rem}.pfb-category button{border:1px solid #2a2520;background:#2a2520;color:#fffaf0;padding:.55rem .7rem;font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}.pfb-category__empty{border:1px dashed #c9beaf;padding:1rem;text-align:center}
-.pfb-category__identity{display:grid;gap:.35rem;min-width:min(28rem,70vw)}.pfb-category__identity input,.pfb-category__identity textarea{border:0;border-bottom:1px solid #c9beaf;background:transparent;padding:.35rem 0;color:#27221d}.pfb-category__identity input{font:600 1.35rem/1 Georgia,serif}.pfb-category__identity textarea{min-height:2.5rem;resize:vertical;font-size:.78rem}
-.pfb-category__actions{display:flex;gap:.35rem}.pfb-category__actions button:first-child,.pfb-category__actions button:nth-child(2){padding:.45rem}
+.pfb-category { display: grid; gap: 1rem; }
+.pfb-category__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.pfb-category__identity { display: grid; flex: 1; gap: 0.5rem; min-width: 0; }
+.pfb-category__header span { color: var(--pa-accent); font-size: 0.75rem; font-weight: 700; }
+.pfb-category__identity input { font-size: 1.1rem; font-weight: 700; }
+.pfb-category__identity textarea { min-height: 4.5rem; }
+.pfb-category__actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pfb-category button { min-height: 2.75rem; border: 1px solid var(--pa-border-strong); border-radius: var(--pa-radius-sm); background: var(--pa-surface); padding: 0.55rem 0.7rem; color: var(--pa-text); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.pfb-category__empty { min-height: 5rem; margin: 0; }
+@media (max-width: 700px) { .pfb-category__header { flex-direction: column; } .pfb-category__actions { width: 100%; } }
 </style>
