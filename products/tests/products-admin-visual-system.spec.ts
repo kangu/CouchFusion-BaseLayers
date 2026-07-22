@@ -93,6 +93,14 @@ describe("products admin visual system", () => {
     );
   });
 
+  it("keeps field dropdowns compact within the standard form column", () => {
+    const css = source("products/app/assets/css/products-admin.css");
+
+    expect(css).not.toContain(":is(.wide-field, .renderer-field)");
+    expect(css).toContain(".pa-frame select option");
+    expect(css).toContain("font-size: 0.875rem;");
+  });
+
   it("uses the shared frame vocabulary without legacy editorial treatments", () => {
     const frame = source("products/app/components/editor/ProductAdminFrame.vue");
 

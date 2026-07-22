@@ -195,6 +195,12 @@
   resize: vertical;
 }
 
+.pa-frame select,
+.pa-frame select option {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
 .pa-frame :is(input, select, textarea):focus {
   border-color: var(--pa-accent);
 }
@@ -556,7 +562,7 @@
   text-transform: none;
 }
 
-.pa-frame .pa-frame__content :is(.wide-field, .renderer-field) {
+.pa-frame .pa-frame__content .wide-field {
   grid-column: 1 / -1;
 }
 

@@ -155,6 +155,24 @@ label, a 37.6px dark title at weight 750, a 15.2px muted description, and a
 44px action. Cards resolved to a 16px radius and the page had zero horizontal
 overflow.
 
+### Compact field dropdown follow-up
+
+The Renderer label previously received the same full-row grid treatment as
+long text areas. Its native select therefore measured 698px on desktop—twice
+the 341px width of Value type, Cardinality, Scope, and Status—and the operating
+system popup inherited that oversized width. Renderer now uses the standard
+form column, while only actual wide text fields span both columns. Native menu
+options also receive an explicit 14px font size.
+
+Authenticated browser measurements after the change:
+
+- desktop: Renderer, Value type, and Cardinality are all `341 x 44px`;
+- mobile: the same controls are all `292 x 44px` and fill the single-column
+  form naturally;
+- option text resolves to 14px in both layouts.
+
+Screenshot: `~/.dev-browser/tmp/products-fields-dropdowns-compact.png`.
+
 ## Known limitations
 
 - Product edit visual QA requires a consumer with an existing product. The
