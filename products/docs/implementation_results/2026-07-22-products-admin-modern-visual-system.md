@@ -85,7 +85,7 @@ Final command:
 bunx vitest --config vitest.config.ts products/tests orders/tests
 ```
 
-Result: **42 test files passed, 204 tests passed**. The suite includes the real
+Result: **42 test files passed, 206 tests passed**. The suite includes the real
 composed Nuxt consumer production build.
 
 Additional verification:
@@ -172,6 +172,36 @@ Authenticated browser measurements after the change:
 - option text resolves to 14px in both layouts.
 
 Screenshot: `~/.dev-browser/tmp/products-fields-dropdowns-compact.png`.
+
+### Customizable select picker follow-up
+
+The remaining oversized-menu problem was inside the operating-system popup,
+not the parent field. Although normal `option` styles computed to 14px, macOS
+continued to render the opened native menu with its own large typography. The
+Products frame now feature-detects CSS customizable selects and applies
+`appearance: base-select` to both the closed select and `::picker(select)`.
+Unsupported browsers keep their native picker unchanged.
+
+Authenticated QA Chromium reported support for `base-select`,
+`::picker(select)`, `option::checkmark`, and `select::picker-icon`. The opened
+picker resolved to a white surface with a 10px radius, bounded 320px height,
+vertical scrolling, and the shared Products shadow. Option text measured 14px
+with 36px minimum rows; the closed controls remained 44px high.
+
+At `1440 x 1000`, the Renderer picker displayed all nine registered options in
+the compact in-page surface. At `390 x 844`, the Renderer remained 292px wide,
+the picker stayed inside the viewport, and document horizontal overflow was
+zero. Keyboard verification used Space, End, Home, Enter, and Escape: the
+Cardinality value changed from `one` to `many` and back, Escape closed without
+changing the value, and native `change` events fired. Renderer, Value type,
+Cardinality, Scope, and Status were each changed and restored successfully.
+
+Screenshots:
+
+- `~/.dev-browser/tmp/products-select-picker-desktop.png`
+- `~/.dev-browser/tmp/products-select-picker-mobile.png`
+
+The local New Field draft was cancelled after QA. No field document was saved.
 
 ## Known limitations
 

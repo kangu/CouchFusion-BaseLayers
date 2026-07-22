@@ -101,6 +101,23 @@ describe("products admin visual system", () => {
     expect(css).toContain("font-size: 0.875rem;");
   });
 
+  it("styles the opened Products select picker instead of the OS popup", () => {
+    const css = source("products/app/assets/css/products-admin.css");
+
+    expect(css).toContain("@supports (appearance: base-select)");
+    expect(css).toMatch(
+      /\.pa-frame select,\s*\.pa-frame select::picker\(select\) \{\s*appearance: base-select;/,
+    );
+    expect(css).toContain(".pa-frame select::picker(select)");
+    expect(css).toContain("max-height: min(20rem, 60vh);");
+    expect(css).toContain("overflow-y: auto;");
+    expect(css).toContain("box-shadow: var(--pa-shadow);");
+    expect(css).toContain("min-height: 2.25rem;");
+    expect(css).toContain(".pa-frame select option:checked");
+    expect(css).toContain(".pa-frame select option::checkmark");
+    expect(css).toContain(".pa-frame select::picker-icon");
+  });
+
   it("uses the shared frame vocabulary without legacy editorial treatments", () => {
     const frame = source("products/app/components/editor/ProductAdminFrame.vue");
 
