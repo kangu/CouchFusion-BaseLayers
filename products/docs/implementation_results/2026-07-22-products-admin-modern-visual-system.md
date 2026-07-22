@@ -17,9 +17,11 @@ overwrite behavior, and save/delete semantics are unchanged.
 ## Shared visual system
 
 The layer now registers
-`app/assets/css/products-admin.css` from `products/nuxt.config.ts`. All shared
-rules are scoped beneath `.pa-frame`, preventing Products styles from leaking
-into unrelated admin pages.
+`app/assets/css/products-admin.css` directly from `ProductAdminFrame`. All
+shared rules are scoped beneath `.pa-frame`, preventing Products styles from
+leaking into unrelated admin pages. Component ownership also lets an already
+running consumer dev server discover and hot-reload the stylesheet without
+requiring Nuxt to reprocess the layer's configuration.
 
 The shared system provides:
 
@@ -136,6 +138,22 @@ Representative screenshots were captured outside the repository:
 
 - `~/.dev-browser/tmp/products-type-editor-desktop.png`
 - `~/.dev-browser/tmp/products-field-editor-mobile-fixed.png`
+- `~/.dev-browser/tmp/products-fragments-header-fixed.png`
+
+### Header hierarchy follow-up
+
+The initial stylesheet registration lived only in `products/nuxt.config.ts`.
+An already running consumer could hot-reload the new Vue markup without
+re-evaluating that layer configuration, producing unstyled context, title,
+description, and action labels. The dependency now lives on
+`ProductAdminFrame` as an external SFC style, while the stylesheet remains
+scoped under `.pa-frame`.
+
+This exact case was verified against the original consumer process without
+restarting it. The Form Fragments header resolved to a 12px orange context
+label, a 37.6px dark title at weight 750, a 15.2px muted description, and a
+44px action. Cards resolved to a 16px radius and the page had zero horizontal
+overflow.
 
 ## Known limitations
 

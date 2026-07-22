@@ -16,6 +16,8 @@ defineProps<{ eyebrow: string; title: string; description: string }>();
   </div>
 </template>
 
+<style src="../../assets/css/products-admin.css"></style>
+
 <style scoped>
 .pa-frame__content {
   padding-top: 1.5rem;

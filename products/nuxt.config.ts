@@ -12,12 +12,6 @@ export default defineNuxtConfig({
     "#products": fileURLToPath(new URL(".", import.meta.url)),
   },
 
-  css: [
-    fileURLToPath(
-      new URL("./app/assets/css/products-admin.css", import.meta.url),
-    ),
-  ],
-
   imports: {
     dirs: [
       fileURLToPath(new URL("./app/composables", import.meta.url)),

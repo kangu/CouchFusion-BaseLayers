@@ -28,11 +28,16 @@ const vueSourcesBelow = (path: string): string[] =>
   );
 
 describe("products admin visual system", () => {
-  it("registers the Products-owned admin stylesheet", () => {
+  it("loads the Products stylesheet with the frame component", () => {
     const config = source("products/nuxt.config.ts");
+    const frame = source(
+      "products/app/components/editor/ProductAdminFrame.vue",
+    );
 
-    expect(config).toContain("./app/assets/css/products-admin.css");
-    expect(config).toContain("css:");
+    expect(frame).toContain(
+      '<style src="../../assets/css/products-admin.css"></style>',
+    );
+    expect(config).not.toContain("./app/assets/css/products-admin.css");
   });
 
   it("defines scoped tokens and reusable application UI primitives", () => {
