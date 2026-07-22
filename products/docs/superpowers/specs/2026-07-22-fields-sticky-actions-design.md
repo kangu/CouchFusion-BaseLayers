@@ -1,7 +1,11 @@
 # Fields Sticky Actions Design
 
 **Date:** 2026-07-22  
-**Status:** Approved
+**Status:** Superseded by runtime verification
+
+> Runtime inspection confirmed that the existing action group is reachable by
+> normal page scrolling and is not clipped by an ancestor. The user accepted
+> that behavior, so the sticky treatment described below was not shipped.
 
 ## Problem
 

@@ -1,5 +1,10 @@
 # Fields Sticky Actions Implementation Plan
 
+> **Outcome:** Closed without implementation after authenticated browser
+> verification proved that the existing Save/Add and Cancel actions are fully
+> reachable through normal document scrolling. The user accepted the existing
+> scroll behavior on 2026-07-22.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Keep the Fields editor's form-local Add/Save and Cancel controls visible while a long field form is being edited.
