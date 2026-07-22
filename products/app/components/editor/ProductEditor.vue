@@ -59,7 +59,7 @@ const simpleInventory = computed(() =>
 </script>
 
 <template>
-  <form class="pe-editor" @submit.prevent>
+  <form class="pe-editor pa-stack" @submit.prevent>
     <header class="pe-editor__masthead">
       <div>
         <p class="pe-editor__kicker">Catalog studio / {{ productType.id }}</p>
@@ -70,7 +70,7 @@ const simpleInventory = computed(() =>
 
     <div class="pe-editor__grid">
       <main class="pe-editor__main">
-        <section class="pe-card pe-identity">
+        <section class="pe-card pa-card pe-identity">
           <div class="pe-section-number">01</div>
           <div class="pe-section-body">
             <p class="pe-eyebrow">Identity</p>
@@ -84,7 +84,7 @@ const simpleInventory = computed(() =>
         <section
           v-for="(category, categoryIndex) in productType.resolvedLayout.categories"
           :key="category.id"
-          class="pe-card pe-schema-category"
+          class="pe-card pa-card pe-schema-category"
         >
           <div class="pe-section-number">{{ String(categoryIndex + 2).padStart(2, '0') }}</div>
           <div class="pe-section-body">
@@ -109,7 +109,7 @@ const simpleInventory = computed(() =>
           </div>
         </section>
 
-        <section v-if="productType.commerceMode === 'simple'" class="pe-card" data-testid="simple-sku-fields">
+        <section v-if="productType.commerceMode === 'simple'" class="pe-card pa-card" data-testid="simple-sku-fields">
           <div class="pe-section-number">SKU</div>
           <div class="pe-section-body">
             <p class="pe-eyebrow">Managed sellable unit</p>
@@ -151,11 +151,11 @@ const simpleInventory = computed(() =>
       </main>
 
       <aside class="pe-editor__rail">
-        <section class="pe-rail-card">
+        <section class="pe-rail-card pa-card">
           <p class="pe-eyebrow">Catalog state</p>
           <label><span>Status</span><select :value="modelValue.status" :disabled="disabled" @change="update({ status: ($event.target as HTMLSelectElement).value as SaveProductInput['status'] })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
         </section>
-        <section class="pe-rail-card">
+        <section class="pe-rail-card pa-card">
           <ProductCategoryPicker :model-value="modelValue.categoryIds" :categories="categories" :disabled="disabled" @update:model-value="update({ categoryIds: $event })" />
         </section>
       </aside>
@@ -164,28 +164,32 @@ const simpleInventory = computed(() =>
 </template>
 
 <style scoped>
-.pe-editor { --paper:#f4f0e8; --card:#fffdf8; --ink:#211d19; --muted:#786e62; --line:#d9d0c4; --proof:#d9480f; color:var(--ink); font-family:"IBM Plex Sans","Helvetica Neue",sans-serif; }
-.pe-editor__masthead { display:flex; align-items:flex-end; justify-content:space-between; gap:2rem; border-bottom:2px solid var(--ink); padding:1rem 0 1.4rem; }
-.pe-editor__masthead h1 { margin:.25rem 0 0; font:500 clamp(2rem,5vw,4.2rem)/.95 Georgia,serif; letter-spacing:-.045em; }
-.pe-editor__kicker,.pe-eyebrow { margin:0; color:var(--proof); font-size:.68rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
-.pe-mode-stamp { border:1px solid var(--ink); padding:.55rem .8rem; font-size:.7rem; font-weight:800; letter-spacing:.13em; text-transform:uppercase; transform:rotate(-2deg); }
-.pe-editor__grid { display:grid; grid-template-columns:minmax(0,1fr) 18rem; gap:1.25rem; margin-top:1.25rem; }
-.pe-editor__main { display:grid; gap:1rem; }
-.pe-card { display:grid; grid-template-columns:3.2rem minmax(0,1fr); border:1px solid var(--line); background:var(--card); box-shadow:0 24px 70px -58px #2c2118; }
-.pe-section-number { border-right:1px solid var(--line); padding:1.3rem .7rem; color:#aaa093; font:600 .72rem/1 Georgia,serif; text-align:center; }
-.pe-section-body { min-width:0; padding:1.4rem; }
-.pe-section-body h2 { margin:.35rem 0 .3rem; font:600 1.45rem/1.15 Georgia,serif; }
-.pe-description,.pe-form-section header p { color:var(--muted); font-size:.84rem; }
-.pe-two-column,.pe-three-column,.pe-sku-grid,.pe-fields-grid { display:grid; gap:1rem; margin-top:1rem; }
-.pe-two-column { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.pe-three-column { grid-template-columns:1.4fr .7fr .55fr; }
-.pe-sku-grid { grid-template-columns:1.4fr 1fr .7fr .55fr .8fr; }
-.pe-fields-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
-.pe-width-full { grid-column:span 6; }.pe-width-half { grid-column:span 3; }.pe-width-third { grid-column:span 2; }
-.pe-editor label { display:grid; gap:.4rem; }.pe-editor label>span { color:var(--muted); font-size:.65rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
-.pe-editor input,.pe-editor select { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid #bfb4a7; border-radius:0; background:transparent; padding:.6rem 0; color:var(--ink); font:500 .92rem/1.2 inherit; outline:none; }
-.pe-editor input:focus,.pe-editor select:focus { border-color:var(--proof); box-shadow:0 2px 0 var(--proof); }
-.pe-form-section { margin-top:1.3rem; border-top:1px dashed var(--line); padding-top:1rem; }.pe-form-section h3 { margin:0; font:600 1rem/1.2 Georgia,serif; }
-.pe-editor__rail { display:grid; align-content:start; gap:1rem; position:sticky; top:1rem; height:max-content; }.pe-rail-card { border-top:3px solid var(--ink); background:#ece5da; padding:1.1rem; }
-@media(max-width:900px){.pe-editor__grid{grid-template-columns:1fr}.pe-editor__rail{position:static;grid-row:1}.pe-two-column,.pe-three-column,.pe-sku-grid{grid-template-columns:1fr}.pe-card{grid-template-columns:2.6rem 1fr}}
+.pe-editor { color: var(--pa-text); }
+.pe-editor__masthead { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.25rem 0; }
+.pe-editor__masthead h1 { margin: 0.2rem 0 0; font-size: clamp(1.6rem, 3vw, 2.25rem); font-weight: 750; letter-spacing: -0.03em; line-height: 1.15; }
+.pe-editor__kicker, .pe-eyebrow { margin: 0; color: var(--pa-accent); font-size: 0.75rem; font-weight: 700; }
+.pe-mode-stamp { display: inline-flex; min-height: 1.75rem; align-items: center; padding: 0.25rem 0.65rem; border-radius: 999px; background: var(--pa-accent-soft); color: var(--pa-accent-hover); font-size: 0.75rem; font-weight: 700; }
+.pe-editor__grid { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.25rem; }
+.pe-editor__main { display: grid; gap: 1rem; }
+.pe-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; overflow: hidden; }
+.pe-section-number { display: none; }
+.pe-section-body { min-width: 0; padding: clamp(1rem, 2vw, 1.5rem); }
+.pe-section-body h2 { margin: 0.25rem 0; font-size: 1.25rem; font-weight: 750; }
+.pe-description, .pe-form-section header p { color: var(--pa-text-muted); font-size: 0.875rem; }
+.pe-two-column, .pe-three-column, .pe-sku-grid, .pe-fields-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+.pe-two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pe-three-column { grid-template-columns: 1.4fr 0.7fr 0.55fr; }
+.pe-sku-grid { grid-template-columns: 1.4fr 1fr 0.7fr 0.55fr 0.8fr; }
+.pe-fields-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.pe-width-full { grid-column: span 6; }
+.pe-width-half { grid-column: span 3; }
+.pe-width-third { grid-column: span 2; }
+.pe-editor label { display: grid; gap: 0.4rem; }
+.pe-editor label > span { color: var(--pa-text); font-size: 0.82rem; font-weight: 650; }
+.pe-form-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--pa-border); }
+.pe-form-section h3 { margin: 0; font-size: 1rem; font-weight: 750; }
+.pe-editor__rail { display: grid; position: sticky; top: 1rem; align-content: start; gap: 1rem; height: max-content; }
+.pe-rail-card { padding: 1rem; box-shadow: none; }
+@media(max-width:900px) { .pe-editor__grid { grid-template-columns: minmax(0, 1fr); } .pe-editor__rail { position: static; grid-row: 1; } .pe-two-column, .pe-three-column, .pe-sku-grid { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width:620px) { .pe-editor__masthead { align-items: flex-start; flex-direction: column; } .pe-fields-grid { grid-template-columns: minmax(0, 1fr); } .pe-width-full, .pe-width-half, .pe-width-third { grid-column: auto; } }
 </style>

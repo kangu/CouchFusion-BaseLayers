@@ -20,7 +20,7 @@ const toggle = (id: string, checked: boolean, current: string[]) => {
 </script>
 
 <template>
-  <fieldset class="pe-category-picker" :disabled="disabled">
+  <fieldset class="pe-category-picker pa-panel" :disabled="disabled">
     <legend>Storefront categories</legend>
     <template v-for="root in categories" :key="root.id">
       <label class="pe-category-option">
@@ -49,10 +49,9 @@ const toggle = (id: string, checked: boolean, current: string[]) => {
 </template>
 
 <style scoped>
-.pe-category-picker { display: grid; gap: .55rem; margin: 0; border: 0; padding: 0; }
-.pe-category-picker legend { margin-bottom: .7rem; color: #756b5e; font: 700 .72rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .12em; text-transform: uppercase; }
-.pe-category-option { display: flex; align-items: center; gap: .65rem; color: #25221e; font: 500 .88rem/1.35 "IBM Plex Sans", sans-serif; }
-.pe-category-option--child { padding-left: 1.45rem; color: #665e54; }
-.pe-category-option input { accent-color: #d9480f; }
-.pe-category-empty { margin: 0; color: #8b8175; font-size: .82rem; }
+.pe-category-picker { display: grid; gap: 0.55rem; margin: 0; padding: 0.75rem; }
+.pe-category-picker legend { padding: 0 0.25rem; color: var(--pa-text); font-size: 0.8rem; font-weight: 700; }
+.pe-category-option { display: flex; min-height: 2.75rem; align-items: center; gap: 0.6rem; color: var(--pa-text); font-size: 0.875rem; font-weight: 500; }
+.pe-category-option--child { padding-left: 1.25rem; color: var(--pa-text-muted); }
+.pe-category-empty { margin: 0; color: var(--pa-text-muted); font-size: 0.82rem; }
 </style>

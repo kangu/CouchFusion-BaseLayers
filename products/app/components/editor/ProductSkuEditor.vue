@@ -70,7 +70,7 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
 </script>
 
 <template>
-  <section class="pe-sku-editor" data-testid="variant-sku-editor">
+  <section class="pe-sku-editor pa-card" data-testid="variant-sku-editor">
     <header class="pe-sku-editor__header">
       <div>
         <p class="pe-eyebrow">Variant matrix</p>
@@ -117,21 +117,21 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
 </template>
 
 <style scoped>
-.pe-sku-editor { border: 1px solid #d8d0c4; background: #fffdf8; box-shadow: 0 18px 50px -42px #392d20; }
-.pe-sku-editor__header { display: flex; align-items: end; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #d8d0c4; padding: 1.1rem 1.25rem; }
-.pe-sku-editor__header h3 { margin: .15rem 0 0; color: #1d1a17; font: 600 1.2rem/1.1 Georgia, serif; }
-.pe-eyebrow { margin: 0; color: #d9480f; font: 700 .66rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
-.pe-sku-editor button { border: 1px solid #29241f; background: #29241f; color: #fffaf1; padding: .6rem .85rem; font: 700 .72rem/1 "IBM Plex Sans", sans-serif; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
+.pe-sku-editor { padding: 0; overflow: hidden; }
+.pe-sku-editor__header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--pa-border); }
+.pe-sku-editor__header h3 { margin: 0.15rem 0 0; color: var(--pa-text); font-size: 1.15rem; font-weight: 750; }
+.pe-eyebrow { margin: 0; color: var(--pa-accent); font-size: 0.75rem; font-weight: 700; }
+.pe-sku-editor button { min-height: 2.75rem; border: 1px solid var(--pa-accent); border-radius: var(--pa-radius-sm); background: var(--pa-accent); padding: 0.6rem 0.85rem; color: #fff; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
 .pe-sku-table { display: grid; }
-.pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr .7fr .55fr .7fr 2.5rem; gap: .75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid #ebe5dc; }
+.pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr 0.7fr 0.55fr 0.7fr 2.75rem; gap: 0.75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid var(--pa-border); }
 .pe-sku-dynamic { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; padding-top: .5rem; }
 .pe-sku-stock { grid-column: 2 / -1; }
 .pe-sku-row label { display: grid; gap: .35rem; }
-.pe-sku-row label span { color: #807568; font: 700 .62rem/1 "IBM Plex Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
-.pe-sku-row input,.pe-sku-row select { min-width: 0; border: 0; border-bottom: 1px solid #cfc5b8; background: transparent; padding: .4rem 0; color: #211d19; font: 500 .85rem/1.2 "IBM Plex Sans", sans-serif; }
-.pe-sku-index { align-self: center; color: #b7aa99; font: 600 .75rem/1 Georgia, serif; }
-.pe-sku-index code { display: block; width: 2.2rem; margin-top: .35rem; overflow: hidden; color: #d9480f; font: 700 .5rem/1 "IBM Plex Sans", sans-serif; text-overflow: ellipsis; }
+.pe-sku-row label span { color: var(--pa-text); font-size: 0.75rem; font-weight: 650; }
+.pe-sku-index { align-self: center; color: var(--pa-text-muted); font-size: 0.75rem; font-weight: 700; }
+.pe-sku-index code { display: block; width: 2.2rem; margin-top: 0.35rem; overflow: hidden; color: var(--pa-accent); font-size: 0.6rem; font-weight: 700; text-overflow: ellipsis; }
 .pe-remove { align-self: center; border-color: transparent !important; background: transparent !important; color: #9b3c21 !important; font-size: 1.25rem !important; }
-.pe-empty { margin: 0; padding: 2rem; color: #84796b; text-align: center; }
-@media (max-width: 800px) { .pe-sku-row { grid-template-columns: 2rem 1fr 1fr; } }
+.pe-empty { margin: 0; padding: 2rem; color: var(--pa-text-muted); text-align: center; }
+@media (max-width: 900px) { .pe-sku-row { grid-template-columns: 2rem repeat(2, minmax(0, 1fr)); } .pe-sku-dynamic, .pe-sku-stock { grid-column: 1 / -1; } }
+@media (max-width: 620px) { .pe-sku-editor__header { align-items: stretch; flex-direction: column; } .pe-sku-row { grid-template-columns: minmax(0, 1fr); } .pe-sku-row > * { grid-column: 1; } }
 </style>

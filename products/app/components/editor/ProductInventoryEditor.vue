@@ -16,7 +16,7 @@ const save = () => emit("save", {
 </script>
 
 <template>
-  <div class="pe-inventory">
+  <div class="pe-inventory pa-panel">
     <label>
       <span>Available stock</span>
       <input
@@ -41,5 +41,10 @@ const save = () => emit("save", {
 </template>
 
 <style scoped>
-.pe-inventory{display:grid;grid-template-columns:minmax(8rem,1fr) auto auto;align-items:end;gap:.75rem;border-top:1px dashed #d8d0c4;margin-top:1rem;padding-top:.85rem}.pe-inventory label{display:grid;gap:.35rem}.pe-inventory label span,.pe-reserved{color:#807568;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.pe-inventory input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid #cfc5b8;background:transparent;padding:.4rem 0}.pe-inventory button{min-height:2.5rem;border:1px solid #29241f;background:#29241f;color:#fffaf1;padding:.55rem .75rem;font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em}.pe-inventory button:disabled{opacity:.45}@media(max-width:640px){.pe-inventory{grid-template-columns:1fr}.pe-inventory button{width:100%}}
+.pe-inventory { display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto; align-items: end; gap: 0.75rem; margin-top: 1rem; padding: 0.75rem; }
+.pe-inventory label { display: grid; gap: 0.35rem; }
+.pe-inventory label span, .pe-reserved { color: var(--pa-text-muted); font-size: 0.75rem; font-weight: 650; }
+.pe-inventory button { min-height: 2.75rem; border: 1px solid var(--pa-accent); border-radius: var(--pa-radius-sm); background: var(--pa-accent); padding: 0.55rem 0.75rem; color: #fff; font: inherit; font-size: 0.8rem; font-weight: 700; }
+.pe-inventory button:disabled { opacity: 0.45; }
+@media(max-width:640px) { .pe-inventory { grid-template-columns: minmax(0, 1fr); } .pe-inventory button { width: 100%; } }
 </style>

@@ -74,7 +74,7 @@ const save = async () => {
         Save product
       </button>
     </template>
-    <label v-if="!productType" class="type-gate">
+    <label v-if="!productType" class="type-gate pa-card">
       <span>Product type</span>
       <select v-model="selectedTypeId" @change="selectType">
         <option value="">Choose a type…</option>
@@ -93,4 +93,7 @@ const save = async () => {
   </ProductAdminFrame>
 </template>
 
-<style scoped>.type-gate{display:grid;gap:.6rem;max-width:32rem;border-left:4px solid #d9480f;background:#f3ece1;padding:1.5rem}.type-gate span{font-size:.65rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.type-gate select{border:0;border-bottom:1px solid #312b25;background:transparent;padding:.7rem 0;font-size:1rem}</style>
+<style scoped>
+.type-gate { display: grid; gap: 0.65rem; max-width: 34rem; }
+.type-gate span { color: var(--pa-text); font-size: 0.875rem; font-weight: 700; }
+</style>

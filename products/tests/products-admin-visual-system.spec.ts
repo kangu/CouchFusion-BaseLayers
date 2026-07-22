@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +17,15 @@ const schemaWorkbenchSources = [
   "products/app/components/builder/ProductFormSection.vue",
   "products/app/components/builder/ProductFieldPlacement.vue",
 ];
+
+const vueSourcesBelow = (path: string): string[] =>
+  readdirSync(resolve(process.cwd(), path), { withFileTypes: true }).flatMap(
+    (entry) => {
+      const entryPath = `${path}/${entry.name}`;
+      if (entry.isDirectory()) return vueSourcesBelow(entryPath);
+      return /\.(?:vue|css)$/.test(entry.name) ? [entryPath] : [];
+    },
+  );
 
 describe("products admin visual system", () => {
   it("registers the Products-owned admin stylesheet", () => {
@@ -118,5 +127,45 @@ describe("products admin visual system", () => {
     expect(workbenches).not.toMatch(/#eee6da|#fff8ed|#f3ece1/i);
     expect(workbenches).not.toMatch(/rotate\(|repeating-linear-gradient/i);
     expect(workbenches).not.toMatch(/border(?:-top|-bottom)?:\s*2px/i);
+  });
+
+  it("uses shared surfaces across catalog and operational pages", () => {
+    const expectedPrimitives: Record<string, string[]> = {
+      "products/app/pages/admin/products/index.vue": [
+        "catalog-table pa-card",
+        "catalog-empty pa-empty",
+      ],
+      "products/app/pages/admin/products/new.vue": ["type-gate pa-card"],
+      "products/app/pages/admin/products/categories.vue": [
+        "category-workbench pa-grid",
+        "category-list pa-card",
+        "category-form pa-card",
+        "empty pa-empty",
+      ],
+      "products/app/pages/admin/products/migrations.vue": [
+        "migration-state pa-card",
+      ],
+      "products/app/components/editor/ProductEditor.vue": [
+        "pe-editor pa-stack",
+        "pe-card pa-card",
+      ],
+      "products/app/components/editor/ProductSkuEditor.vue": [
+        "pe-sku-editor pa-card",
+      ],
+    };
+
+    for (const [path, primitives] of Object.entries(expectedPrimitives)) {
+      const component = source(path);
+      for (const primitive of primitives) expect(component).toContain(primitive);
+    }
+  });
+
+  it("removes legacy editorial treatments from every Products UI source", () => {
+    const productsUi = vueSourcesBelow("products/app").map(source).join("\n");
+
+    expect(productsUi).not.toMatch(/Georgia|font-family:[^;]*(?:^|,)\s*serif/i);
+    expect(productsUi).not.toMatch(/#eee6da|#fff8ed|#f3ece1/i);
+    expect(productsUi).not.toMatch(/rotate\(|repeating-linear-gradient/i);
+    expect(productsUi).not.toMatch(/border(?:-top|-bottom)?:\s*2px/i);
   });
 });

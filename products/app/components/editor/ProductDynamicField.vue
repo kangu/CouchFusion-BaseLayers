@@ -36,6 +36,6 @@ const rendererDefinition = computed(() => ({
 
 <style scoped>
 .pe-dynamic-field { min-width: 0; }
-.pe-dynamic-field--invalid { border-left: 3px solid #d9480f; padding-left: .75rem; }
-.pe-field-issue { margin: .4rem 0 0; color: #b93815; font: 600 .75rem/1.35 "IBM Plex Sans", sans-serif; }
+.pe-dynamic-field--invalid { padding: 0.7rem; border: 1px solid #f3b8b3; border-radius: var(--pa-radius-sm); background: var(--pa-danger-soft); }
+.pe-field-issue { margin: 0.4rem 0 0; color: var(--pa-danger); font-size: 0.75rem; font-weight: 650; line-height: 1.35; }
 </style>
