@@ -1,7 +1,16 @@
 import type { ProductCommerceMode } from "./products";
 
-export type ProductFieldScope = "product" | "sku" | "both";
-export type ProductFieldPlacementScope = Exclude<ProductFieldScope, "both">;
+export type ProductCoreFieldType =
+  | "text"
+  | "textarea"
+  | "number"
+  | "boolean"
+  | "select"
+  | "multiselect"
+  | "money"
+  | "image"
+  | "sku";
+
 export type ProductFieldValueType =
   | "string"
   | "number"
@@ -11,70 +20,39 @@ export type ProductFieldValueType =
 
 export interface ProductFieldOption {
   label: string;
-  value: string | number;
+  value: string;
 }
 
-export interface ProductFieldDefinitionDocument {
-  _id: string;
-  _rev?: string;
-  type: "product_field_definition";
+export interface ProductTypeField {
   id: string;
   key: string;
   label: string;
-  description: string;
-  helpText: string;
-  rendererId: string;
-  valueType: ProductFieldValueType;
-  cardinality: "one" | "many";
-  scope: ProductFieldScope;
-  options: ProductFieldOption[];
-  defaultValue?: unknown;
+  fieldType: ProductCoreFieldType;
+  scope: "product" | "sku";
   required: boolean;
   public: boolean;
-  status: "active" | "archived";
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ProductFieldPlacement {
-  id: string;
-  fieldId: string;
-  scope: ProductFieldPlacementScope;
-  required?: boolean;
-  helpText?: string;
+  helpText: string;
   width: "full" | "half" | "third";
   visible: boolean;
+  options: ProductFieldOption[];
 }
 
-export interface ProductFormSection {
+export interface ProductTypeFormSection {
   id: string;
   title: string;
   description: string;
-  placements: ProductFieldPlacement[];
+  fields: ProductTypeField[];
 }
 
-export interface ProductFormCategory {
+export interface ProductTypeFormCategory {
   id: string;
   title: string;
   description: string;
-  sections: ProductFormSection[];
+  sections: ProductTypeFormSection[];
 }
 
-export interface ProductFormLayout {
-  categories: ProductFormCategory[];
-}
-
-export interface ProductFormFragmentDocument {
-  _id: string;
-  _rev?: string;
-  type: "product_form_fragment";
-  id: string;
-  name: string;
-  slug: string;
-  status: "active" | "archived";
-  layout: ProductFormLayout;
-  createdAt: string;
-  updatedAt: string;
+export interface ProductTypeForm {
+  categories: ProductTypeFormCategory[];
 }
 
 export interface ProductTypeDocument {
@@ -85,22 +63,19 @@ export interface ProductTypeDocument {
   name: string;
   slug: string;
   commerceMode: ProductCommerceMode;
-  fragmentIds: string[];
-  localLayout: ProductFormLayout;
-  resolvedLayout: ProductFormLayout;
-  definitions: Record<string, ProductFieldDefinitionSnapshot>;
+  form: ProductTypeForm;
   /** Internal permanent references used to serialize product creation with type mutations. */
   productReferences?: string[];
   createdAt: string;
   updatedAt: string;
 }
 
-export type ProductFieldDefinitionSnapshot = Omit<
-  ProductFieldDefinitionDocument,
-  "_id" | "_rev"
->;
-
-export interface ResolvedProductTypeContract {
-  resolvedLayout: ProductFormLayout;
-  definitions: Record<string, ProductFieldDefinitionSnapshot>;
+export interface ProductCoreFieldMetadata {
+  label: string;
+  rendererId: `core:${ProductCoreFieldType}`;
+  valueType: ProductFieldValueType;
+  cardinality: "one" | "many";
 }
+
+export type ResolvedProductTypeField =
+  ProductTypeField & ProductCoreFieldMetadata;
