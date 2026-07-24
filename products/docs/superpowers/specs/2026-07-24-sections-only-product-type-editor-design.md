@@ -1,6 +1,6 @@
 # Sections-only Product Type editor
 
-**Status:** Approved
+**Status:** Implemented
 
 ## Goal
 
@@ -142,4 +142,3 @@ Implementation follows test-driven development:
 - authenticate to the `radu / sirius` consumer and verify desktop
   `1440×1000` and mobile `390×844`;
 - cancel or remove QA data so no test Product Type or Product remains persisted.
-
