@@ -16,12 +16,12 @@ describe("products consumer build contract", () => {
         "new.vue",
         "[id].vue",
         "types.vue",
-        "fragments.vue",
-        "fields.vue",
         "categories.vue",
         "migrations.vue",
       ]),
     );
+    expect(filesAt("products/app/pages/admin/products")).not.toContain("fields.vue");
+    expect(filesAt("products/app/pages/admin/products")).not.toContain("fragments.vue");
     expect(filesAt("products/server/api/products")).toEqual(
       expect.arrayContaining(["index.get.ts", "[slug].get.ts"]),
     );

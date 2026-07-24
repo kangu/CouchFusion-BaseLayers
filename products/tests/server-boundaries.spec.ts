@@ -40,4 +40,28 @@ describe("products server boundaries", () => {
       expect(activeSources).not.toContain(term);
     }
   });
+
+  it("removes standalone field, fragment, and renderer authoring surfaces", () => {
+    for (const path of [
+      "products/app/pages/admin/products/fields.vue",
+      "products/app/pages/admin/products/fragments.vue",
+      "products/app/components/builder/ProductFieldEditor.vue",
+      "products/app/components/builder/ProductFormFragmentEditor.vue",
+      "products/app/utils/product-field-editor.ts",
+      "products/app/utils/product-field-workbench.ts",
+      "products/app/utils/product-form-fragment-workbench.ts",
+    ]) {
+      expect(existsSync(resolve(process.cwd(), path))).toBe(false);
+    }
+
+    const activeSources = [
+      "products/app/utils/admin-config.ts",
+      "products/app/stores/product-schema.ts",
+      "products/server/utils/capabilities.ts",
+      "products/nuxt.config.ts",
+    ].map(source).join("\n");
+    expect(activeSources).not.toContain("products:forms:manage");
+    expect(activeSources).not.toContain("product-forms-manager");
+    expect(activeSources).not.toContain("rendererIds");
+  });
 });

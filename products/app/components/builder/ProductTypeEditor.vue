@@ -499,8 +499,7 @@ const updateForm = (form: ProductTypeForm) => update({ form });
   margin-top: 1.2rem;
 }
 
-.identity-fields label,
-.fragment-choice {
+.identity-fields label {
   display: grid;
   gap: 0.5rem;
   color: #28231e;
@@ -518,31 +517,6 @@ const updateForm = (form: ProductTypeForm) => update({ form });
   background: transparent;
   padding: 0.65rem 0;
   color: #28231e;
-}
-
-.fragment-fieldset {
-  display: grid;
-  gap: 0.55rem;
-  margin-top: 1rem;
-  border: 1px solid #c9beaf;
-  padding: 0.8rem;
-}
-
-.fragment-fieldset legend {
-  padding: 0 0.35rem;
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.fragment-choice {
-  display: flex;
-  align-items: center;
-  text-transform: none;
-}
-
-.fragment-choice input {
-  width: auto;
 }
 
 .form-actions {

@@ -5,7 +5,7 @@ export const productsAppConfig = {
       {
         id: "products",
         title: "Products",
-        requiresRoles: ["admin", "product-forms-manager"],
+        requiresRoles: ["admin"],
         items: [
           {
             label: "Catalog",
@@ -18,18 +18,6 @@ export const productsAppConfig = {
             route: "/admin/products/types",
             icon: "mdi:form-select",
             requiresRoles: ["admin"],
-          },
-          {
-            label: "Form fragments",
-            route: "/admin/products/fragments",
-            icon: "mdi:view-grid-plus-outline",
-            requiresRoles: ["admin", "product-forms-manager"],
-          },
-          {
-            label: "Fields",
-            route: "/admin/products/fields",
-            icon: "mdi:form-textbox",
-            requiresRoles: ["admin", "product-forms-manager"],
           },
           {
             label: "Categories",

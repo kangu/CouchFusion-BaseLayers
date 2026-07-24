@@ -42,27 +42,23 @@ describe("products capabilities", () => {
     ).toThrow("Not found");
   });
 
-  it("keeps form-manager roles canonical while allowing other role overrides", () => {
+  it("allows Product Type and catalog role overrides", () => {
     const resolved = resolveProductsRoleMap({
-      "products:forms:manage": ["custom-forms"],
       "products:catalog:edit": ["catalog-editor"],
-    } as any);
-    expect(resolved["products:forms:manage"]).toEqual(["admin", "product-forms-manager"]);
+      "products:types:manage": ["type-manager"],
+    });
     expect(resolved["products:catalog:edit"]).toEqual(["catalog-editor"]);
+    expect(resolved["products:types:manage"]).toEqual(["type-manager"]);
   });
 
-  it("exposes form and type management without schema lifecycle permissions", () => {
+  it("exposes Product Type management without form or schema lifecycle permissions", () => {
     expect(defaultProductsRoleMap).toMatchObject({
-      "products:forms:manage": ["admin", "product-forms-manager"],
       "products:types:manage": ["admin"],
     });
+    expect(defaultProductsRoleMap).not.toHaveProperty("products:forms:manage");
     expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:edit");
     expect(defaultProductsRoleMap).not.toHaveProperty("products:schema:publish");
-  });
-
-  it("grants the canonical forms-only role only form authoring access", () => {
-    expect(() => assertProductsCapabilityForRoles(["product-forms-manager"], "products:forms:manage")).not.toThrow();
-    expect(() => assertProductsCapabilityForRoles(["product-forms-manager"], "products:catalog:edit")).toThrow("Not found");
+    expect(JSON.stringify(defaultProductsRoleMap)).not.toContain("product-forms-manager");
   });
 
   it("lets catalog editors read current type contracts without managing types", () => {

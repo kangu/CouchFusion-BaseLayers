@@ -5,19 +5,17 @@ export type ProductsCapability =
   | "products:catalog:view"
   | "products:catalog:edit"
   | "products:inventory:edit"
-  | "products:forms:manage"
   | "products:types:manage"
   | "products:categories:manage"
   | "products:migrations:admin";
 
 export type ProductsRoleMap = Record<ProductsCapability, string[]>;
-export type ConfigurableProductsRoleMap = Omit<ProductsRoleMap, "products:forms:manage">;
+export type ConfigurableProductsRoleMap = ProductsRoleMap;
 
 export const defaultProductsRoleMap: ProductsRoleMap = {
   "products:catalog:view": ["admin"],
   "products:catalog:edit": ["admin"],
   "products:inventory:edit": ["admin"],
-  "products:forms:manage": ["admin", "product-forms-manager"],
   "products:types:manage": ["admin"],
   "products:categories:manage": ["admin"],
   "products:migrations:admin": ["admin"],
@@ -31,7 +29,6 @@ export const resolveProductsRoleMap = (
 ): ProductsRoleMap => ({
   ...defaultProductsRoleMap,
   ...configured,
-  "products:forms:manage": [...defaultProductsRoleMap["products:forms:manage"]],
 });
 
 export const assertProductsCapabilityForRoles = (

@@ -33,7 +33,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     products: {
       roleMap: {},
-      rendererIds: [],
     },
   },
 

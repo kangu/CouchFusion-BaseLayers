@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useProductSchemaStore } from "../app/stores/product-schema";
-import { createProductFieldDraft } from "../app/utils/product-field-editor";
-import { createProductFormFragmentDraft } from "../app/utils/product-form-fragment-editor";
+import { createProductTypeDraft } from "../app/utils/product-type-editor";
 
 vi.mock("pinia", () => ({
   defineStore: (
@@ -19,159 +18,81 @@ vi.mock("pinia", () => ({
   },
 }));
 
-describe("product schema workspace", () => {
+describe("Product Type workspace", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("loads renderer IDs with the form-authoring workspace", async () => {
-    const store = useProductSchemaStore();
-    const field = { ...createProductFieldDraft(1), _rev: "1-field" };
-    const fragment = {
-      ...createProductFormFragmentDraft(1),
-      _rev: "1-fragment",
-    };
-    const rendererIds = ["core:text", "shop:dimension-grid"];
-    const fetch = vi.fn().mockImplementation((url: string) => {
-      if (url === "/api/admin/products/fields") {
-        return Promise.resolve({ data: [field], issues: [] });
-      }
-      if (url === "/api/admin/products/fragments") {
-        return Promise.resolve({ data: [fragment], issues: [] });
-      }
-      if (url === "/api/admin/products/renderers") {
-        return Promise.resolve({ data: rendererIds, issues: [] });
-      }
-      if (url === "/api/admin/products/types") {
-        return Promise.resolve({ data: [], issues: [] });
-      }
-      return Promise.reject(new Error(`Unexpected request: ${url}`));
-    });
+  it("loads only embedded Product Types", async () => {
+    const type = { ...createProductTypeDraft(1), _rev: "1-type" };
+    const fetch = vi.fn().mockResolvedValue({ data: [type], issues: [] });
     vi.stubGlobal("$fetch", fetch);
+    const store = useProductSchemaStore();
 
     await store.loadWorkspace();
 
-    expect(fetch).toHaveBeenCalledWith("/api/admin/products/renderers");
-    expect(store.rendererIds).toEqual(rendererIds);
-    expect(store.fields).toEqual([field]);
-    expect(store.fragments).toEqual([fragment]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith("/api/admin/products/types");
+    expect(store.productTypes).toEqual([type]);
+    expect(store).not.toHaveProperty("fields");
+    expect(store).not.toHaveProperty("fragments");
+    expect(store).not.toHaveProperty("rendererIds");
     expect(store.loading).toBe(false);
   });
-});
 
-describe("product schema field mutations", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("creates a field through the canonical POST route", async () => {
+  it("creates and updates complete Product Types", async () => {
     const store = useProductSchemaStore();
-    const field = createProductFieldDraft(1);
-    const saved = { ...field, _rev: "1-created" };
-    const fetch = vi.fn().mockResolvedValue({ data: saved, issues: [] });
+    const draft = createProductTypeDraft(1);
+    const created = { ...draft, _rev: "1-created" };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ data: created, issues: [] })
+      .mockResolvedValueOnce({
+        data: { ...created, name: "Updated", _rev: "2-updated" },
+        issues: [],
+      });
     vi.stubGlobal("$fetch", fetch);
 
-    expect(await store.saveField(field)).toEqual(saved);
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/admin/products/fields",
-      expect.objectContaining({ method: "POST", body: field }),
+    await expect(store.saveType(draft)).resolves.toEqual(created);
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      "/api/admin/products/types",
+      expect.objectContaining({ method: "POST", body: draft }),
     );
-    expect(store.fields).toEqual([saved]);
-  });
 
-  it("updates a saved field through its canonical PUT route", async () => {
-    const store = useProductSchemaStore();
-    const field = { ...createProductFieldDraft(1), _rev: "1-old" };
-    const edited = { ...field, label: "Edited field" };
-    const saved = { ...edited, _rev: "2-new" };
-    const fields = [field];
-    store.fields = fields;
-    const fetch = vi.fn().mockResolvedValue({ data: saved, issues: [] });
-    vi.stubGlobal("$fetch", fetch);
-
-    expect(await store.saveField(edited)).toEqual(saved);
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/admin/products/fields/field-1",
+    const edited = { ...created, name: "Updated" };
+    await expect(store.saveType(edited)).resolves.toMatchObject({
+      name: "Updated",
+      _rev: "2-updated",
+    });
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      "/api/admin/products/types/product-type-1",
       expect.objectContaining({ method: "PUT", body: edited }),
     );
-    expect(store.fields).toEqual([saved]);
-    expect(store.fields).not.toBe(fields);
+    expect(store.productTypes).toEqual([
+      expect.objectContaining({ name: "Updated", _rev: "2-updated" }),
+    ]);
   });
 
-  it("retains fields and clears the saving flag after a failed save", async () => {
+  it("deletes a saved Product Type and resets flags after failures", async () => {
+    const type = { ...createProductTypeDraft(1), _rev: "1-type" };
     const store = useProductSchemaStore();
-    const savedField = { ...createProductFieldDraft(1), _rev: "1-old" };
-    const fields = [savedField];
-    store.fields = fields;
-    vi.stubGlobal("$fetch", vi.fn().mockRejectedValue(new Error("conflict")));
-
-    await expect(store.saveField({ ...savedField, label: "Rejected edit" }))
-      .rejects.toThrow("conflict");
-
-    expect(store.saving).toBe(false);
-    expect(store.fields).toBe(fields);
-    expect(store.fields).toEqual([savedField]);
-  });
-});
-
-describe("product schema fragment mutations", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("creates a fragment through the canonical POST route", async () => {
-    const store = useProductSchemaStore();
-    const fragment = createProductFormFragmentDraft(1);
-    const saved = { ...fragment, _rev: "1-created" };
-    const fetch = vi.fn().mockResolvedValue({ data: saved, issues: [] });
-    vi.stubGlobal("$fetch", fetch);
-
-    expect(await store.saveFragment(fragment)).toEqual(saved);
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/admin/products/fragments",
-      expect.objectContaining({ method: "POST" }),
-    );
-    expect(store.fragments).toEqual([saved]);
-  });
-
-  it("updates a saved fragment through its canonical PUT route", async () => {
-    const store = useProductSchemaStore();
-    const fragment = { ...createProductFormFragmentDraft(1), _rev: "1-old" };
-    const saved = { ...fragment, name: "Saved", _rev: "2-new" };
-    store.fragments = [fragment];
-    const fetch = vi.fn().mockResolvedValue({ data: saved, issues: [] });
-    vi.stubGlobal("$fetch", fetch);
-
-    expect(await store.saveFragment({ ...fragment, name: "Saved" }))
-      .toEqual(saved);
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/admin/products/fragments/fragment-1",
-      expect.objectContaining({ method: "PUT" }),
-    );
-    expect(store.fragments).toEqual([saved]);
-  });
-
-  it("deletes a saved fragment and removes it from the collection", async () => {
-    const store = useProductSchemaStore();
-    const fragment = { ...createProductFormFragmentDraft(1), _rev: "1-old" };
-    store.fragments = [fragment];
-    const fetch = vi.fn().mockResolvedValue({
-      data: { id: fragment.id },
+    store.productTypes = [type];
+    const fetch = vi.fn().mockResolvedValueOnce({
+      data: { id: type.id },
       issues: [],
     });
     vi.stubGlobal("$fetch", fetch);
 
-    await store.deleteFragment(fragment);
-
+    await store.deleteType(type);
     expect(fetch).toHaveBeenCalledWith(
-      "/api/admin/products/fragments/fragment-1",
-      { method: "DELETE", body: { revision: "1-old" } },
+      "/api/admin/products/types/product-type-1",
+      { method: "DELETE", body: { revision: "1-type" } },
     );
-    expect(store.fragments).toEqual([]);
-  });
+    expect(store.productTypes).toEqual([]);
 
-  it("resets mutation flags after a failed request", async () => {
-    const store = useProductSchemaStore();
-    const fragment = { ...createProductFormFragmentDraft(1), _rev: "1-old" };
     vi.stubGlobal("$fetch", vi.fn().mockRejectedValue(new Error("conflict")));
-
-    await expect(store.saveFragment(fragment)).rejects.toThrow("conflict");
+    await expect(store.saveType(type)).rejects.toThrow("conflict");
     expect(store.saving).toBe(false);
-    await expect(store.deleteFragment(fragment)).rejects.toThrow("conflict");
+    await expect(store.deleteType(type)).rejects.toThrow("conflict");
     expect(store.deleting).toBe(false);
   });
 });

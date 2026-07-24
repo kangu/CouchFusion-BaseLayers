@@ -7,15 +7,12 @@ const source = (path: string): string =>
 
 const schemaWorkbenchSources = [
   "products/app/pages/admin/products/types.vue",
-  "products/app/pages/admin/products/fragments.vue",
-  "products/app/pages/admin/products/fields.vue",
   "products/app/components/builder/ProductTypeEditor.vue",
-  "products/app/components/builder/ProductFormFragmentEditor.vue",
-  "products/app/components/builder/ProductFieldEditor.vue",
   "products/app/components/builder/ProductFormBuilder.vue",
   "products/app/components/builder/ProductFormCategory.vue",
   "products/app/components/builder/ProductFormSection.vue",
-  "products/app/components/builder/ProductFieldPlacement.vue",
+  "products/app/components/builder/ProductTypeFieldEditor.vue",
+  "products/app/components/builder/ProductFieldOptionsEditor.vue",
 ];
 
 const vueSourcesBelow = (path: string): string[] =>
@@ -131,31 +128,26 @@ describe("products admin visual system", () => {
   });
 
   it("gives schema workbenches shared cards, lists, and actions", () => {
-    for (const path of [
+    const component = source(
       "products/app/components/builder/ProductTypeEditor.vue",
-      "products/app/components/builder/ProductFormFragmentEditor.vue",
-      "products/app/components/builder/ProductFieldEditor.vue",
-    ]) {
-      const component = source(path);
-      expect(component).toContain("pa-grid");
-      expect(component).toContain("pa-card");
-      expect(component).toContain("pa-list");
-      expect(component).toContain("pa-list-item");
-      expect(component).toContain("pa-button");
-      expect(component).toContain("aria-current");
-    }
+    );
+    expect(component).toContain("pa-grid");
+    expect(component).toContain("pa-card");
+    expect(component).toContain("pa-list");
+    expect(component).toContain("pa-list-item");
+    expect(component).toContain("pa-button");
+    expect(component).toContain("aria-current");
   });
 
-  it("keeps native schema controls and adjacent boolean labels", () => {
+  it("keeps native embedded-field controls and adjacent boolean labels", () => {
     const fields = source(
-      "products/app/components/builder/ProductFieldEditor.vue",
+      "products/app/components/builder/ProductTypeFieldEditor.vue",
     );
 
-    expect(fields).toContain('<select\n            data-testid="field-renderer"');
-    expect(fields).toContain('data-testid="required-option"');
-    expect(fields).toContain('data-testid="public-option"');
-    expect(fields).toContain('data-testid="save-field"');
-    expect(fields).toContain('data-testid="cancel-editing"');
+    expect(fields).toContain(':data-testid="`field-type-${field.id}`"');
+    expect(fields).toContain(':data-testid="`field-required-${field.id}`"');
+    expect(fields).toContain(':data-testid="`field-public-${field.id}`"');
+    expect(fields).toContain(':data-testid="`field-visible-${field.id}`"');
   });
 
   it("removes legacy editorial treatments from schema workbenches", () => {

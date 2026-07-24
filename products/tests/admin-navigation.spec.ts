@@ -9,21 +9,16 @@ describe("products admin workspace integration", () => {
     expect(section).toMatchObject({
       id: "products",
       title: "Products",
-      requiresRoles: ["admin", "product-forms-manager"],
+      requiresRoles: ["admin"],
     });
     expect(section.items.map((item) => item.route)).toEqual([
       "/admin/products",
       "/admin/products/types",
-      "/admin/products/fragments",
-      "/admin/products/fields",
       "/admin/products/categories",
       "/admin/products/migrations",
     ]);
     expect(section.items.every((item) => item.requiresRoles?.includes("admin"))).toBe(true);
-    expect(section.items.find((item) => item.route === "/admin/products/fields")?.requiresRoles)
-      .toContain("product-forms-manager");
-    expect(section.items.find((item) => item.route === "/admin/products/fragments")?.requiresRoles)
-      .toContain("product-forms-manager");
+    expect(JSON.stringify(section)).not.toContain("product-forms-manager");
   });
 
   it("applies the configured workspace layout only to products admin pages", () => {
