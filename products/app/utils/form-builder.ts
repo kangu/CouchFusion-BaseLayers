@@ -52,7 +52,9 @@ export const updateProductTypeField = (
     for (const section of category.sections) {
       const index = section.fields.findIndex((item) => item.id === field.id);
       if (index >= 0) {
-        section.fields[index] = structuredClone(field);
+        section.fields[index] = JSON.parse(
+          JSON.stringify(field),
+        ) as ProductTypeField;
         return draft;
       }
     }

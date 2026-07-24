@@ -90,6 +90,29 @@ describe("ProductFormBuilder", () => {
     expect(readonly.get('[data-testid="add-field-section-1"]').attributes("disabled"))
       .toBeDefined();
   });
+
+  it("propagates inline field edits through the complete builder hierarchy", async () => {
+    const source = form();
+    source.categories[0]!.sections[0]!.fields.push(
+      embeddedField("field-1", "text", {
+        label: "Text 1",
+        key: "text_1",
+      }),
+    );
+    const wrapper = mount(ProductFormBuilder, {
+      props: { modelValue: source },
+    });
+
+    await wrapper.get('[data-testid="field-label-field-1"]')
+      .setValue("Display name");
+
+    const update = wrapper.emitted("update:modelValue")?.at(-1)?.[0] as
+      ProductTypeForm | undefined;
+    expect(update?.categories[0]!.sections[0]!.fields[0]).toMatchObject({
+      label: "Display name",
+      key: "display_name",
+    });
+  });
 });
 
 describe("ProductTypeFieldEditor", () => {
