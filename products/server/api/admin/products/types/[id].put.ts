@@ -1,9 +1,9 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
-import { createRuntimeSchemaAdminService } from "#products/server/services/schema-admin-service";
+import { createRuntimeProductTypeAdminService } from "#products/server/services/product-type-admin-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
 
 type SaveProductTypeInput = Parameters<
-  ReturnType<typeof createRuntimeSchemaAdminService>["saveProductType"]
+  ReturnType<typeof createRuntimeProductTypeAdminService>["saveProductType"]
 >[0];
 
 export default defineEventHandler(async (event) => {
@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
     });
   }
   const body = await readBody<SaveProductTypeInput>(event);
-  const data = await createRuntimeSchemaAdminService().saveProductType({
+  const data = await createRuntimeProductTypeAdminService().saveProductType({
     ...body,
     id,
   });

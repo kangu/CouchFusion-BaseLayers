@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
-import { createRuntimeSchemaAdminService } from "#products/server/services/schema-admin-service";
+import { createRuntimeProductTypeAdminService } from "#products/server/services/product-type-admin-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
 
 interface DeleteProductTypeBody {
@@ -16,6 +16,9 @@ export default defineEventHandler(async (event) => {
       statusMessage: "Product type ID and revision required",
     });
   }
-  await createRuntimeSchemaAdminService().deleteProductType(id, body.revision);
+  await createRuntimeProductTypeAdminService().deleteProductType(
+    id,
+    body.revision,
+  );
   return { data: { id }, issues: [] };
 });
