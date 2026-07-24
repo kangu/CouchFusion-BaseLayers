@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import ProductTypeOverview from "../../../components/builder/ProductTypeOverview.vue";
-import ProductAdminFrame from "../../../components/editor/ProductAdminFrame.vue";
-import { useProductSchemaStore } from "../../../stores/product-schema";
-import { chooseProductTypeId } from "../../../utils/product-type-workbench";
+import ProductTypeOverview from "../../../../components/builder/ProductTypeOverview.vue";
+import ProductAdminFrame from "../../../../components/editor/ProductAdminFrame.vue";
+import { useProductSchemaStore } from "../../../../stores/product-schema";
+import { chooseProductTypeId } from "../../../../utils/product-type-workbench";
 
 definePageMeta({
   layout: "admin-workspace",

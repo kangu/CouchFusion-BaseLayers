@@ -6,7 +6,7 @@ const source = (path: string): string =>
   readFileSync(resolve(process.cwd(), path), "utf8");
 
 const schemaWorkbenchSources = [
-  "products/app/pages/admin/products/types.vue",
+  "products/app/pages/admin/products/types/index.vue",
   "products/app/components/builder/ProductTypeOverview.vue",
   "products/app/components/builder/ProductTypeEditor.vue",
   "products/app/components/builder/ProductFormBuilder.vue",

@@ -61,6 +61,33 @@ describe("ProductFormBuilder", () => {
       .toEqual(["field-1"]);
   });
 
+  it("propagates field reorder and cross-section controls through the builder", async () => {
+    const source = form();
+    source.sections[0]!.fields.push(
+      embeddedField("field-1"),
+      embeddedField("field-2"),
+    );
+    const wrapper = mount(ProductFormBuilder, {
+      props: { modelValue: source },
+    });
+
+    await wrapper.get('[data-testid="move-field-up-field-2"]').trigger("click");
+    const reordered = wrapper.emitted("update:modelValue")?.at(-1)?.[0] as
+      ProductTypeForm;
+    expect(reordered.sections[0]!.fields.map((field) => field.id))
+      .toEqual(["field-2", "field-1"]);
+
+    await wrapper.setProps({ modelValue: reordered });
+    await wrapper.get('[data-testid="move-field-section-field-1"]')
+      .setValue("section-2");
+    const moved = wrapper.emitted("update:modelValue")?.at(-1)?.[0] as
+      ProductTypeForm;
+    expect(moved.sections[0]!.fields.map((field) => field.id))
+      .toEqual(["field-2"]);
+    expect(moved.sections[1]!.fields.map((field) => field.id))
+      .toEqual(["field-1"]);
+  });
+
   it("edits section labels and disables mutations while readonly", async () => {
     const wrapper = mount(ProductFormBuilder, {
       props: { modelValue: form() },

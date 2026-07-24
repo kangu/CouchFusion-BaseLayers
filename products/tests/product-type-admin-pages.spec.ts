@@ -8,7 +8,11 @@ const source = (relative: string): string =>
 
 describe("Product Type admin pages", () => {
   it("keeps the index browse-only", () => {
-    const index = source("products/app/pages/admin/products/types.vue");
+    const indexPath = "products/app/pages/admin/products/types/index.vue";
+    expect(existsSync(path(indexPath))).toBe(true);
+    expect(existsSync(path("products/app/pages/admin/products/types.vue")))
+      .toBe(false);
+    const index = source(indexPath);
 
     expect(index).toContain("ProductTypeOverview");
     expect(index).not.toContain("ProductTypeEditor");

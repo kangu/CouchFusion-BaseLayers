@@ -136,8 +136,8 @@ const moveFieldToSection = (fieldId: string, sectionId: string) =>
         @add-field="addField(section.id, $event)"
         @update-field="updateField"
         @remove-field="removeField"
-        @move-field="moveField"
-        @move-field-to-section="moveFieldToSection"
+        @move-field="moveField($event[0], $event[1])"
+        @move-field-to-section="moveFieldToSection($event[0], $event[1])"
       />
       <div v-if="!modelValue.sections.length" class="pfb-empty pa-empty">
         <strong>No sections</strong>
