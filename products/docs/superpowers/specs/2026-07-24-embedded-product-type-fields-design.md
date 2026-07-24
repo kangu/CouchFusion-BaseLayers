@@ -1,7 +1,7 @@
 # Embedded Product Type Fields Design
 
 **Date:** 2026-07-24
-**Status:** Pending written-spec review
+**Status:** Approved
 
 ## Goal
 
@@ -76,7 +76,7 @@ interface ProductTypeField {
   helpText: string;
   width: "full" | "half" | "third";
   visible: boolean;
-  options: Array<{ label: string; value: string | number }>;
+  options: Array<{ label: string; value: string }>;
 }
 ```
 
@@ -183,8 +183,7 @@ The server validates:
 - supported core field type;
 - valid Product/SKU scope and width;
 - SKU fields use SKU scope;
-- Select/Multi-select options contain labels and string or numeric values with
-  unique values;
+- Select/Multi-select options contain labels and unique string values;
 - non-select fields have no options.
 
 Type deletion remains blocked while products reference it. Commerce-mode
