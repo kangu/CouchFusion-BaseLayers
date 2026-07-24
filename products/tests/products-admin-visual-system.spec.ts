@@ -7,6 +7,7 @@ const source = (path: string): string =>
 
 const schemaWorkbenchSources = [
   "products/app/pages/admin/products/types.vue",
+  "products/app/components/builder/ProductTypeOverview.vue",
   "products/app/components/builder/ProductTypeEditor.vue",
   "products/app/components/builder/ProductFormBuilder.vue",
   "products/app/components/builder/ProductFormSection.vue",
@@ -127,15 +128,20 @@ describe("products admin visual system", () => {
   });
 
   it("gives schema workbenches shared cards, lists, and actions", () => {
-    const component = source(
+    const overview = source(
+      "products/app/components/builder/ProductTypeOverview.vue",
+    );
+    const editor = source(
       "products/app/components/builder/ProductTypeEditor.vue",
     );
-    expect(component).toContain("pa-grid");
-    expect(component).toContain("pa-card");
-    expect(component).toContain("pa-list");
-    expect(component).toContain("pa-list-item");
-    expect(component).toContain("pa-button");
-    expect(component).toContain("aria-current");
+    expect(overview).toContain("pa-grid");
+    expect(overview).toContain("pa-card");
+    expect(overview).toContain("pa-list");
+    expect(overview).toContain("pa-list-item");
+    expect(overview).toContain("pa-button");
+    expect(overview).toContain("aria-current");
+    expect(editor).toContain("pa-stack");
+    expect(editor).toContain("pa-card");
   });
 
   it("keeps native embedded-field controls and adjacent boolean labels", () => {
