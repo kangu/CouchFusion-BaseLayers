@@ -1,128 +1,112 @@
-# Start using the products layer in a new app
+# Start using the Products layer in a new app
 
-This guide integrates the reusable products layer into a new Nuxt application. The layer provides mutable product types, a visual form builder, simple and variant products, SKUs, inventory, storefront categories, admin editing, public APIs, and optional migration from legacy `orders_product` documents.
+This guide adds the Products layer to a Nuxt 3 or Nuxt 4 application. The
+result includes embedded Product Type forms, simple and variant products,
+SKUs, inventory, storefront categories, protected admin editing, public APIs,
+and optional migration from legacy orders catalogs.
 
 ## 1. Prerequisites
 
-The implementing app should have:
+The implementing app needs:
 
-- Nuxt `^3.12.0` or Nuxt 4 and Vue 3.
-- Access to the checked-out CouchFusion layers repository.
-- A working CouchDB connection through the `database` layer.
-- The `auth` and `admin_workspace` layers when the products admin UI is required.
-- An app-specific Git branch. Consuming apps are separate repositories and should be adopted, verified, documented, and committed independently.
+- Nuxt 3/4 and Vue 3;
+- access to the checked-out layers repository;
+- CouchDB through the database layer;
+- `auth` and `admin_workspace` when the Products admin UI is used;
+- an app-specific branch in its own consuming repository.
 
-Use a `dbLoginPrefix` without a trailing hyphen. A prefix of `my-shop` creates the CouchDB database `my-shop-products`.
+Use a `dbLoginPrefix` without a trailing hyphen. `my-shop` creates
+`my-shop-products`.
 
-## 2. Choose the layer composition
+## 2. Compose the layers
 
-If the app uses orders, extend `orders`. It already extends `products`:
+If the app uses orders, extend `orders`; it already extends Products:
 
 ```ts
-// nuxt.config.ts
 export default defineNuxtConfig({
   extends: [
-    '../layers/admin_workspace',
-    '../layers/auth',
-    '../layers/orders',
+    "../layers/admin_workspace",
+    "../layers/auth",
+    "../layers/orders",
   ],
 })
 ```
 
-If the app does not use orders, extend products directly:
+Otherwise extend Products directly:
 
 ```ts
-// nuxt.config.ts
 export default defineNuxtConfig({
   extends: [
-    '../layers/admin_workspace',
-    '../layers/auth',
-    '../layers/products',
+    "../layers/admin_workspace",
+    "../layers/auth",
+    "../layers/products",
   ],
 })
 ```
 
-Adjust the relative paths for the app repository. Do not extend both `orders` and `products`; the orders layer already provides the products dependency.
+Adjust paths for the consuming repository. Do not extend both `orders` and
+`products`.
 
 ## 3. Configure the app
 
-Add the application database prefix and, when needed, product permissions and custom renderer IDs:
-
 ```ts
-// nuxt.config.ts
 export default defineNuxtConfig({
-  extends: [
-    '../layers/admin_workspace',
-    '../layers/auth',
-    '../layers/orders',
-  ],
-
   runtimeConfig: {
-    dbLoginPrefix: 'my-shop',
-
+    dbLoginPrefix: "my-shop",
     products: {
       roleMap: {
-        'products:catalog:view': ['admin', 'catalog-editor', 'stock-manager'],
-        'products:catalog:edit': ['admin', 'catalog-editor'],
-        'products:inventory:edit': ['admin', 'stock-manager'],
-        'products:types:manage': ['admin'],
-        'products:categories:manage': ['admin', 'catalog-editor'],
-        'products:migrations:admin': ['admin'],
+        "products:catalog:view": ["admin", "catalog-editor", "stock-manager"],
+        "products:catalog:edit": ["admin", "catalog-editor"],
+        "products:inventory:edit": ["admin", "stock-manager"],
+        "products:types:manage": ["admin"],
+        "products:categories:manage": ["admin", "catalog-editor"],
+        "products:migrations:admin": ["admin"],
       },
-      rendererIds: [],
     },
-
     orders: {
-      // Set only while old orders product-write adapters are still used.
-      productsTypeId: '',
+      // Set only while old orders product-write adapters are used.
+      productsTypeId: "",
     },
   },
 })
 ```
 
-Every capability includes `admin`, so `roleMap` may be omitted initially. The
-default `product-forms-manager` role is limited to form authoring and the
-read-only type summaries needed by that workspace. Server routes enforce these
-permissions independently of the visible navigation. Do not configure
-`products:forms:manage`: its role names are fixed end-to-end; all other
-capability role mappings remain configurable.
+The default role for every Products capability is `admin`, so the complete
+`roleMap` can be omitted initially. Product Type form composition is governed
+only by `products:types:manage`.
 
-The canonical embedded product and stock editor at `/admin/products/:id` is an
-administrator-only page. `products:inventory:edit` protects the server inventory
-API and consumer-provided stock surfaces; assigning it to `stock-manager` does
-not grant that role access to the canonical editor. A non-admin stock surface
-must also grant `products:catalog:view` so it can load SKU/inventory aggregates,
-as shown above, and must provide its own page/navigation authorization.
-
-Available capabilities are:
+Available capabilities:
 
 - `products:catalog:view`
 - `products:catalog:edit`
 - `products:inventory:edit`
-- `products:forms:manage`
 - `products:types:manage`
 - `products:categories:manage`
 - `products:migrations:admin`
 
-## 4. Configure CouchDB and auth
+The canonical product editor remains administrator-only. A custom stock page
+for another role must grant `products:inventory:edit`,
+`products:catalog:view`, and matching consumer navigation/page access.
 
-Supply the values required by the database and auth layers. For local development, a typical `.env` contains:
+## 4. Configure CouchDB and authentication
+
+A typical development environment provides:
 
 ```dotenv
 COUCHDB_URL=http://localhost:5984
-COUCHDB_ADMIN_AUTH=<base64-of-username:password>
+COUCHDB_ADMIN_AUTH=<base64-username-and-password>
 COUCHDB_COOKIE_SECRET=<long-random-secret>
 ```
 
-`COUCHDB_ADMIN_AUTH` must be Base64-encoded `username:password`. Do not commit real credentials.
+Do not commit real credentials. On startup, the layer initializes
+`${dbLoginPrefix}-products` and its design document.
 
-On server startup, the products layer initializes `${dbLoginPrefix}-products` and installs its CouchDB design document. The application should have permission to create/update that database and its design document.
+Products does not add nested CouchDB `_config` values. Keep other app
+environment settings as flat keys in `cf_env_<app-slug>`.
 
-The products layer does not add nested CouchDB `_config` values. If the app stores other environment settings there, use flat keys in `cf_env_<app-slug>`.
+## 5. Build and start
 
-## 5. Install, build, and start the app
-
-Use the package manager and scripts defined by the implementing repository. For a Bun-based app, the usual flow is:
+Use the consuming repository's scripts. For a Bun app:
 
 ```bash
 bun install
@@ -130,21 +114,19 @@ bun run build
 bun run dev
 ```
 
-Confirm startup initializes `<dbLoginPrefix>-products` without CouchDB errors. Build before migrating or creating production data.
+Confirm startup initializes the Products database without CouchDB errors.
 
 ## 6. Verify admin integration
 
-Sign in as a user with the `admin` role, then open:
+Sign in with an `admin` user and verify:
 
 - `/admin/products` — catalog
 - `/admin/products/new` — create a product
-- `/admin/products/types` — product types and visual form builder
-- `/admin/products/fragments` — reusable form fragments
-- `/admin/products/fields` — reusable typed fields
+- `/admin/products/types` — Product Types and embedded form builder
 - `/admin/products/categories` — storefront categories
-- `/admin/products/migrations` — legacy catalog migration
+- `/admin/products/migrations` — legacy migration
 
-For automated local browser testing, establish the authenticated cookie first:
+For automated local QA, create the authenticated cookie in the browser context:
 
 ```http
 POST /api/login-with-password
@@ -156,30 +138,46 @@ Content-Type: application/json
 }
 ```
 
-Navigate to `/admin/products` in the same cookie-preserving browser session. A protected API may intentionally return `404` when the session lacks the required capability.
+Then navigate in the same cookie-preserving context. Protected APIs may return
+`404` when the session lacks the required capability.
 
-## 7. Create the first product form
+## 7. Create the first Product Type
 
-Use this authoring flow: **Fields → Fragments → New type → Add type → New product**.
+1. Open **Product types** and click **New type**.
+2. Enter its name. The slug follows the name until you manually customize it.
+3. Choose **Simple / one SKU** or **Product with SKUs**.
+4. Add a visual category and one or more sections.
+5. In each section, choose a core field type and click **Add field**.
+6. Configure the field label/key, Product or SKU scope, Required/Public/Visible
+   flags, help text, and Full/Half/Third width.
+7. For Select or Multi-select, add string-valued options.
+8. Reorder fields or move them between sections as needed.
+9. Click **Add type**. Until then, the complete type remains local and unsaved.
+10. Create storefront categories separately, then create the first Product.
 
-1. Open **Fields** and create reusable definitions such as description, brand, size, color, material, or weight. Choose the value type, scope, renderer, cardinality, visibility, and options.
-2. Open **Fragments** when fields should be shared across multiple product types. Arrange field placements into visual categories and sections.
-3. Open **Product types** and click **New type**. The new form is local and unsaved. Its slug follows the name until you manually edit the slug.
-4. Attach reusable fragments and add any type-specific categories, sections, and field placements.
-5. Click **Add type** beside the form. The saved type is immediately usable. Later edits use **Save type** and overwrite the current type revision-safely.
-6. Open **Categories** and create the storefront category tree. Storefront categories are separate from visual form categories.
-7. Open **Catalog** and create the first product using the saved type.
+The nine field types are Text, Textarea, Number, Boolean, Select,
+Multi-select, Money, Image, and SKU. Renderer, value shape, and cardinality are
+derived automatically. SKU fields always use SKU scope.
 
-There are two commerce modes:
+Selecting a saved type shows its read-only overview. Use **Edit type** to create
+an isolated working copy, **Save type** to overwrite the current revision, or
+**Cancel editing** to discard all local changes.
 
-- **Simple product** — the editor manages one embedded default SKU. Use it when the sellable item does not have selectable variants.
-- **Product with variants** — the product owns one or more explicit SKUs. Use it for sizes, colors, packages, or other independently priced/stocked variants.
+There is no draft, publish, version, preview, or rollback lifecycle. A type
+cannot be deleted while Products reference it, and a populated type cannot
+change commerce mode without an explicit migration.
 
-There is no product-type draft, publication, version, preview, or rollback lifecycle. Saving a field or fragment does not silently update types that reference it; open and re-save each referencing type to adopt the reusable change. A type cannot be deleted while products reference it, and a populated type cannot switch commerce mode without an explicit migration.
+## 8. Create Products and SKUs
 
-## 8. Use the storefront API
+- **Simple product:** the editor manages one default SKU with price, currency,
+  code, status, SKU-scoped fields, and inventory.
+- **Product with SKUs:** add explicit variants with independent identity,
+  dynamic values, pricing, state, and stock.
 
-Canonical public routes are:
+Product and SKU dynamic values are keyed by embedded field ID. Removing a field
+from a Product Type does not silently delete unknown stored values.
+
+## 9. Use the public API
 
 ```text
 GET /api/products
@@ -188,121 +186,90 @@ GET /api/products/categories
 GET /api/products/categories/:slug
 ```
 
-Example smoke checks:
-
-```bash
-curl http://localhost:3000/api/products
-curl http://localhost:3000/api/products/categories
-curl http://localhost:3000/api/products/<product-slug>
-```
-
-New application code should use `/api/products/**` and `/api/admin/products/**`. Routes under `/api/store/products/**` and `/api/orders/products/**` are temporary orders-layer compatibility adapters and return deprecation metadata.
-
-## 9. Add a custom field renderer when needed
-
-Bundled renderer IDs are:
-
-```text
-core:text
-core:textarea
-core:number
-core:boolean
-core:select
-core:multiselect
-core:money
-core:image
-core:sku
-```
-
-For an app-specific renderer, first allow its stable ID on the server:
-
-```ts
-runtimeConfig: {
-  products: {
-    rendererIds: ['my-shop:dimension'],
-  },
-}
-```
-
-Then register the trusted Vue component in the app:
-
-```ts
-// app/plugins/products-renderers.client.ts
-import DimensionField from '~/components/products/DimensionField.vue'
-
-export default defineNuxtPlugin(() => {
-  registerProductRenderer('my-shop:dimension', DimensionField)
-})
-```
-
-Only renderer IDs are stored in CouchDB. Executable Vue components remain trusted application code.
+New code should use `/api/products/**` and `/api/admin/products/**`.
+`/api/store/products/**` and `/api/orders/products/**` are temporary
+orders-layer adapters with deprecation metadata.
 
 ## 10. Integrate orders and inventory
 
-When the app extends `orders`, checkout uses product/SKU snapshots and stock reservations from the products layer. Send a stable `Idempotency-Key` for every checkout attempt and reuse it when retrying the same order:
+Checkout uses Product/SKU snapshots and inventory reservations. Send and reuse
+a stable idempotency key when retrying the same purchase:
 
 ```http
-Idempotency-Key: checkout-<stable-client-generated-id>
+Idempotency-Key: checkout-<stable-client-id>
 ```
 
-This prevents duplicate orders and double stock consumption. The persisted order records the product/SKU snapshot and reservation ID.
-
-Inventory is maintained per SKU. Reservation allocation, commit, release, expiry, and recovery are idempotent and checkpointed, but the implementing app should still test its real checkout retry and failure behavior before launch.
+Test reservation, commit, release, expiry, and retry behavior in the real
+consumer before launch.
 
 ## 11. Migrate a legacy orders catalog
 
-Skip this section for a completely new catalog. For an app with legacy `orders_product` documents:
+Skip this for a new catalog. For legacy `orders_product` documents:
 
 1. Open `/admin/products/migrations`.
-2. Run discovery against the app's legacy orders database.
-3. Run a dry run and review the source count/signature and generated simple product type, fields, fragment, categories, and sections.
-4. Execute only after the dry-run result is accepted.
-5. Retry a failed checkpointed job from the migration screen instead of starting an unrelated migration.
-6. Verify product count, slugs and aliases, state, descriptions, tags, images, prices, default SKUs, inventory, and public API parity.
-7. Move callers to canonical products APIs and record any remaining compatibility-route users.
+2. Discover the legacy orders database.
+3. Run and review the dry run and source signature.
+4. Execute the checkpointed migration.
+5. Verify Product count, slugs/aliases, status, content values, prices, default
+   SKUs, inventory, and public responses.
 
-Migration is deterministic and restartable. It refuses execution if the legacy source changed after review.
+A fresh import generates one embedded Product Type. It does not create Fields
+or Form Fragments. The migration is deterministic and restartable and refuses
+execution if its source changed after review.
 
-## 12. Pre-launch checklist
+## 12. Clean-break data requirement
 
-- [ ] The app references the intended products-layer revision.
-- [ ] `dbLoginPrefix` is app-specific and has no trailing hyphen.
-- [ ] CouchDB and auth environment values are valid.
+Do not point this layer at a Products database containing old standalone Field,
+Form Fragment, old-shape Product Type, Product, or SKU documents. There is no
+automatic conversion or compatibility reader. Reset or recreate Products data
+before adopting the embedded model.
+
+This requirement applies to Products-layer data, not the legacy orders source
+used by the migration workflow.
+
+## 13. Pre-launch checklist
+
+- [ ] The app references the intended Products-layer revision.
 - [ ] The production build passes.
-- [ ] An authorized user can access every required `/admin/products/**` page.
-- [ ] Unauthorized product API access is rejected.
-- [ ] At least one product type has been added and is immediately selectable for a new product.
-- [ ] A simple or variant product can be created, edited, listed, and fetched publicly.
-- [ ] Storefront categories resolve through the canonical API.
-- [ ] SKU inventory updates correctly.
-- [ ] Checkout retries with the same `Idempotency-Key` do not duplicate orders or consume stock twice.
-- [ ] Any legacy migration has passed count, field, price, SKU, stock, and public-response parity checks.
-- [ ] The implementing repository records its result in its own `docs/implementation_results` folder.
+- [ ] CouchDB and auth settings are valid.
+- [ ] Products navigation contains Catalog, Product types, Categories, and
+      Migrations.
+- [ ] An authorized user can add and edit an embedded Product Type.
+- [ ] All required core field types render correctly.
+- [ ] A simple or variant Product can be created and fetched publicly.
+- [ ] SKU inventory and checkout retries behave correctly.
+- [ ] Any legacy migration passes count, content, price, SKU, stock, and public
+      response parity.
+- [ ] The consuming repository records its result under
+      `docs/implementation_results`.
 
 ## Troubleshooting
 
-### Products database is not created
+### The Products database is not created
 
-Check `dbLoginPrefix`, CouchDB connectivity, `COUCHDB_ADMIN_AUTH`, and startup logs. The expected database is `<dbLoginPrefix>-products`.
+Check `dbLoginPrefix`, CouchDB connectivity, `COUCHDB_ADMIN_AUTH`, and startup
+logs.
 
 ### Products navigation is missing
 
-Confirm the app composes `admin_workspace` and `auth`, the current user has the `admin` role required by the default navigation, and the app has not overridden the products app-config section.
+Confirm the app composes `admin_workspace` and `auth`, and the user has the
+configured role.
 
-### Admin API returns 404
+### Admin APIs return 404
 
-Protected product routes intentionally hide unauthorized resources. Confirm the `AuthSession` cookie and the relevant capability mapping.
+Protected Products routes intentionally hide unauthorized resources. Check the
+`AuthSession` cookie and capability map.
 
-### A field renderer cannot be saved or rendered
+### An existing Product Type does not appear
 
-For bundled renderers, use an exact `core:*` ID. For a custom renderer, add the same stable ID to `runtimeConfig.products.rendererIds` and register the Vue component in client code.
+Old-shape types are unsupported and ignored. Reset/recreate the Products
+database and add embedded Product Types.
 
-### A product type cannot change commerce mode
+### Commerce mode cannot change
 
-Commerce mode cannot be changed after products populate that type. Create a new type or explicitly migrate the affected catalog.
+Create a new type or explicitly migrate the populated catalog.
 
 ## Related documentation
 
-- [Products layer reference](README.md)
-- [Per-repository adoption checklist](consumer-adoption-checklist.md)
-- [Completed implementation summary](implementation_results/2026-07-19-products-layer-complete.md)
+- [Products reference](README.md)
+- [Consumer adoption checklist](consumer-adoption-checklist.md)

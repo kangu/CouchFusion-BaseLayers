@@ -14,14 +14,12 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
 - Keep stable commerce fields outside dynamic `values` maps.
 - Never delete unknown dynamic values implicitly.
 - Saved product types are immediately usable. A save overwrites the current
-  resolved form contract revision-safely; there is no draft/publish/version lifecycle.
-- Re-save each referencing product type after changing a reusable field or
-  fragment so its embedded resolved contract adopts that change.
+  embedded form revision-safely; there is no draft/publish/version lifecycle.
+- Product types directly own visual categories, sections, and embedded fields.
+- Only the nine bundled core field types are supported; renderer metadata is
+  derived and consumer renderer registration is not available.
 - Compose this layer with `auth` and `admin_workspace` to activate the protected
   `/admin/products/**` pages and role-aware sidebar section.
-- Configure additional trusted renderer IDs in
-  `runtimeConfig.products.rendererIds`; register their Vue components through
-  `registerProductRenderer` on the client.
 - Add tests before production behavior and run them with `bunx vitest --config vitest.config.ts products/tests/...` from the layers repository.
 - Consumers are separate Git repositories. Adopt and verify one consumer at a time; never batch-write across repositories.
 - If `orders` is consumed, it already extends this layer. Configure `runtimeConfig.orders.productsTypeId` only while legacy write adapters remain in use.
@@ -40,15 +38,12 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
 
 - Catalog: `/admin/products`
 - Product types and form builder: `/admin/products/types`
-- Reusable form fragments: `/admin/products/fragments`
-- Typed field definitions: `/admin/products/fields`
 - Storefront categories: `/admin/products/categories`
 - Legacy migration: `/admin/products/migrations`
 
 Catalog, type, category, inventory, and migration pages require `admin` by
-default. Fields and Form fragments also admit the canonical
-`product-forms-manager` role, while all writes remain protected by server-side
-products capabilities.
+default, while all writes remain protected by server-side Products
+capabilities.
 
 The inventory controls embedded in the canonical product editor remain
 administrator-only. `products:inventory:edit` is a server API capability for
@@ -62,5 +57,7 @@ or navigation access from the inventory capability.
 - `/api/store/products/**` and `/api/orders/products/**` belong to the orders compatibility boundary and must carry deprecation metadata/headers.
 - Product type deletion is blocked while products reference the type, and a
   populated type cannot change commerce mode without an explicit migration.
+- The embedded Product Type model is a clean break. Consuming apps reset or
+  recreate old Products-layer Product Type, Product, and SKU data.
 - Migration is dry-run gated, source-signature protected, deterministic, checkpointed, and restartable.
 - Before completion run the products+orders Vitest suites and build `tests/fixtures/consumer` with the auth layer's required fixture environment values.
