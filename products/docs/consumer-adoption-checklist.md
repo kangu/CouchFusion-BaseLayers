@@ -18,12 +18,14 @@ batch-write or batch-commit across consumers.
       context used for admin QA.
 - [ ] Verify the Products sidebar contains Catalog, Product types, Categories,
       and Migrations only.
-- [ ] Verify `/admin/products`, `/new`, `/:id`, `/types`, `/categories`, and
-      `/migrations`.
+- [ ] Verify `/admin/products`, `/new`, `/:id`, `/types`, `/types/new`,
+      `/types/:id/edit`, `/categories`, and `/migrations`.
 - [ ] Confirm `products:types:manage` grants Product Type composition and that
       no forms-only role/capability is configured.
-- [ ] Add an unsaved Product Type with categories, sections, and representative
-      Product- and SKU-scoped core fields.
+- [ ] Add an unsaved Product Type with sections and representative Product- and
+      SKU-scoped core fields.
+- [ ] Confirm the Product Types index stays read-only and New/Edit open
+      dedicated full-width pages.
 - [ ] Confirm label-to-key behavior, Select/Multi-select options, SKU scope,
       field movement/removal, and Add/Save/Cancel actions.
 - [ ] Confirm deleting a referenced type and changing a populated type's

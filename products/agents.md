@@ -9,13 +9,13 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
 - Use the `#products` alias for cross-layer imports.
 - Store data in `${dbLoginPrefix}-products`.
 - Extend `database`; consuming apps also provide `auth` and `admin_workspace` for protected admin pages.
-- Keep form categories separate from storefront categories.
+- Keep embedded Product Type sections separate from storefront categories.
 - Simple products always persist one default SKU; variant products persist explicit SKUs.
 - Keep stable commerce fields outside dynamic `values` maps.
 - Never delete unknown dynamic values implicitly.
 - Saved product types are immediately usable. A save overwrites the current
   embedded form revision-safely; there is no draft/publish/version lifecycle.
-- Product types directly own visual categories, sections, and embedded fields.
+- Product types directly own sections and embedded fields.
 - Only the nine bundled core field types are supported; renderer metadata is
   derived and consumer renderer registration is not available.
 - Compose this layer with `auth` and `admin_workspace` to activate the protected
@@ -37,7 +37,9 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
 ## Admin workspace surface
 
 - Catalog: `/admin/products`
-- Product types and form builder: `/admin/products/types`
+- Product type overview: `/admin/products/types`
+- New Product Type editor: `/admin/products/types/new`
+- Saved Product Type editor: `/admin/products/types/:id/edit`
 - Storefront categories: `/admin/products/categories`
 - Legacy migration: `/admin/products/migrations`
 

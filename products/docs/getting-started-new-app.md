@@ -122,7 +122,9 @@ Sign in with an `admin` user and verify:
 
 - `/admin/products` — catalog
 - `/admin/products/new` — create a product
-- `/admin/products/types` — Product Types and embedded form builder
+- `/admin/products/types` — Product Type list and read-only overview
+- `/admin/products/types/new` — full-width Product Type creation
+- `/admin/products/types/:id/edit` — full-width Product Type editing
 - `/admin/products/categories` — storefront categories
 - `/admin/products/migrations` — legacy migration
 
@@ -146,7 +148,7 @@ Then navigate in the same cookie-preserving context. Protected APIs may return
 1. Open **Product types** and click **New type**.
 2. Enter its name. The slug follows the name until you manually customize it.
 3. Choose **Simple / one SKU** or **Product with SKUs**.
-4. Add a visual category and one or more sections.
+4. Add one or more sections.
 5. In each section, choose a core field type and click **Add field**.
 6. Configure the field label/key, Product or SKU scope, Required/Public/Visible
    flags, help text, and Full/Half/Third width.
@@ -159,9 +161,10 @@ The nine field types are Text, Textarea, Number, Boolean, Select,
 Multi-select, Money, Image, and SKU. Renderer, value shape, and cardinality are
 derived automatically. SKU fields always use SKU scope.
 
-Selecting a saved type shows its read-only overview. Use **Edit type** to create
-an isolated working copy, **Save type** to overwrite the current revision, or
-**Cancel editing** to discard all local changes.
+Selecting a saved type shows its read-only overview. Use **Edit type** to open
+its dedicated full-width workspace and create an isolated working copy,
+**Save type** to overwrite the current revision, or **Cancel** to discard all
+local changes.
 
 There is no draft, publish, version, preview, or rollback lifecycle. A type
 cannot be deleted while Products reference it, and a populated type cannot
@@ -220,9 +223,9 @@ execution if its source changed after review.
 ## 12. Clean-break data requirement
 
 Do not point this layer at a Products database containing old standalone Field,
-Form Fragment, old-shape Product Type, Product, or SKU documents. There is no
-automatic conversion or compatibility reader. Reset or recreate Products data
-before adopting the embedded model.
+Form Fragment, category-shaped or other old-shape Product Type, Product, or SKU
+documents. There is no automatic conversion or compatibility reader. Reset or
+recreate Products data before adopting the embedded model.
 
 This requirement applies to Products-layer data, not the legacy orders source
 used by the migration workflow.

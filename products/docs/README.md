@@ -41,9 +41,8 @@ in CouchDB `_config` remain flat entries under `cf_env_<app-slug>`.
 
 ```text
 Product Type
-└── visual categories
-    └── sections
-        └── embedded fields
+└── sections
+    └── embedded fields
 ```
 
 Product Types do not reference reusable Fields or Form Fragments. Each embedded
@@ -66,10 +65,12 @@ Renderer, value type, and cardinality are derived from the core type. Custom
 renderer registration is not supported. Select and Multi-select option values
 are strings.
 
-The authoring flow is **New type → categories → sections → fields → Add type →
-New product**. New types remain unsaved until **Add type** is clicked. Existing
-types use **Save type**, overwriting the current CouchDB revision. There is no
-draft, publication, version, preview, or rollback lifecycle.
+The authoring flow is **Product types → New type → sections → fields → Add
+type → New product**. New types remain unsaved until **Add type** is clicked.
+Selecting a saved type shows its read-only overview; **Edit type** opens a
+dedicated full-width editor. Existing types use **Save type**, overwriting the
+current CouchDB revision. There is no draft, publication, version, preview, or
+rollback lifecycle.
 
 Deleting a referenced Product Type is blocked. Changing the commerce mode of a
 populated type also requires an explicit catalog migration.
@@ -84,20 +85,23 @@ populated type also requires an explicit catalog migration.
 - Dynamic Product and SKU values are stored by stable embedded field ID.
 - Unknown dynamic values survive edits unless an explicit migration removes
   them.
-- Storefront categories are independent from visual form categories.
+- Storefront categories are independent from embedded Product Type sections.
 
 ## Admin workspace
 
 The Products sidebar contains:
 
 - Catalog — `/admin/products`
-- Product types — `/admin/products/types`
+- Product type overview — `/admin/products/types`
+- New Product Type — `/admin/products/types/new`
+- Edit Product Type — `/admin/products/types/:id/edit`
 - Categories — `/admin/products/categories`
 - Migrations — `/admin/products/migrations`
 
-The Product Type screen is browse-first. Selecting a saved type shows a
-read-only overview; **Edit type** explicitly creates the isolated working copy.
-Saving persists the whole embedded form atomically.
+The Product Type overview is browse-only. Selecting a saved type never creates
+an editable clone. **New type** and **Edit type** open dedicated full-width
+pages, where saving persists the whole embedded form atomically and canceling
+discards the isolated working copy.
 
 ## Permissions
 
@@ -141,7 +145,8 @@ canonical routes.
 ## Clean-break adoption
 
 The embedded form model is intentionally incompatible with the removed
-standalone field/fragment documents and old-shape Product Type documents.
+standalone field/fragment documents, category-shaped Product Type forms, and
+other old-shape Product Type documents.
 Existing Products-layer Product and SKU data is also not converted. A
 consuming app must reset or recreate its Products database when adopting this
 model.
