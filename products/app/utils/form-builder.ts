@@ -12,10 +12,8 @@ export const cloneProductTypeForm = (
 export const listProductTypeFieldIds = (
   form: ProductTypeForm,
 ): string[] =>
-  form.categories.flatMap((category) =>
-    category.sections.flatMap((section) =>
-      section.fields.map((field) => field.id),
-    ),
+  form.sections.flatMap((section) =>
+    section.fields.map((field) => field.id),
   );
 
 const nextFieldSequence = (form: ProductTypeForm): number => {
@@ -33,12 +31,10 @@ export const addProductTypeField = (
   const draft = cloneProductTypeForm(form);
   const field = createProductTypeField(fieldType, nextFieldSequence(form));
 
-  for (const category of draft.categories) {
-    const section = category.sections.find((item) => item.id === sectionId);
-    if (section) {
-      section.fields.push(field);
-      return draft;
-    }
+  const section = draft.sections.find((item) => item.id === sectionId);
+  if (section) {
+    section.fields.push(field);
+    return draft;
   }
   throw new Error(`SECTION_NOT_FOUND: ${sectionId}`);
 };
@@ -48,15 +44,13 @@ export const updateProductTypeField = (
   field: ProductTypeField,
 ): ProductTypeForm => {
   const draft = cloneProductTypeForm(form);
-  for (const category of draft.categories) {
-    for (const section of category.sections) {
-      const index = section.fields.findIndex((item) => item.id === field.id);
-      if (index >= 0) {
-        section.fields[index] = JSON.parse(
-          JSON.stringify(field),
-        ) as ProductTypeField;
-        return draft;
-      }
+  for (const section of draft.sections) {
+    const index = section.fields.findIndex((item) => item.id === field.id);
+    if (index >= 0) {
+      section.fields[index] = JSON.parse(
+        JSON.stringify(field),
+      ) as ProductTypeField;
+      return draft;
     }
   }
   throw new Error(`FIELD_NOT_FOUND: ${field.id}`);
@@ -67,13 +61,11 @@ export const removeProductTypeField = (
   fieldId: string,
 ): ProductTypeForm => {
   const draft = cloneProductTypeForm(form);
-  for (const category of draft.categories) {
-    for (const section of category.sections) {
-      const index = section.fields.findIndex((item) => item.id === fieldId);
-      if (index >= 0) {
-        section.fields.splice(index, 1);
-        return draft;
-      }
+  for (const section of draft.sections) {
+    const index = section.fields.findIndex((item) => item.id === fieldId);
+    if (index >= 0) {
+      section.fields.splice(index, 1);
+      return draft;
     }
   }
   throw new Error(`FIELD_NOT_FOUND: ${fieldId}`);
@@ -85,16 +77,14 @@ export const moveProductTypeField = (
   delta: number,
 ): ProductTypeForm => {
   const draft = cloneProductTypeForm(form);
-  for (const category of draft.categories) {
-    for (const section of category.sections) {
-      const index = section.fields.findIndex((item) => item.id === fieldId);
-      if (index < 0) continue;
-      const target = index + delta;
-      if (target < 0 || target >= section.fields.length) return draft;
-      const [field] = section.fields.splice(index, 1);
-      section.fields.splice(target, 0, field!);
-      return draft;
-    }
+  for (const section of draft.sections) {
+    const index = section.fields.findIndex((item) => item.id === fieldId);
+    if (index < 0) continue;
+    const target = index + delta;
+    if (target < 0 || target >= section.fields.length) return draft;
+    const [field] = section.fields.splice(index, 1);
+    section.fields.splice(target, 0, field!);
+    return draft;
   }
   throw new Error(`FIELD_NOT_FOUND: ${fieldId}`);
 };
@@ -106,35 +96,25 @@ export const moveProductTypeFieldToSection = (
 ): ProductTypeForm => {
   const draft = cloneProductTypeForm(form);
   let field: ProductTypeField | undefined;
-  let sourceSectionId: string | undefined;
   let targetFound = false;
 
-  for (const category of draft.categories) {
-    for (const section of category.sections) {
-      if (section.id === targetSectionId) targetFound = true;
-      const index = section.fields.findIndex((item) => item.id === fieldId);
-      if (index >= 0) {
-        field = section.fields.splice(index, 1)[0];
-        sourceSectionId = section.id;
-      }
+  for (const section of draft.sections) {
+    if (section.id === targetSectionId) targetFound = true;
+    const index = section.fields.findIndex((item) => item.id === fieldId);
+    if (index >= 0) {
+      field = section.fields.splice(index, 1)[0];
     }
   }
 
   if (!field) throw new Error(`FIELD_NOT_FOUND: ${fieldId}`);
   if (!targetFound) throw new Error(`SECTION_NOT_FOUND: ${targetSectionId}`);
 
-  for (const category of draft.categories) {
-    const target = category.sections.find(
-      (section) => section.id === targetSectionId,
-    );
-    if (target) {
-      if (sourceSectionId === targetSectionId) {
-        target.fields.push(field);
-      } else {
-        target.fields.push(field);
-      }
-      return draft;
-    }
+  const target = draft.sections.find(
+    (section) => section.id === targetSectionId,
+  );
+  if (target) {
+    target.fields.push(field);
+    return draft;
   }
   return draft;
 };

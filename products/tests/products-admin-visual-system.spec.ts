@@ -9,7 +9,6 @@ const schemaWorkbenchSources = [
   "products/app/pages/admin/products/types.vue",
   "products/app/components/builder/ProductTypeEditor.vue",
   "products/app/components/builder/ProductFormBuilder.vue",
-  "products/app/components/builder/ProductFormCategory.vue",
   "products/app/components/builder/ProductFormSection.vue",
   "products/app/components/builder/ProductTypeFieldEditor.vue",
   "products/app/components/builder/ProductFieldOptionsEditor.vue",

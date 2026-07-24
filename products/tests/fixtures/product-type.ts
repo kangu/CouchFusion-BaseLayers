@@ -21,19 +21,12 @@ export const embeddedField = (
 export const embeddedForm = (
   fields: ProductTypeField[] = [],
 ): ProductTypeForm => ({
-  categories: [
+  sections: [
     {
-      id: "details",
-      title: "Details",
+      id: "main",
+      title: "Main",
       description: "",
-      sections: [
-        {
-          id: "main",
-          title: "Main",
-          description: "",
-          fields,
-        },
-      ],
+      fields,
     },
   ],
 });

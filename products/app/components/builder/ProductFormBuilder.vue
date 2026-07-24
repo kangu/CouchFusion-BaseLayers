@@ -13,7 +13,7 @@ import {
   removeProductTypeField,
   updateProductTypeField,
 } from "../../utils/form-builder";
-import ProductFormCategory from "./ProductFormCategory.vue";
+import ProductFormSection from "./ProductFormSection.vue";
 
 const props = withDefaults(defineProps<{
   modelValue: ProductTypeForm;
@@ -25,42 +25,20 @@ const emit = defineEmits<{
 }>();
 
 const sectionOptions = computed(() =>
-  props.modelValue.categories.flatMap((category) =>
-    category.sections.map((section) => ({
-      id: section.id,
-      label: `${category.title} / ${section.title}`,
-    })),
-  ),
+  props.modelValue.sections.map((section) => ({
+    id: section.id,
+    label: section.title,
+  })),
 );
 
 const clone = () => cloneProductTypeForm(props.modelValue);
 
-const addCategory = () => {
+const addSection = () => {
   const draft = clone();
-  const ids = new Set(draft.categories.map((category) => category.id));
-  let sequence = 1;
-  while (ids.has(`category-${sequence}`)) sequence += 1;
-  draft.categories.push({
-    id: `category-${sequence}`,
-    title: `Category ${sequence}`,
-    description: "",
-    sections: [],
-  });
-  emit("update:modelValue", draft);
-};
-
-const addSection = (categoryId: string) => {
-  const draft = clone();
-  const category = draft.categories.find((item) => item.id === categoryId);
-  if (!category) return;
-  const ids = new Set(
-    draft.categories.flatMap((item) =>
-      item.sections.map((section) => section.id),
-    ),
-  );
+  const ids = new Set(draft.sections.map((section) => section.id));
   let sequence = 1;
   while (ids.has(`section-${sequence}`)) sequence += 1;
-  category.sections.push({
+  draft.sections.push({
     id: `section-${sequence}`,
     title: `Section ${sequence}`,
     description: "",
@@ -69,75 +47,31 @@ const addSection = (categoryId: string) => {
   emit("update:modelValue", draft);
 };
 
-const updateCategory = (
-  categoryId: string,
-  patch: { title?: string; description?: string },
-) => {
-  const draft = clone();
-  const category = draft.categories.find((item) => item.id === categoryId);
-  if (!category) return;
-  Object.assign(category, patch);
-  emit("update:modelValue", draft);
-};
-
 const updateSection = (
   sectionId: string,
   patch: { title?: string; description?: string },
 ) => {
   const draft = clone();
-  for (const category of draft.categories) {
-    const section = category.sections.find((item) => item.id === sectionId);
-    if (section) {
-      Object.assign(section, patch);
-      emit("update:modelValue", draft);
-      return;
-    }
-  }
-};
-
-const removeCategory = (categoryId: string) => {
-  const draft = clone();
-  draft.categories = draft.categories.filter(
-    (category) => category.id !== categoryId,
-  );
+  const section = draft.sections.find((item) => item.id === sectionId);
+  if (!section) return;
+  Object.assign(section, patch);
   emit("update:modelValue", draft);
 };
 
 const removeSection = (sectionId: string) => {
   const draft = clone();
-  for (const category of draft.categories) {
-    const index = category.sections.findIndex(
-      (section) => section.id === sectionId,
-    );
-    if (index >= 0) {
-      category.sections.splice(index, 1);
-      emit("update:modelValue", draft);
-      return;
-    }
-  }
-};
-
-const moveCategory = (categoryId: string, delta: number) => {
-  const draft = clone();
-  const index = draft.categories.findIndex((item) => item.id === categoryId);
-  const target = index + delta;
-  if (index < 0 || target < 0 || target >= draft.categories.length) return;
-  const [category] = draft.categories.splice(index, 1);
-  draft.categories.splice(target, 0, category!);
+  draft.sections = draft.sections.filter((section) => section.id !== sectionId);
   emit("update:modelValue", draft);
 };
 
 const moveSection = (sectionId: string, delta: number) => {
   const draft = clone();
-  for (const category of draft.categories) {
-    const index = category.sections.findIndex((item) => item.id === sectionId);
-    const target = index + delta;
-    if (index < 0 || target < 0 || target >= category.sections.length) continue;
-    const [section] = category.sections.splice(index, 1);
-    category.sections.splice(target, 0, section!);
-    emit("update:modelValue", draft);
-    return;
-  }
+  const index = draft.sections.findIndex((item) => item.id === sectionId);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= draft.sections.length) return;
+  const [section] = draft.sections.splice(index, 1);
+  draft.sections.splice(target, 0, section!);
+  emit("update:modelValue", draft);
 };
 
 const addField = (sectionId: string, fieldType: ProductCoreFieldType) =>
@@ -176,42 +110,38 @@ const moveFieldToSection = (fieldId: string, sectionId: string) =>
     <header class="pfb-builder__masthead">
       <div>
         <p>Product form</p>
-        <h2>Categories, sections and fields</h2>
+        <h2>Sections and fields</h2>
         <span>Fields live directly inside this Product Type.</span>
       </div>
       <button
         type="button"
-        data-testid="add-category"
+        data-testid="add-section"
         :disabled="readonly"
-        @click="addCategory"
+        @click="addSection"
       >
-        Add category
+        Add section
       </button>
     </header>
 
     <div class="pfb-canvas">
-      <ProductFormCategory
-        v-for="category in modelValue.categories"
-        :key="category.id"
-        :category="category"
+      <ProductFormSection
+        v-for="section in modelValue.sections"
+        :key="section.id"
+        :section="section"
         :readonly="readonly"
         :section-options="sectionOptions"
-        @add-section="addSection(category.id)"
-        @update-category="updateCategory(category.id, $event)"
-        @update-section="updateSection"
-        @remove-category="removeCategory(category.id)"
-        @remove-section="removeSection"
-        @move-category="moveCategory(category.id, $event)"
-        @move-section="moveSection"
-        @add-field="addField"
+        @update-section="updateSection(section.id, $event)"
+        @remove-section="removeSection(section.id)"
+        @move-section="moveSection(section.id, $event)"
+        @add-field="addField(section.id, $event)"
         @update-field="updateField"
         @remove-field="removeField"
         @move-field="moveField"
         @move-field-to-section="moveFieldToSection"
       />
-      <div v-if="!modelValue.categories.length" class="pfb-empty pa-empty">
-        <strong>No visual categories</strong>
-        <span>Add a category, then organize its form into sections and fields.</span>
+      <div v-if="!modelValue.sections.length" class="pfb-empty pa-empty">
+        <strong>No sections</strong>
+        <span>Add a section, then compose it from core fields.</span>
       </div>
     </div>
   </section>

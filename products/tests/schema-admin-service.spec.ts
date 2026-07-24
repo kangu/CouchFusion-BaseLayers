@@ -177,7 +177,10 @@ describe("Product Type admin service", () => {
       id: "old",
       name: "Old",
       slug: "old",
-      resolvedLayout: { categories: [] },
+      commerceMode: "simple",
+      form: { categories: [] },
+      createdAt: now,
+      updatedAt: now,
     });
     const service = createProductTypeAdminService(persistence, () => now);
 

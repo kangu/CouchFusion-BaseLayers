@@ -14,19 +14,12 @@ import {
 } from "../app/utils/product-type-fields";
 
 const form = (fields: ProductTypeField[]): ProductTypeForm => ({
-  categories: [
+  sections: [
     {
-      id: "details",
-      title: "Details",
+      id: "identity",
+      title: "Identity",
       description: "",
-      sections: [
-        {
-          id: "identity",
-          title: "Identity",
-          description: "",
-          fields,
-        },
-      ],
+      fields,
     },
   ],
 });
@@ -156,6 +149,17 @@ describe("embedded Product Type fields", () => {
     expect(() => assertValidProductTypeForm(form([first, duplicate]))).toThrow(
       "INVALID_PRODUCT_TYPE_FORM: duplicate field id same",
     );
+  });
+
+  it("requires unique direct section IDs", () => {
+    expect(() =>
+      assertValidProductTypeForm({
+        sections: [
+          { id: "details", title: "Details", description: "", fields: [] },
+          { id: "details", title: "More", description: "", fields: [] },
+        ],
+      }),
+    ).toThrow("INVALID_PRODUCT_TYPE_FORM: duplicate section id details");
   });
 
   it("rejects invalid SKU scope and field options", () => {

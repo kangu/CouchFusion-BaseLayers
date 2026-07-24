@@ -20,7 +20,7 @@ describe("product type editor utilities", () => {
       name: "Product type 2",
       slug: "product-type-2",
       commerceMode: "simple",
-      form: { categories: [] },
+      form: { sections: [] },
     });
     expect(draft._rev).toBeUndefined();
     expect(draft).not.toHaveProperty("fragmentIds");

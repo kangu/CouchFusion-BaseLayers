@@ -22,7 +22,7 @@ export const createProductTypeDraft = (
     name,
     slug: slugifyProductTypeName(name),
     commerceMode: "simple",
-    form: { categories: [] },
+    form: { sections: [] },
     createdAt: "",
     updatedAt: "",
   };

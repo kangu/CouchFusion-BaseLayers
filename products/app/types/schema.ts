@@ -44,15 +44,8 @@ export interface ProductTypeFormSection {
   fields: ProductTypeField[];
 }
 
-export interface ProductTypeFormCategory {
-  id: string;
-  title: string;
-  description: string;
-  sections: ProductTypeFormSection[];
-}
-
 export interface ProductTypeForm {
-  categories: ProductTypeFormCategory[];
+  sections: ProductTypeFormSection[];
 }
 
 export interface ProductTypeDocument {
