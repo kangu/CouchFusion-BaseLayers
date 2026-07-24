@@ -38,10 +38,10 @@ export const productsDesignDocument: CouchDBDesignDocument = {
       map: `function (doc) { if (doc.type === 'product_category') emit([doc.parentId || null, doc.sortOrder || 0, doc.name || doc._id], null); }`,
     },
     product_types_by_updated_at: {
-      map: `function (doc) { if (doc.type === 'product_type' && doc.form && Array.isArray(doc.form.categories)) emit([doc.updatedAt, doc._id], null); }`,
+      map: `function (doc) { if (doc.type === 'product_type' && doc.form && Array.isArray(doc.form.sections)) emit([doc.updatedAt, doc._id], null); }`,
     },
     product_types_by_slug: {
-      map: `function (doc) { if (doc.type === 'product_type' && doc.form && Array.isArray(doc.form.categories) && doc.slug) emit(doc.slug, null); }`,
+      map: `function (doc) { if (doc.type === 'product_type' && doc.form && Array.isArray(doc.form.sections) && doc.slug) emit(doc.slug, null); }`,
     },
     migrations_by_state: {
       map: `function (doc) { if (doc.type === 'product_migration') emit([doc.state, doc.updatedAt, doc._id], null); }`,

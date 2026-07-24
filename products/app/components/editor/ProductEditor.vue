@@ -79,30 +79,27 @@ const simpleInventory = computed(() =>
         </section>
 
         <section
-          v-for="(category, categoryIndex) in productType.form.categories"
-          :key="category.id"
-          class="pe-card pa-card pe-schema-category"
+          v-for="(section, sectionIndex) in productType.form.sections"
+          :key="section.id"
+          class="pe-card pa-card pe-form-section"
         >
-          <div class="pe-section-number">{{ String(categoryIndex + 2).padStart(2, '0') }}</div>
+          <div class="pe-section-number">{{ String(sectionIndex + 2).padStart(2, '0') }}</div>
           <div class="pe-section-body">
-            <p class="pe-eyebrow">Form category</p>
-            <h2>{{ category.title }}</h2>
-            <p v-if="category.description" class="pe-description">{{ category.description }}</p>
-            <section v-for="section in category.sections" :key="section.id" class="pe-form-section">
-              <header><h3>{{ section.title }}</h3><p>{{ section.description }}</p></header>
-              <div class="pe-fields-grid">
-                <ProductDynamicField
-                  v-for="field in section.fields.filter(item => item.visible && item.scope === 'product')"
-                  :key="field.id"
-                  :class="`pe-width-${field.width}`"
-                  :model-value="modelValue.values[field.id]"
-                  :field="field"
-                  :disabled="disabled"
-                  :issue="issueByField[field.id]"
-                  @update:model-value="updateDynamicValue(field.id, $event)"
-                />
-              </div>
-            </section>
+            <p class="pe-eyebrow">Product section</p>
+            <h2>{{ section.title }}</h2>
+            <p v-if="section.description" class="pe-description">{{ section.description }}</p>
+            <div class="pe-fields-grid">
+              <ProductDynamicField
+                v-for="field in section.fields.filter(item => item.visible && item.scope === 'product')"
+                :key="field.id"
+                :class="`pe-width-${field.width}`"
+                :model-value="modelValue.values[field.id]"
+                :field="field"
+                :disabled="disabled"
+                :issue="issueByField[field.id]"
+                @update:model-value="updateDynamicValue(field.id, $event)"
+              />
+            </div>
           </div>
         </section>
 
@@ -172,7 +169,7 @@ const simpleInventory = computed(() =>
 .pe-section-number { display: none; }
 .pe-section-body { min-width: 0; padding: clamp(1rem, 2vw, 1.5rem); }
 .pe-section-body h2 { margin: 0.25rem 0; font-size: 1.25rem; font-weight: 750; }
-.pe-description, .pe-form-section header p { color: var(--pa-text-muted); font-size: 0.875rem; }
+.pe-description { color: var(--pa-text-muted); font-size: 0.875rem; }
 .pe-two-column, .pe-three-column, .pe-sku-grid, .pe-fields-grid { display: grid; gap: 1rem; margin-top: 1rem; }
 .pe-two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pe-three-column { grid-template-columns: 1.4fr 0.7fr 0.55fr; }
@@ -183,8 +180,6 @@ const simpleInventory = computed(() =>
 .pe-width-third { grid-column: span 2; }
 .pe-editor label { display: grid; gap: 0.4rem; }
 .pe-editor label > span { color: var(--pa-text); font-size: 0.82rem; font-weight: 650; }
-.pe-form-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--pa-border); }
-.pe-form-section h3 { margin: 0; font-size: 1rem; font-weight: 750; }
 .pe-editor__rail { display: grid; position: sticky; top: 1rem; align-content: start; gap: 1rem; height: max-content; }
 .pe-rail-card { padding: 1rem; box-shadow: none; }
 @media(max-width:900px) { .pe-editor__grid { grid-template-columns: minmax(0, 1fr); } .pe-editor__rail { position: static; grid-row: 1; } .pe-two-column, .pe-three-column, .pe-sku-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -302,7 +302,7 @@ const hasCurrentTypeContract = (
   productType: ProductTypeDocument,
 ): boolean => Boolean(
   productType.form &&
-  Array.isArray(productType.form.categories),
+  Array.isArray(productType.form.sections),
 );
 
 const validateValues = (

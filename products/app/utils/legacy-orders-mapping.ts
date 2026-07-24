@@ -108,25 +108,18 @@ export const createLegacyCatalogScaffold = (
     slug: typeId,
     commerceMode: "simple",
     form: {
-      categories: [
+      sections: [
         {
-          id: `${typeId}-catalog`,
-          title: "Legacy catalog",
-          description: "Fields preserved from the previous orders catalog.",
-          sections: [
-            {
-              id: `${typeId}-content`,
-              title: "Content",
-              description: "Storefront content and imagery.",
-              fields: fields.slice(0, 3),
-            },
-            {
-              id: `${typeId}-merchandising`,
-              title: "Merchandising",
-              description: "Ordering and featured state.",
-              fields: fields.slice(3),
-            },
-          ],
+          id: `${typeId}-content`,
+          title: "Content",
+          description: "Storefront content and imagery.",
+          fields: fields.slice(0, 3),
+        },
+        {
+          id: `${typeId}-merchandising`,
+          title: "Merchandising",
+          description: "Ordering and featured state.",
+          fields: fields.slice(3),
         },
       ],
     },

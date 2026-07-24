@@ -36,5 +36,11 @@ describe("products database foundation", () => {
     expect(productsDesignDocument.views).not.toHaveProperty(
       "schema_versions_by_product_type",
     );
+    expect(
+      productsDesignDocument.views.product_types_by_updated_at?.map,
+    ).toContain("doc.form.sections");
+    expect(
+      productsDesignDocument.views.product_types_by_updated_at?.map,
+    ).not.toContain("doc.form.categories");
   });
 });

@@ -56,22 +56,19 @@ describe("legacy orders product migration", () => {
     expect(scaffold).toHaveLength(1);
     expect(productType).toMatchObject({
       form: {
-        categories: [
+        sections: expect.arrayContaining([
           expect.objectContaining({
-            sections: expect.arrayContaining([
+            fields: expect.arrayContaining([
               expect.objectContaining({
-                fields: expect.arrayContaining([
-                  expect.objectContaining({
-                    id: "legacy-kids-store-description",
-                    fieldType: "textarea",
-                  }),
-                ]),
+                id: "legacy-kids-store-description",
+                fieldType: "textarea",
               }),
             ]),
           }),
-        ],
+        ]),
       },
     });
+    expect(productType?.form).not.toHaveProperty("categories");
 
     const mapped = mapLegacyOrdersProduct(
       "kids-store",
@@ -101,7 +98,7 @@ describe("legacy orders product migration", () => {
     expect(report.createdByType).not.toHaveProperty("product_form_fragment");
     expect(report.stockParity).toBe(true);
     expect(state.catalog.get("product_type:legacy-kids-store")).toMatchObject({
-      form: { categories: expect.any(Array) },
+      form: { sections: expect.any(Array) },
       productReferences: [
         "product:legacy:product%3Abracelet-old",
         "product:legacy:product%3Abracelet-archived",
@@ -134,7 +131,7 @@ describe("legacy orders product migration", () => {
 
     const productType = state.catalog.get("product_type:legacy-kids-store")!;
     expect(productType).toMatchObject({
-      form: { categories: expect.any(Array) },
+      form: { sections: expect.any(Array) },
       productReferences: expect.arrayContaining([
         "product:legacy:product%3Abracelet-old",
       ]),

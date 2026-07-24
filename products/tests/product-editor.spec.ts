@@ -18,14 +18,34 @@ const productType = (
   name: "Standard",
   slug: "standard",
   commerceMode,
-  form: embeddedForm([
-    embeddedField("size", "text", {
-      label: "Size",
-      helpText: "Sellable size",
-      scope: "sku",
-      width: "half",
-    }),
-  ]),
+  form: {
+    sections: [
+      {
+        id: "identity",
+        title: "Identity",
+        description: "Product identity",
+        fields: [
+          embeddedField("material", "text", {
+            label: "Material",
+            scope: "product",
+          }),
+        ],
+      },
+      {
+        id: "sellable",
+        title: "Sellable details",
+        description: "",
+        fields: [
+          embeddedField("size", "text", {
+            label: "Size",
+            helpText: "Sellable size",
+            scope: "sku",
+            width: "half",
+          }),
+        ],
+      },
+    ],
+  },
 });
 
 const value = (commerceMode: "simple" | "variant") => ({
@@ -66,6 +86,20 @@ const value = (commerceMode: "simple" | "variant") => ({
 });
 
 describe("ProductEditor", () => {
+  it("renders product fields directly inside their sections", () => {
+    const wrapper = mount(ProductEditor, {
+      props: {
+        modelValue: value("simple"),
+        productType: productType("simple"),
+      },
+    });
+
+    expect(wrapper.text()).toContain("Identity");
+    expect(wrapper.text()).toContain("Material");
+    expect(wrapper.text()).toContain("Sellable details");
+    expect(wrapper.text()).not.toContain("Form category");
+  });
+
   it("renders the managed SKU inline for simple products", () => {
     const wrapper = mount(ProductEditor, {
       props: {
