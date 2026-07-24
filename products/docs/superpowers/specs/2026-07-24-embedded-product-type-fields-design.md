@@ -1,7 +1,7 @@
 # Embedded Product Type Fields Design
 
 **Date:** 2026-07-24
-**Status:** Approved
+**Status:** Implemented
 
 ## Goal
 
