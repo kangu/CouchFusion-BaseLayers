@@ -106,7 +106,7 @@ const remove = async () => {
   <ProductAdminFrame
     eyebrow="Product form architecture"
     title="Product types"
-    description="Compose reusable fields and fragments into immediately usable product forms."
+    description="Compose categories, sections, and core fields into immediately usable product forms."
   >
     <template #actions>
       <button type="button" :disabled="!canStartNewType" @click="createType">
@@ -117,8 +117,6 @@ const remove = async () => {
       v-model="draft"
       :selected-type="selectedType"
       :saved-types="store.productTypes"
-      :fields="store.fields"
-      :fragments="store.fragments"
       :saving="store.saving"
       :deleting="store.deleting"
       :error="error"

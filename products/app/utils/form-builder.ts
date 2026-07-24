@@ -1,85 +1,138 @@
 import type {
-  ProductFieldPlacement,
-  ProductFormFragmentDocument,
-  ProductFormLayout,
+  ProductCoreFieldType,
+  ProductTypeField,
+  ProductTypeForm,
 } from "../types/schema";
+import { createProductTypeField } from "./product-type-fields";
 
-export const cloneProductFormLayout = (
-  layout: ProductFormLayout,
-): ProductFormLayout => JSON.parse(JSON.stringify(layout)) as ProductFormLayout;
+export const cloneProductTypeForm = (
+  form: ProductTypeForm,
+): ProductTypeForm => JSON.parse(JSON.stringify(form)) as ProductTypeForm;
 
-export const listPlacedProductFieldIds = (
-  layout: ProductFormLayout,
+export const listProductTypeFieldIds = (
+  form: ProductTypeForm,
 ): string[] =>
-  layout.categories.flatMap((category) =>
+  form.categories.flatMap((category) =>
     category.sections.flatMap((section) =>
-      section.placements.map((placement) => placement.fieldId),
+      section.fields.map((field) => field.id),
     ),
   );
 
-export const moveProductFieldPlacement = (
-  layout: ProductFormLayout,
-  placementId: string,
+const nextFieldSequence = (form: ProductTypeForm): number => {
+  const ids = new Set(listProductTypeFieldIds(form));
+  let sequence = 1;
+  while (ids.has(`field-${sequence}`)) sequence += 1;
+  return sequence;
+};
+
+export const addProductTypeField = (
+  form: ProductTypeForm,
+  sectionId: string,
+  fieldType: ProductCoreFieldType,
+): ProductTypeForm => {
+  const draft = cloneProductTypeForm(form);
+  const field = createProductTypeField(fieldType, nextFieldSequence(form));
+
+  for (const category of draft.categories) {
+    const section = category.sections.find((item) => item.id === sectionId);
+    if (section) {
+      section.fields.push(field);
+      return draft;
+    }
+  }
+  throw new Error(`SECTION_NOT_FOUND: ${sectionId}`);
+};
+
+export const updateProductTypeField = (
+  form: ProductTypeForm,
+  field: ProductTypeField,
+): ProductTypeForm => {
+  const draft = cloneProductTypeForm(form);
+  for (const category of draft.categories) {
+    for (const section of category.sections) {
+      const index = section.fields.findIndex((item) => item.id === field.id);
+      if (index >= 0) {
+        section.fields[index] = structuredClone(field);
+        return draft;
+      }
+    }
+  }
+  throw new Error(`FIELD_NOT_FOUND: ${field.id}`);
+};
+
+export const removeProductTypeField = (
+  form: ProductTypeForm,
+  fieldId: string,
+): ProductTypeForm => {
+  const draft = cloneProductTypeForm(form);
+  for (const category of draft.categories) {
+    for (const section of category.sections) {
+      const index = section.fields.findIndex((item) => item.id === fieldId);
+      if (index >= 0) {
+        section.fields.splice(index, 1);
+        return draft;
+      }
+    }
+  }
+  throw new Error(`FIELD_NOT_FOUND: ${fieldId}`);
+};
+
+export const moveProductTypeField = (
+  form: ProductTypeForm,
+  fieldId: string,
+  delta: number,
+): ProductTypeForm => {
+  const draft = cloneProductTypeForm(form);
+  for (const category of draft.categories) {
+    for (const section of category.sections) {
+      const index = section.fields.findIndex((item) => item.id === fieldId);
+      if (index < 0) continue;
+      const target = index + delta;
+      if (target < 0 || target >= section.fields.length) return draft;
+      const [field] = section.fields.splice(index, 1);
+      section.fields.splice(target, 0, field!);
+      return draft;
+    }
+  }
+  throw new Error(`FIELD_NOT_FOUND: ${fieldId}`);
+};
+
+export const moveProductTypeFieldToSection = (
+  form: ProductTypeForm,
+  fieldId: string,
   targetSectionId: string,
-): ProductFormLayout => {
-  const draft = cloneProductFormLayout(layout);
-  let placement: ProductFieldPlacement | undefined;
+): ProductTypeForm => {
+  const draft = cloneProductTypeForm(form);
+  let field: ProductTypeField | undefined;
+  let sourceSectionId: string | undefined;
   let targetFound = false;
 
   for (const category of draft.categories) {
     for (const section of category.sections) {
       if (section.id === targetSectionId) targetFound = true;
-      const index = section.placements.findIndex((item) => item.id === placementId);
+      const index = section.fields.findIndex((item) => item.id === fieldId);
       if (index >= 0) {
-        placement = section.placements.splice(index, 1)[0];
+        field = section.fields.splice(index, 1)[0];
+        sourceSectionId = section.id;
       }
     }
   }
 
-  if (!placement) throw new Error(`PLACEMENT_NOT_FOUND: ${placementId}`);
+  if (!field) throw new Error(`FIELD_NOT_FOUND: ${fieldId}`);
   if (!targetFound) throw new Error(`SECTION_NOT_FOUND: ${targetSectionId}`);
 
   for (const category of draft.categories) {
-    const target = category.sections.find((section) => section.id === targetSectionId);
+    const target = category.sections.find(
+      (section) => section.id === targetSectionId,
+    );
     if (target) {
-      target.placements.push(placement);
-      break;
+      if (sourceSectionId === targetSectionId) {
+        target.fields.push(field);
+      } else {
+        target.fields.push(field);
+      }
+      return draft;
     }
   }
-  return draft;
-};
-
-export const insertProductFormFragment = (
-  layout: ProductFormLayout,
-  fragment: ProductFormFragmentDocument,
-): ProductFormLayout => {
-  const draft = cloneProductFormLayout(layout);
-  const categoryIds = new Set(draft.categories.map((category) => category.id));
-  const sectionIds = new Set(
-    draft.categories.flatMap((category) =>
-      category.sections.map((section) => section.id),
-    ),
-  );
-  const fieldIds = new Set(listPlacedProductFieldIds(draft));
-
-  for (const category of fragment.layout.categories) {
-    if (categoryIds.has(category.id)) {
-      throw new Error(`CATEGORY_ID_CONFLICT: ${category.id}`);
-    }
-    for (const section of category.sections) {
-      if (sectionIds.has(section.id)) {
-        throw new Error(`SECTION_ID_CONFLICT: ${section.id}`);
-      }
-      for (const placement of section.placements) {
-        if (fieldIds.has(placement.fieldId)) {
-          throw new Error(`FIELD_ALREADY_PLACED: ${placement.fieldId}`);
-        }
-      }
-    }
-  }
-
-  draft.categories.push(
-    ...cloneProductFormLayout(fragment.layout).categories,
-  );
   return draft;
 };

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type {
-  ProductFieldDefinitionDocument,
-  ProductFormFragmentDocument,
-  ProductFormLayout,
   ProductTypeDocument,
+  ProductTypeForm,
 } from "../../types/schema";
+import { flattenProductTypeFields } from "../../utils/product-type-fields";
 import { slugifyProductTypeName } from "../../utils/product-type-editor";
 import ProductFormBuilder from "./ProductFormBuilder.vue";
 
@@ -14,8 +13,6 @@ const props = withDefaults(
     modelValue: ProductTypeDocument | null;
     selectedType: ProductTypeDocument | null;
     savedTypes: ProductTypeDocument[];
-    fields: ProductFieldDefinitionDocument[];
-    fragments: ProductFormFragmentDocument[];
     saving?: boolean;
     deleting?: boolean;
     error?: string;
@@ -38,16 +35,15 @@ const identity = computed(
 );
 
 const summary = computed(() => {
-  const categories = props.selectedType?.resolvedLayout.categories ?? [];
+  const categories = props.selectedType?.form.categories ?? [];
   return {
-    fragments: props.selectedType?.fragmentIds.length ?? 0,
     categories: categories.length,
     sections: categories.reduce(
       (total, category) => total + category.sections.length,
       0,
     ),
     fields: props.selectedType
-      ? Object.keys(props.selectedType.definitions).length
+      ? flattenProductTypeFields(props.selectedType.form).length
       : 0,
   };
 });
@@ -82,17 +78,7 @@ const updateCommerceMode = (event: Event) =>
       ProductTypeDocument["commerceMode"],
   });
 
-const toggleFragment = (fragmentId: string, enabled: boolean) => {
-  if (!props.modelValue) return;
-  update({
-    fragmentIds: enabled
-      ? Array.from(new Set([...props.modelValue.fragmentIds, fragmentId]))
-      : props.modelValue.fragmentIds.filter((id) => id !== fragmentId),
-  });
-};
-
-const updateLayout = (localLayout: ProductFormLayout) =>
-  update({ localLayout });
+const updateForm = (form: ProductTypeForm) => update({ form });
 </script>
 
 <template>
@@ -163,24 +149,6 @@ const updateLayout = (localLayout: ProductFormLayout) =>
           </label>
         </div>
 
-        <fieldset class="fragment-fieldset">
-          <legend>Reusable fragments</legend>
-          <p v-if="!fragments.length" class="muted">No reusable fragments yet.</p>
-          <label
-            v-for="fragment in fragments"
-            :key="fragment.id"
-            class="fragment-choice"
-          >
-            <input
-              type="checkbox"
-              :disabled="saving || deleting"
-              :checked="modelValue.fragmentIds.includes(fragment.id)"
-              @change="toggleFragment(fragment.id, ($event.target as HTMLInputElement).checked)"
-            >
-            {{ fragment.name }}
-          </label>
-        </fieldset>
-
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
         <div class="form-actions">
@@ -217,11 +185,9 @@ const updateLayout = (localLayout: ProductFormLayout) =>
       </div>
 
       <ProductFormBuilder
-        :model-value="modelValue.localLayout"
-        :definitions="fields"
-        :fragments="fragments"
+        :model-value="modelValue.form"
         :readonly="saving || deleting"
-        @update:model-value="updateLayout"
+        @update:model-value="updateForm"
       />
     </section>
 
@@ -240,10 +206,6 @@ const updateLayout = (localLayout: ProductFormLayout) =>
       </header>
 
       <dl class="summary-metrics">
-        <div data-testid="summary-fragments">
-          <dt>Fragments</dt>
-          <dd>{{ summary.fragments }}</dd>
-        </div>
         <div data-testid="summary-categories">
           <dt>Categories</dt>
           <dd>{{ summary.categories }}</dd>

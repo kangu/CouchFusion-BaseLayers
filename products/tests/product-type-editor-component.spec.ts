@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import ProductTypeEditor from "../app/components/builder/ProductTypeEditor.vue";
 import type { ProductTypeDocument } from "../app/types/schema";
 import { createProductTypeDraft } from "../app/utils/product-type-editor";
+import { embeddedField } from "./fixtures/product-type";
 
 const now = "2026-07-20T20:00:00.000Z";
 
@@ -28,8 +29,7 @@ const persistedType = (
 
 const summaryType = (): ProductTypeDocument => ({
   ...persistedType(1, "Subscription", "simple"),
-  fragmentIds: ["pricing", "content"],
-  resolvedLayout: {
+  form: {
     categories: [
       {
         id: "details",
@@ -40,21 +40,21 @@ const summaryType = (): ProductTypeDocument => ({
             id: "identity",
             title: "Identity",
             description: "",
-            placements: [],
+            fields: [
+              embeddedField("name"),
+              embeddedField("description", "textarea"),
+            ],
           },
           {
             id: "billing",
             title: "Billing",
             description: "",
-            placements: [],
+            fields: [embeddedField("price", "money")],
           },
         ],
       },
     ],
   },
-  definitions: Object.fromEntries(
-    ["name", "description", "price"].map((id) => [id, { id }]),
-  ) as ProductTypeDocument["definitions"],
 });
 
 const mountEditor = ({
@@ -71,8 +71,6 @@ const mountEditor = ({
       modelValue,
       selectedType,
       savedTypes,
-      fields: [],
-      fragments: [],
       saving: false,
       deleting: false,
       error: "",
@@ -89,7 +87,7 @@ describe("ProductTypeEditor", () => {
     "locks every editor mutation while persistence is pending: %o",
     ({ saving, deleting }) => {
       const wrapper = mount(ProductTypeEditor, {
-        props: { modelValue: createProductTypeDraft(1), selectedType: null, savedTypes: [], fields: [], fragments: [], saving, deleting },
+        props: { modelValue: createProductTypeDraft(1), selectedType: null, savedTypes: [], saving, deleting },
         global: { stubs: { ProductFormBuilder: true } },
       });
       expect(wrapper.get('[data-testid="type-name"]').attributes("disabled")).toBeDefined();
@@ -127,8 +125,7 @@ describe("ProductTypeEditor", () => {
 
     expect(wrapper.get('[data-testid="type-summary"]').text())
       .toContain("Subscription");
-    expect(wrapper.get('[data-testid="summary-fragments"]').text())
-      .toContain("2");
+    expect(wrapper.find('[data-testid="summary-fragments"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="summary-categories"]').text())
       .toContain("1");
     expect(wrapper.get('[data-testid="summary-sections"]').text())

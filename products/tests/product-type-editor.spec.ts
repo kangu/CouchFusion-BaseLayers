@@ -11,7 +11,7 @@ describe("product type editor utilities", () => {
     );
   });
 
-  it("creates a local type with no CouchDB revision", () => {
+  it("creates a local embedded-form type with no CouchDB revision", () => {
     const draft = createProductTypeDraft(2);
 
     expect(draft).toMatchObject({
@@ -20,11 +20,11 @@ describe("product type editor utilities", () => {
       name: "Product type 2",
       slug: "product-type-2",
       commerceMode: "simple",
-      fragmentIds: [],
-      localLayout: { categories: [] },
-      resolvedLayout: { categories: [] },
-      definitions: {},
+      form: { categories: [] },
     });
     expect(draft._rev).toBeUndefined();
+    expect(draft).not.toHaveProperty("fragmentIds");
+    expect(draft).not.toHaveProperty("resolvedLayout");
+    expect(draft).not.toHaveProperty("definitions");
   });
 });
