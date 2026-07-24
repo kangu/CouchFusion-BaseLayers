@@ -15,10 +15,15 @@ describe("products consumer build contract", () => {
         "index.vue",
         "new.vue",
         "[id].vue",
-        "types.vue",
         "categories.vue",
         "migrations.vue",
       ]),
+    );
+    expect(filesAt("products/app/pages/admin/products/types")).toEqual(
+      expect.arrayContaining(["index.vue", "new.vue"]),
+    );
+    expect(filesAt("products/app/pages/admin/products/types/[id]")).toContain(
+      "edit.vue",
     );
     expect(filesAt("products/app/pages/admin/products")).not.toContain("fields.vue");
     expect(filesAt("products/app/pages/admin/products")).not.toContain("fragments.vue");

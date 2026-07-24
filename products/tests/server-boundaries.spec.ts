@@ -24,7 +24,9 @@ describe("products server boundaries", () => {
 
   it("keeps lifecycle terminology out of active type and catalog clients", () => {
     const activeSources = [
-      "products/app/pages/admin/products/types.vue",
+      "products/app/pages/admin/products/types/index.vue",
+      "products/app/pages/admin/products/types/new.vue",
+      "products/app/pages/admin/products/types/[id]/edit.vue",
       "products/app/pages/admin/products/new.vue",
       "products/app/stores/product-schema.ts",
       "products/server/services/catalog-service.ts",
