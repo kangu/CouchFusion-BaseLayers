@@ -5,6 +5,7 @@ import type { ProductTypeDocument } from "../../types/schema";
 import type { ProductInventoryDocument } from "../../types/products";
 import ProductDynamicField from "./ProductDynamicField.vue";
 import ProductInventoryEditor from "./ProductInventoryEditor.vue";
+import { fieldsForProductScope } from "../../utils/product-type-fields";
 
 const props = defineProps<{
   modelValue: ProductSkuInput[];
@@ -50,12 +51,8 @@ const removeSku = (index: number) => {
   emit("update:modelValue", props.modelValue.filter((_, skuIndex) => skuIndex !== index));
 };
 
-const skuPlacements = computed(() =>
-  props.productType.resolvedLayout.categories.flatMap((category) =>
-    category.sections.flatMap((section) =>
-      section.placements.filter((placement) => placement.visible && placement.scope === "sku"),
-    ),
-  ),
+const skuFields = computed(() =>
+  fieldsForProductScope(props.productType.form, "sku"),
 );
 
 const issueByField = computed(() =>
@@ -92,15 +89,15 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
         <label><span>Currency</span><input :value="sku.currency" maxlength="3" :disabled="disabled" @input="updateSku(index, { currency: ($event.target as HTMLInputElement).value })" /></label>
         <label><span>Status</span><select data-testid="variant-sku-status" :value="sku.status" :disabled="disabled" @change="updateSku(index, { status: ($event.target as HTMLSelectElement).value as ProductSkuInput['status'] })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
         <button class="pe-remove" type="button" :disabled="disabled" :aria-label="`Remove ${sku.name}`" @click="removeSku(index)">×</button>
-        <div v-if="skuPlacements.length" class="pe-sku-dynamic">
+        <div v-if="skuFields.length" class="pe-sku-dynamic">
           <ProductDynamicField
-            v-for="placement in skuPlacements"
-            :key="placement.id"
-            :model-value="sku.values[placement.fieldId]"
-            :definition="{ ...productType.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
+            v-for="field in skuFields"
+            :key="field.id"
+            :model-value="sku.values[field.id]"
+            :field="field"
             :disabled="disabled"
-            :issue="issueByField[placement.fieldId]"
-            @update:model-value="updateSkuValue(index, placement.fieldId, $event)"
+            :issue="issueByField[field.id]"
+            @update:model-value="updateSkuValue(index, field.id, $event)"
           />
         </div>
         <ProductInventoryEditor

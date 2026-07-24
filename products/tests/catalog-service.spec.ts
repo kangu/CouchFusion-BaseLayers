@@ -13,43 +13,28 @@ import {
 } from "../server/services/catalog-service";
 import { createInventoryService, type InventoryPersistence } from "../server/services/inventory-service";
 import type { ProductStockReservationDocument } from "../app/types/products";
+import {
+  embeddedField,
+  embeddedForm,
+  embeddedProductType,
+} from "./fixtures/product-type";
 
 const now = "2026-07-19T16:00:00.000Z";
 
-const productType: ProductTypeDocument = {
+const productType: ProductTypeDocument = embeddedProductType({
   _id: "product_type:standard",
-  _rev: "1-type",
-  type: "product_type",
   id: "standard",
   name: "Standard",
   slug: "standard",
-  commerceMode: "simple",
-  fragmentIds: [],
-  localLayout: { categories: [] },
-  resolvedLayout: { categories: [] },
-  definitions: {
-    "field-material": {
-      type: "product_field_definition",
-      id: "field-material",
+  form: embeddedForm([
+    embeddedField("field-material", "text", {
       key: "material",
       label: "Material",
-      description: "",
-      helpText: "",
-      rendererId: "core:text",
-      valueType: "string",
-      cardinality: "one",
-      scope: "product",
-      options: [],
       required: true,
       public: true,
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-    },
-  },
-  createdAt: now,
-  updatedAt: now,
-};
+    }),
+  ]),
+});
 
 const input = (overrides: Partial<SaveProductInput> = {}): SaveProductInput => ({
   id: "bracelet",
@@ -354,37 +339,18 @@ describe("catalog service", () => {
     expect(writes).toHaveLength(0);
   });
 
-  it("validates fields from their current placement scope and overrides", async () => {
+  it("validates fields from their embedded scope and settings", async () => {
     const { persistence } = createPersistence();
     persistence.getProductType = async () => ({
       ...structuredClone(productType),
-      resolvedLayout: {
-        categories: [{
-          id: "content",
-          title: "Content",
-          description: "",
-          sections: [{
-            id: "product-only",
-            title: "Product",
-            description: "",
-            placements: [{
-              id: "material-product",
-              fieldId: "field-material",
-              scope: "product",
-              required: true,
-              width: "full",
-              visible: true,
-            }],
-          }],
-        }],
-      },
-      definitions: {
-        "field-material": {
-          ...structuredClone(productType.definitions["field-material"]!),
-          scope: "both",
-          required: false,
-        },
-      },
+      form: embeddedForm([
+        embeddedField("field-material", "text", {
+          key: "material",
+          label: "Material",
+          scope: "product",
+          required: true,
+        }),
+      ]),
     });
     const service = createCatalogService(persistence, () => now);
 

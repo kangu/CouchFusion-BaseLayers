@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { ProductFieldDefinitionDocument } from "../../types/schema";
+import type { ProductTypeField } from "../../types/schema";
 
 interface ImageValue {
   url: string;
@@ -9,7 +9,7 @@ interface ImageValue {
 
 const props = defineProps<{
   modelValue?: unknown;
-  definition: ProductFieldDefinitionDocument;
+  definition: ProductTypeField;
   disabled?: boolean;
 }>();
 

@@ -134,6 +134,7 @@ describe("embedded Product Type fields", () => {
       ),
     ).toEqual(["name"]);
     expect(resolveProductTypeField(sku)).toMatchObject({
+      label: "SKU 2",
       rendererId: "core:sku",
       valueType: "string",
       cardinality: "one",

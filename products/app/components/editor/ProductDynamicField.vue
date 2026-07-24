@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { ProductFieldDefinitionSnapshot } from "../../types/schema";
-import { resolveProductRenderer } from "../../composables/useProductRendererRegistry";
+import type { ProductTypeField } from "../../types/schema";
+import { resolveProductCoreFieldRenderer } from "../../composables/useProductRendererRegistry";
+import { resolveProductTypeField } from "../../utils/product-type-fields";
 
 const props = defineProps<{
   modelValue?: unknown;
-  definition: ProductFieldDefinitionSnapshot;
+  field: ProductTypeField;
   disabled?: boolean;
   issue?: string;
 }>();
@@ -14,11 +15,10 @@ const emit = defineEmits<{
   (event: "update:modelValue", value: unknown): void;
 }>();
 
-const renderer = computed(() => resolveProductRenderer(props.definition.rendererId));
-const rendererDefinition = computed(() => ({
-  ...props.definition,
-  _id: `product_field_definition:${props.definition.id}`,
-}));
+const renderer = computed(() =>
+  resolveProductCoreFieldRenderer(props.field.fieldType),
+);
+const rendererDefinition = computed(() => resolveProductTypeField(props.field));
 </script>
 
 <template>

@@ -115,8 +115,8 @@ export const fieldsForProductScope = (
 export const resolveProductTypeField = (
   field: ProductTypeField,
 ): ResolvedProductTypeField => ({
-  ...field,
   ...productCoreFieldMetadata[field.fieldType],
+  ...field,
 });
 
 export const assertValidProductTypeForm = (form: ProductTypeForm): void => {

@@ -1,8 +1,8 @@
 import type {
-  ProductFieldDefinitionDocument,
-  ProductFieldPlacementScope,
   ProductFieldValueType,
+  ProductTypeField,
 } from "../types/schema";
+import { resolveProductTypeField } from "./product-type-fields";
 
 export type ProductValidationIssueCode =
   | "REQUIRED"
@@ -108,60 +108,59 @@ const isEmptyValue = (value: unknown): boolean =>
   (Array.isArray(value) && value.length === 0);
 
 const supportsScope = (
-  definition: ProductFieldDefinitionDocument,
-  scope: ProductFieldPlacementScope,
-): boolean => definition.scope === "both" || definition.scope === scope;
+  field: ProductTypeField,
+  scope: ProductTypeField["scope"],
+): boolean => field.scope === scope;
 
 const validateOptions = (
-  definition: ProductFieldDefinitionDocument,
+  field: ProductTypeField,
   values: unknown[],
 ): boolean => {
-  if (definition.options.length === 0) {
+  if (field.options.length === 0) {
     return true;
   }
 
-  const allowed = new Set(definition.options.map((option) => option.value));
-  return values.every((value) => allowed.has(value as string | number));
+  const allowed = new Set(field.options.map((option) => option.value));
+  return values.every((value) => allowed.has(value as string));
 };
 
 export const validateDynamicValues = (
-  definitions: ProductFieldDefinitionDocument[],
+  fields: ProductTypeField[],
   values: Record<string, unknown>,
-  scope: ProductFieldPlacementScope,
+  scope: ProductTypeField["scope"],
 ): ProductValidationResult => {
   const normalizedValues: Record<string, unknown> = {};
   const unknownValues: Record<string, unknown> = {};
   const issues: ProductValidationIssue[] = [];
-  const definitionsById = new Map(
-    definitions.map((definition) => [definition.id, definition]),
+  const fieldsById = new Map(
+    fields.map((field) => [field.id, field]),
   );
 
   for (const [fieldId, value] of Object.entries(values)) {
-    if (!definitionsById.has(fieldId)) {
+    if (!fieldsById.has(fieldId)) {
       unknownValues[fieldId] = value;
     }
   }
 
-  for (const definition of definitions) {
-    const explicitValue = values[definition.id];
-    const value =
-      explicitValue === undefined ? definition.defaultValue : explicitValue;
+  for (const field of fields) {
+    const definition = resolveProductTypeField(field);
+    const value = values[field.id];
 
-    if (!supportsScope(definition, scope) && explicitValue !== undefined) {
+    if (!supportsScope(field, scope) && value !== undefined) {
       issues.push({
-        fieldId: definition.id,
+        fieldId: field.id,
         code: "INVALID_SCOPE",
-        message: `${definition.label} cannot be stored on ${scope}`,
+        message: `${field.label} cannot be stored on ${scope}`,
       });
       continue;
     }
 
     if (isEmptyValue(value)) {
-      if (definition.required) {
+      if (field.required) {
         issues.push({
-          fieldId: definition.id,
+          fieldId: field.id,
           code: "REQUIRED",
-          message: `${definition.label} is required`,
+          message: `${field.label} is required`,
         });
       }
       continue;
@@ -170,9 +169,9 @@ export const validateDynamicValues = (
     const sourceValues = definition.cardinality === "many" ? value : [value];
     if (!Array.isArray(sourceValues)) {
       issues.push({
-        fieldId: definition.id,
+        fieldId: field.id,
         code: "INVALID_FIELD_VALUE",
-        message: `${definition.label} must contain a list of values`,
+        message: `${field.label} must contain a list of values`,
       });
       continue;
     }
@@ -190,23 +189,23 @@ export const validateDynamicValues = (
 
     if (invalidValue) {
       issues.push({
-        fieldId: definition.id,
+        fieldId: field.id,
         code: "INVALID_FIELD_VALUE",
-        message: `${definition.label} has an invalid value`,
+        message: `${field.label} has an invalid value`,
       });
       continue;
     }
 
-    if (!validateOptions(definition, normalizedItems)) {
+    if (!validateOptions(field, normalizedItems)) {
       issues.push({
-        fieldId: definition.id,
+        fieldId: field.id,
         code: "INVALID_OPTION",
-        message: `${definition.label} contains an unsupported option`,
+        message: `${field.label} contains an unsupported option`,
       });
       continue;
     }
 
-    normalizedValues[definition.id] =
+    normalizedValues[field.id] =
       definition.cardinality === "many"
         ? normalizedItems
         : normalizedItems[0];

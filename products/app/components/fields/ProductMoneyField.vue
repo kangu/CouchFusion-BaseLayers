@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { ProductFieldDefinitionDocument } from "../../types/schema";
+import type { ProductTypeField } from "../../types/schema";
 
 interface MoneyValue {
   amount: number;
@@ -9,7 +9,7 @@ interface MoneyValue {
 
 const props = defineProps<{
   modelValue?: unknown;
-  definition: ProductFieldDefinitionDocument;
+  definition: ProductTypeField;
   disabled?: boolean;
 }>();
 

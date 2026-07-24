@@ -7,6 +7,7 @@ import type { SaveProductInput } from "../../../server/services/catalog-service"
 import ProductCategoryPicker from "./ProductCategoryPicker.vue";
 import ProductDynamicField from "./ProductDynamicField.vue";
 import ProductSkuEditor from "./ProductSkuEditor.vue";
+import { fieldsForProductScope } from "../../utils/product-type-fields";
 import ProductInventoryEditor from "./ProductInventoryEditor.vue";
 
 const props = withDefaults(
@@ -36,12 +37,8 @@ const issueByField = computed(() =>
 const updateDynamicValue = (fieldId: string, value: unknown) =>
   update({ values: { ...props.modelValue.values, [fieldId]: value } });
 
-const skuPlacements = computed(() =>
-  props.productType.resolvedLayout.categories.flatMap((category) =>
-    category.sections.flatMap((section) =>
-      section.placements.filter((placement) => placement.visible && placement.scope === "sku"),
-    ),
-  ),
+const skuFields = computed(() =>
+  fieldsForProductScope(props.productType.form, "sku"),
 );
 
 const updateSimpleSkuValue = (fieldId: string, value: unknown) => {
@@ -82,7 +79,7 @@ const simpleInventory = computed(() =>
         </section>
 
         <section
-          v-for="(category, categoryIndex) in productType.resolvedLayout.categories"
+          v-for="(category, categoryIndex) in productType.form.categories"
           :key="category.id"
           class="pe-card pa-card pe-schema-category"
         >
@@ -95,14 +92,14 @@ const simpleInventory = computed(() =>
               <header><h3>{{ section.title }}</h3><p>{{ section.description }}</p></header>
               <div class="pe-fields-grid">
                 <ProductDynamicField
-                  v-for="placement in section.placements.filter(item => item.visible && item.scope === 'product')"
-                  :key="placement.id"
-                  :class="`pe-width-${placement.width}`"
-                  :model-value="modelValue.values[placement.fieldId]"
-                  :definition="productType.definitions[placement.fieldId]!"
+                  v-for="field in section.fields.filter(item => item.visible && item.scope === 'product')"
+                  :key="field.id"
+                  :class="`pe-width-${field.width}`"
+                  :model-value="modelValue.values[field.id]"
+                  :field="field"
                   :disabled="disabled"
-                  :issue="issueByField[placement.fieldId]"
-                  @update:model-value="updateDynamicValue(placement.fieldId, $event)"
+                  :issue="issueByField[field.id]"
+                  @update:model-value="updateDynamicValue(field.id, $event)"
                 />
               </div>
             </section>
@@ -121,16 +118,16 @@ const simpleInventory = computed(() =>
               <label><span>Currency</span><input :value="modelValue.simpleSku.currency" maxlength="3" :disabled="disabled" @input="update({ simpleSku: { ...modelValue.simpleSku!, currency: ($event.target as HTMLInputElement).value } })" /></label>
               <label><span>Sellable status</span><select data-testid="simple-sku-status" :value="modelValue.simpleSku.status" :disabled="disabled" @change="update({ simpleSku: { ...modelValue.simpleSku!, status: ($event.target as HTMLSelectElement).value as SaveProductInput['status'] } })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
             </div>
-            <div v-if="modelValue.simpleSku && skuPlacements.length" class="pe-fields-grid pe-sku-dynamic-fields">
+            <div v-if="modelValue.simpleSku && skuFields.length" class="pe-fields-grid pe-sku-dynamic-fields">
               <ProductDynamicField
-                v-for="placement in skuPlacements"
-                :key="placement.id"
-                :class="`pe-width-${placement.width}`"
-                :model-value="modelValue.simpleSku.values[placement.fieldId]"
-                :definition="{ ...productType.definitions[placement.fieldId]!, ...(placement.required === undefined ? {} : { required: placement.required }), ...(placement.helpText === undefined ? {} : { helpText: placement.helpText }) }"
+                v-for="field in skuFields"
+                :key="field.id"
+                :class="`pe-width-${field.width}`"
+                :model-value="modelValue.simpleSku.values[field.id]"
+                :field="field"
                 :disabled="disabled"
-                :issue="issueByField[placement.fieldId]"
-                @update:model-value="updateSimpleSkuValue(placement.fieldId, $event)"
+                :issue="issueByField[field.id]"
+                @update:model-value="updateSimpleSkuValue(field.id, $event)"
               />
             </div>
             <ProductInventoryEditor v-if="simpleInventory" :inventory="simpleInventory" :disabled="disabled" @save="emit('save-inventory', $event)" />

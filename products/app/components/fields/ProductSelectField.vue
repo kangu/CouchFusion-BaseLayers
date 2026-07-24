@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import type { ProductFieldDefinitionDocument } from "../../types/schema";
+import type { ProductTypeField } from "../../types/schema";
 
 defineProps<{
   modelValue?: unknown;
-  definition: ProductFieldDefinitionDocument;
+  definition: ProductTypeField;
   disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
-  (event: "update:modelValue", value: string | number | undefined): void;
+  (event: "update:modelValue", value: string | undefined): void;
 }>();
 
 const updateValue = (
   event: Event,
-  definition: ProductFieldDefinitionDocument,
+  definition: ProductTypeField,
 ) => {
   const rawValue = (event.target as HTMLSelectElement).value;
   const option = definition.options.find(

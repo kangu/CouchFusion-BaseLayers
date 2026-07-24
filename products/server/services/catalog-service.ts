@@ -12,11 +12,7 @@ import type {
   ProductInventoryDocument,
   ProductSkuDocument,
 } from "#products/app/types/products";
-import type {
-  ProductFieldDefinitionDocument,
-  ProductFieldDefinitionSnapshot,
-  ProductTypeDocument,
-} from "#products/app/types/schema";
+import type { ProductTypeDocument } from "#products/app/types/schema";
 import {
   buildProductAggregate,
   type ProductAggregate,
@@ -27,6 +23,7 @@ import {
   validateDynamicValues,
   type ProductValidationIssue,
 } from "#products/app/utils/value-validation";
+import { fieldsForProductScope } from "#products/app/utils/product-type-fields";
 import { getProductsDatabaseName } from "#products/server/utils/database";
 
 export type SaveProductInput = Omit<
@@ -296,56 +293,28 @@ const couchCatalogPersistence: CatalogPersistence = {
   },
 };
 
-const toDefinition = (
-  snapshot: ProductFieldDefinitionSnapshot,
-  scope: "product" | "sku",
-): ProductFieldDefinitionDocument => ({
-  ...snapshot,
-  _id: `product_field_definition:${snapshot.id}`,
-  required:
-    snapshot.required &&
-    (snapshot.scope === "both" || snapshot.scope === scope),
-});
-
-const effectiveDefinitions = (
+const effectiveFields = (
   productType: ProductTypeDocument,
   scope: "product" | "sku",
-): ProductFieldDefinitionDocument[] => {
-  const placements = (productType.resolvedLayout?.categories ?? []).flatMap((category) =>
-    category.sections.flatMap((section) => section.placements),
-  );
-  if (!placements.length) {
-    return Object.values(productType.definitions)
-      .filter((definition) => definition.status !== "archived")
-      .map((definition) => toDefinition(definition, scope));
-  }
-
-  const byField = new Map<string, ProductFieldDefinitionDocument>();
-  for (const placement of placements) {
-    if (!placement.visible || placement.scope !== scope) continue;
-    const snapshot = productType.definitions[placement.fieldId];
-    if (!snapshot || snapshot.status === "archived") continue;
-    byField.set(placement.fieldId, {
-      ...toDefinition(snapshot, scope),
-      scope,
-      required: placement.required ?? snapshot.required,
-      helpText: placement.helpText ?? snapshot.helpText,
-    });
-  }
-  return Array.from(byField.values());
-};
+) => fieldsForProductScope(productType.form, scope);
 
 const hasCurrentTypeContract = (
   productType: ProductTypeDocument,
-): boolean => Boolean(productType.resolvedLayout && productType.definitions);
+): boolean => Boolean(
+  productType.form &&
+  Array.isArray(productType.form.categories),
+);
 
 const validateValues = (
   productType: ProductTypeDocument,
   values: Record<string, unknown>,
   scope: "product" | "sku",
 ): Record<string, unknown> => {
-  const definitions = effectiveDefinitions(productType, scope);
-  const result = validateDynamicValues(definitions, values, scope);
+  const result = validateDynamicValues(
+    effectiveFields(productType, scope),
+    values,
+    scope,
+  );
   if (!result.valid) {
     throw new ProductValidationError(result.issues);
   }
@@ -381,9 +350,9 @@ const publicValues = (
   scope: "product" | "sku",
 ): Record<string, unknown> => {
   const allowed = new Set(
-    effectiveDefinitions(productType, scope)
-      .filter((definition) => definition.public)
-      .map((definition) => definition.id),
+    effectiveFields(productType, scope)
+      .filter((field) => field.public)
+      .map((field) => field.id),
   );
 
   return Object.fromEntries(

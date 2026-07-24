@@ -1,39 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { ProductFieldDefinitionDocument } from "../app/types/schema";
 import { validateDynamicValues } from "../app/utils/value-validation";
-
-const definition = (
-  overrides: Partial<ProductFieldDefinitionDocument> = {},
-): ProductFieldDefinitionDocument => ({
-  _id: "product_field_definition:field-name",
-  type: "product_field_definition",
-  id: "field-name",
-  key: "name",
-  label: "Name",
-  description: "",
-  helpText: "",
-  rendererId: "core:text",
-  valueType: "string",
-  cardinality: "one",
-  scope: "product",
-  options: [],
-  required: false,
-  public: true,
-  status: "active",
-  createdAt: "2026-07-19T00:00:00.000Z",
-  updatedAt: "2026-07-19T00:00:00.000Z",
-  ...overrides,
-});
+import { embeddedField } from "./fixtures/product-type";
 
 describe("validateDynamicValues", () => {
   it("returns field-addressable issues and preserves unknown values", () => {
-    const numericField = definition({
-      _id: "product_field_definition:field-weight",
-      id: "field-weight",
+    const numericField = embeddedField("field-weight", "number", {
       key: "weight",
       label: "Weight",
-      rendererId: "core:number",
-      valueType: "number",
       required: true,
     });
 
@@ -56,28 +29,9 @@ describe("validateDynamicValues", () => {
     expect(result.unknownValues).toEqual({ retiredField: "keep me" });
   });
 
-  it("applies defaults without overwriting explicit values", () => {
-    const color = definition({
-      id: "field-color",
-      key: "color",
-      options: [{ label: "Red", value: "red" }],
-      defaultValue: "red",
-    });
-
-    expect(validateDynamicValues([color], {}, "product").normalizedValues).toEqual({
-      "field-color": "red",
-    });
-    expect(
-      validateDynamicValues([color], { "field-color": "blue" }, "product")
-        .normalizedValues,
-    ).toEqual({});
-  });
-
-  it("validates cardinality, options, and placement scope", () => {
-    const tags = definition({
-      id: "field-tags",
+  it("validates derived cardinality, options, and embedded scope", () => {
+    const tags = embeddedField("field-tags", "multiselect", {
       key: "tags",
-      cardinality: "many",
       scope: "sku",
       options: [
         { label: "Indoor", value: "indoor" },
@@ -110,19 +64,9 @@ describe("validateDynamicValues", () => {
     });
   });
 
-  it("validates money and image value shapes", () => {
-    const money = definition({
-      id: "field-budget",
-      key: "budget",
-      valueType: "money",
-      rendererId: "core:money",
-    });
-    const image = definition({
-      id: "field-image",
-      key: "image",
-      valueType: "image",
-      rendererId: "core:image",
-    });
+  it("validates money and image value shapes from core field types", () => {
+    const money = embeddedField("field-budget", "money");
+    const image = embeddedField("field-image", "image");
 
     const result = validateDynamicValues(
       [money, image],
@@ -137,6 +81,20 @@ describe("validateDynamicValues", () => {
     expect(result.normalizedValues).toEqual({
       "field-budget": { amount: 45, currency: "RON" },
       "field-image": { url: "/products/image.jpg", transforms: ["w-800"] },
+    });
+  });
+
+  it("preserves valid unknown values alongside normalized embedded fields", () => {
+    const result = validateDynamicValues(
+      [embeddedField("name", "text", { required: true })],
+      { name: "Chair", legacy: "keep" },
+      "product",
+    );
+
+    expect(result).toMatchObject({
+      valid: true,
+      normalizedValues: { name: "Chair" },
+      unknownValues: { legacy: "keep" },
     });
   });
 });

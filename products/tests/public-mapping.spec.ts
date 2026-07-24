@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ProductAggregate } from "../app/utils/commerce-documents";
-import type { ProductTypeDocument } from "../app/types/schema";
 import { mapPublicProductAggregate } from "../server/services/catalog-service";
+import {
+  embeddedField,
+  embeddedForm,
+  embeddedProductType,
+} from "./fixtures/product-type";
 
 const now = "2026-07-19T16:00:00.000Z";
 
@@ -54,25 +58,18 @@ describe("public product mapping", () => {
         },
       ],
     };
-    const productType = {
+    const productType = embeddedProductType({
       _id: "product_type:standard",
-      type: "product_type",
       id: "standard",
       name: "Standard",
       slug: "standard",
-      commerceMode: "simple",
-      fragmentIds: [],
-      localLayout: { categories: [] },
-      resolvedLayout: { categories: [] },
-      definitions: {
-        public: { id: "public", scope: "product", public: true },
-        private: { id: "private", scope: "product", public: false },
-        skuPublic: { id: "skuPublic", scope: "sku", public: true },
-        skuPrivate: { id: "skuPrivate", scope: "sku", public: false },
-      },
-      createdAt: now,
-      updatedAt: now,
-    } as unknown as ProductTypeDocument;
+      form: embeddedForm([
+        embeddedField("public", "text", { scope: "product", public: true }),
+        embeddedField("private", "text", { scope: "product", public: false }),
+        embeddedField("skuPublic", "text", { scope: "sku", public: true }),
+        embeddedField("skuPrivate", "text", { scope: "sku", public: false }),
+      ]),
+    });
 
     const result = mapPublicProductAggregate(aggregate, productType);
 

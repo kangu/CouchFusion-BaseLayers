@@ -1,35 +1,31 @@
-import { defineComponent } from "vue";
-import { beforeEach, describe, expect, it } from "vitest";
-import {
-  clearProductRenderers,
-  registerBundledProductRenderers,
-  registerProductRenderer,
-  resolveProductRenderer,
-} from "../app/composables/useProductRendererRegistry";
+import { describe, expect, it } from "vitest";
+import { resolveProductCoreFieldRenderer } from "../app/composables/useProductRendererRegistry";
+import type { ProductCoreFieldType } from "../app/types/schema";
 
-describe("product renderer registry", () => {
-  beforeEach(() => {
-    clearProductRenderers();
-    registerBundledProductRenderers();
+describe("core Product field renderers", () => {
+  it("resolves all nine bundled field types", () => {
+    const fieldTypes: ProductCoreFieldType[] = [
+      "text",
+      "textarea",
+      "number",
+      "boolean",
+      "select",
+      "multiselect",
+      "money",
+      "image",
+      "sku",
+    ];
+    for (const fieldType of fieldTypes) {
+      expect(resolveProductCoreFieldRenderer(fieldType)).toBeTruthy();
+    }
   });
 
-  it("resolves bundled and app-registered renderers by stable id", () => {
-    const dimensionField = defineComponent({ name: "DimensionField" });
-
-    registerProductRenderer("app:dimension", dimensionField);
-
-    expect(resolveProductRenderer("core:text")).toBeTruthy();
-    expect(resolveProductRenderer("app:dimension")).toBe(dimensionField);
-    expect(() => resolveProductRenderer("missing")).toThrow(
-      "Renderer missing is not registered",
+  it("does not expose a custom renderer registration API", async () => {
+    const registry = await import(
+      "../app/composables/useProductRendererRegistry"
     );
-  });
-
-  it("does not allow apps to replace bundled renderer ids", () => {
-    const replacement = defineComponent({ name: "Replacement" });
-
-    expect(() => registerProductRenderer("core:text", replacement)).toThrow(
-      "Renderer core:text is already registered",
-    );
+    expect(registry).not.toHaveProperty("registerProductRenderer");
+    expect(registry).not.toHaveProperty("listProductRendererIds");
+    expect(registry).not.toHaveProperty("clearProductRenderers");
   });
 });

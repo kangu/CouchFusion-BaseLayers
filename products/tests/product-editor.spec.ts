@@ -4,59 +4,28 @@ import { describe, expect, it } from "vitest";
 import type { ProductTypeDocument } from "../app/types/schema";
 import type { ProductInventoryDocument } from "../app/types/products";
 import ProductEditor from "../app/components/editor/ProductEditor.vue";
+import {
+  embeddedField,
+  embeddedForm,
+  embeddedProductType,
+} from "./fixtures/product-type";
 
 const productType = (
   commerceMode: "simple" | "variant",
-): ProductTypeDocument => ({
+): ProductTypeDocument => embeddedProductType({
   _id: "product_type:standard",
-  type: "product_type",
   id: "standard",
   name: "Standard",
   slug: "standard",
   commerceMode,
-  fragmentIds: [],
-  localLayout: { categories: [] },
-  resolvedLayout: {
-    categories: [{
-      id: "details",
-      title: "Details",
-      description: "",
-      sections: [{
-        id: "sellable",
-        title: "Sellable",
-        description: "",
-        placements: [{
-          id: "placement-size",
-          fieldId: "size",
-          scope: "sku",
-          width: "half",
-          visible: true,
-        }],
-      }],
-    }],
-  },
-  definitions: {
-    size: {
-      type: "product_field_definition",
-      id: "size",
-      key: "size",
+  form: embeddedForm([
+    embeddedField("size", "text", {
       label: "Size",
-      description: "",
       helpText: "Sellable size",
-      rendererId: "core:text",
-      valueType: "string",
-      cardinality: "one",
       scope: "sku",
-      options: [],
-      required: false,
-      public: true,
-      status: "active",
-      createdAt: "2026-07-19T18:00:00.000Z",
-      updatedAt: "2026-07-19T18:00:00.000Z",
-    },
-  },
-  createdAt: "2026-07-19T18:00:00.000Z",
-  updatedAt: "2026-07-19T18:00:00.000Z",
+      width: "half",
+    }),
+  ]),
 });
 
 const value = (commerceMode: "simple" | "variant") => ({

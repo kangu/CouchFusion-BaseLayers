@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ProductFieldDefinitionDocument } from "../../types/schema";
+import type { ProductTypeField } from "../../types/schema";
 
 defineProps<{
   modelValue?: unknown;
-  definition: ProductFieldDefinitionDocument;
+  definition: ProductTypeField;
   disabled?: boolean;
 }>();
 
