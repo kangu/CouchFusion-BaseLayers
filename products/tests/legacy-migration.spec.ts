@@ -49,16 +49,28 @@ const createPersistence = () => {
 };
 
 describe("legacy orders product migration", () => {
-  it("materializes the current product type without version documents", () => {
+  it("creates one embedded Product Type without schema support documents", () => {
     const scaffold = createLegacyCatalogScaffold("kids-store", now);
     const productType = scaffold.find((document) => document.type === "product_type");
 
-    expect(
-      scaffold.some((document) => document.type === "product_schema_version"),
-    ).toBe(false);
+    expect(scaffold).toHaveLength(1);
     expect(productType).toMatchObject({
-      resolvedLayout: { categories: expect.any(Array) },
-      definitions: expect.objectContaining({}),
+      form: {
+        categories: [
+          expect.objectContaining({
+            sections: expect.arrayContaining([
+              expect.objectContaining({
+                fields: expect.arrayContaining([
+                  expect.objectContaining({
+                    id: "legacy-kids-store-description",
+                    fieldType: "textarea",
+                  }),
+                ]),
+              }),
+            ]),
+          }),
+        ],
+      },
     });
 
     const mapped = mapLegacyOrdersProduct(
@@ -81,14 +93,15 @@ describe("legacy orders product migration", () => {
 
     expect(report.createdByType).toMatchObject({
       product_type: 1,
-      product_form_fragment: 1,
       product: 2,
       product_sku: 2,
       product_inventory: 2,
     });
+    expect(report.createdByType).not.toHaveProperty("product_field_definition");
+    expect(report.createdByType).not.toHaveProperty("product_form_fragment");
     expect(report.stockParity).toBe(true);
     expect(state.catalog.get("product_type:legacy-kids-store")).toMatchObject({
-      resolvedLayout: { categories: expect.any(Array) },
+      form: { categories: expect.any(Array) },
       productReferences: [
         "product:legacy:product%3Abracelet-old",
         "product:legacy:product%3Abracelet-archived",
@@ -104,22 +117,13 @@ describe("legacy orders product migration", () => {
     ).toMatchObject({ status: "archived", slug: "bracelet-2" });
   });
 
-  it("upgrades an existing legacy type scaffold on rerun", async () => {
+  it("refreshes an existing embedded legacy type scaffold on rerun", async () => {
     const state = createPersistence();
+    const [existing] = createLegacyCatalogScaffold("kids-store", now, []);
     state.catalog.set("product_type:legacy-kids-store", {
-      _id: "product_type:legacy-kids-store",
+      ...existing!,
       _rev: "1-old",
-      type: "product_type",
-      id: "legacy-kids-store",
-      name: "kids-store legacy product",
-      slug: "legacy-kids-store",
-      commerceMode: "simple",
-      fragmentIds: ["legacy-kids-store"],
-      localLayout: { categories: [] },
-      publishedVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-    } as unknown as MigrationCatalogDocument);
+    });
     const service = createMigrationService(state.persistence, () => now);
     const dryRun = await service.dryRunLegacyMigration({
       appSlug: "kids-store",
@@ -130,13 +134,11 @@ describe("legacy orders product migration", () => {
 
     const productType = state.catalog.get("product_type:legacy-kids-store")!;
     expect(productType).toMatchObject({
-      resolvedLayout: { categories: expect.any(Array) },
-      definitions: expect.objectContaining({}),
+      form: { categories: expect.any(Array) },
       productReferences: expect.arrayContaining([
         "product:legacy:product%3Abracelet-old",
       ]),
     });
-    expect(productType).not.toHaveProperty("publishedVersion");
   });
 
   it("is idempotent when rerun", async () => {

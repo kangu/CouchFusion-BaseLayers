@@ -11,11 +11,7 @@ import type {
   ProductMigrationDocument,
   ProductSkuDocument,
 } from "#products/app/types/products";
-import type {
-  ProductFieldDefinitionDocument,
-  ProductFormFragmentDocument,
-  ProductTypeDocument,
-} from "#products/app/types/schema";
+import type { ProductTypeDocument } from "#products/app/types/schema";
 import {
   createLegacyCatalogScaffold,
   legacyProductId,
@@ -28,8 +24,6 @@ export type MigrationCatalogDocument =
   | ProductDocument
   | ProductSkuDocument
   | ProductInventoryDocument
-  | ProductFieldDefinitionDocument
-  | ProductFormFragmentDocument
   | ProductTypeDocument;
 
 export interface LegacyProductSource {
@@ -288,6 +282,11 @@ export const createMigrationService = (
           continue;
         }
         if (document.type === "product_type") {
+          if (!("form" in existing)) {
+            throw new Error(
+              `MIGRATION_UNSUPPORTED_EXISTING_PRODUCT_TYPE: ${document._id}`,
+            );
+          }
           await persistence.putDocuments([{
             ...document,
             ...(existing._rev ? { _rev: existing._rev } : {}),
@@ -345,10 +344,8 @@ export const createMigrationService = (
       if (
         !persistedType ||
         persistedType.type !== "product_type" ||
-        JSON.stringify(persistedType.resolvedLayout) !==
-          JSON.stringify(expectedType.resolvedLayout) ||
-        JSON.stringify(persistedType.definitions) !==
-          JSON.stringify(expectedType.definitions) ||
+        JSON.stringify(persistedType.form) !==
+          JSON.stringify(expectedType.form) ||
         JSON.stringify(persistedType.productReferences) !==
           JSON.stringify(expectedType.productReferences)
       ) {

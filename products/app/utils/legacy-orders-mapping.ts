@@ -5,9 +5,9 @@ import type {
   ProductStatus,
 } from "../types/products";
 import type {
-  ProductFieldDefinitionDocument,
-  ProductFormFragmentDocument,
+  ProductCoreFieldType,
   ProductTypeDocument,
+  ProductTypeField,
 } from "../types/schema";
 
 export interface LegacyOrdersProductDocument {
@@ -30,10 +30,7 @@ export interface LegacyOrdersProductDocument {
   updatedAt: string;
 }
 
-export type LegacyScaffoldDocument =
-  | ProductFieldDefinitionDocument
-  | ProductFormFragmentDocument
-  | ProductTypeDocument;
+export type LegacyScaffoldDocument = ProductTypeDocument;
 
 export interface LegacyProductMapping {
   product: ProductDocument;
@@ -42,12 +39,19 @@ export interface LegacyProductMapping {
 }
 
 const fieldSpecs = [
-  ["description", "Description", "core:textarea", "string", "one"],
-  ["tags", "Tags", "core:text", "string", "many"],
-  ["image", "Image", "core:image", "image", "one"],
-  ["sort-order", "Sort order", "core:number", "number", "one"],
-  ["featured", "Featured", "core:boolean", "boolean", "one"],
-] as const;
+  ["description", "Description", "textarea", "full"],
+  ["tags", "Tags", "multiselect", "half"],
+  ["image", "Image", "image", "half"],
+  ["sort-order", "Sort order", "number", "half"],
+  ["featured", "Featured", "boolean", "half"],
+] as const satisfies ReadonlyArray<
+  readonly [
+    string,
+    string,
+    ProductCoreFieldType,
+    ProductTypeField["width"],
+  ]
+>;
 
 const normalizeSlug = (value: string): string =>
   value
@@ -80,95 +84,58 @@ export const createLegacyCatalogScaffold = (
   productReferences: string[] = [],
 ): LegacyScaffoldDocument[] => {
   const slug = normalizeSlug(appSlug);
-  const definitions: ProductFieldDefinitionDocument[] = fieldSpecs.map(
-    ([name, label, rendererId, valueType, cardinality]) => ({
-      _id: `product_field_definition:${legacyFieldId(slug, name)}`,
-      type: "product_field_definition",
+  const fields: ProductTypeField[] = fieldSpecs.map(
+    ([name, label, fieldType, width]) => ({
       id: legacyFieldId(slug, name),
       key: name.replaceAll("-", "_"),
       label,
-      description: `Migrated from the ${appSlug} orders catalog.`,
       helpText: "",
-      rendererId,
-      valueType,
-      cardinality,
+      fieldType,
       scope: "product",
       options: [],
       required: false,
       public: true,
-      status: "active",
-      createdAt: timestamp,
-      updatedAt: timestamp,
+      width,
+      visible: true,
     }),
   );
-  const fragmentId = `legacy-${slug}`;
-  const fragment: ProductFormFragmentDocument = {
-    _id: `product_form_fragment:${fragmentId}`,
-    type: "product_form_fragment",
-    id: fragmentId,
-    name: `${appSlug} legacy form`,
-    slug: fragmentId,
-    status: "active",
-    layout: {
+  const typeId = `legacy-${slug}`;
+  const productType: ProductTypeDocument = {
+    _id: `product_type:${typeId}`,
+    type: "product_type",
+    id: typeId,
+    name: `${appSlug} legacy product`,
+    slug: typeId,
+    commerceMode: "simple",
+    form: {
       categories: [
         {
-          id: `${fragmentId}-catalog`,
+          id: `${typeId}-catalog`,
           title: "Legacy catalog",
           description: "Fields preserved from the previous orders catalog.",
           sections: [
             {
-              id: `${fragmentId}-content`,
+              id: `${typeId}-content`,
               title: "Content",
               description: "Storefront content and imagery.",
-              placements: definitions.slice(0, 3).map((definition) => ({
-                id: `placement-${definition.id}`,
-                fieldId: definition.id,
-                scope: "product",
-                width: definition.key === "description" ? "full" : "half",
-                visible: true,
-              })),
+              fields: fields.slice(0, 3),
             },
             {
-              id: `${fragmentId}-merchandising`,
+              id: `${typeId}-merchandising`,
               title: "Merchandising",
               description: "Ordering and featured state.",
-              placements: definitions.slice(3).map((definition) => ({
-                id: `placement-${definition.id}`,
-                fieldId: definition.id,
-                scope: "product",
-                width: "half",
-                visible: true,
-              })),
+              fields: fields.slice(3),
             },
           ],
         },
       ],
     },
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-  const productType: ProductTypeDocument = {
-    _id: `product_type:${fragmentId}`,
-    type: "product_type",
-    id: fragmentId,
-    name: `${appSlug} legacy product`,
-    slug: fragmentId,
-    commerceMode: "simple",
-    fragmentIds: [fragmentId],
-    localLayout: { categories: [] },
-    resolvedLayout: structuredClone(fragment.layout),
-    definitions: Object.fromEntries(
-      definitions.map(({ _id: _ignoredId, _rev: _ignoredRev, ...definition }) => [
-        definition.id,
-        definition,
-      ]),
-    ),
     productReferences: [...productReferences],
     createdAt: timestamp,
     updatedAt: timestamp,
   };
 
-  return [...definitions, fragment, productType];
+  return [productType];
 };
 
 export const mapLegacyOrdersProduct = (
