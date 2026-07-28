@@ -15,7 +15,10 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
 - Never delete unknown dynamic values implicitly.
 - Saved product types are immediately usable. A save overwrites the current
   embedded form revision-safely; there is no draft/publish/version lifecycle.
-- Product types directly own sections and embedded fields.
+- Product types directly own sections and embedded fields. Sections contain
+  only their title and ordered fields; they do not carry guidance descriptions.
+- Adding a field creates a Text field directly; administrators choose another
+  core type from the field card when needed.
 - Only the nine bundled core field types are supported; renderer metadata is
   derived and consumer renderer registration is not available.
 - Compose this layer with `auth` and `admin_workspace` to activate the protected

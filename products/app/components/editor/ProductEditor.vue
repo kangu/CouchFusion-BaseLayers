@@ -87,7 +87,6 @@ const simpleInventory = computed(() =>
           <div class="pe-section-body">
             <p class="pe-eyebrow">Product section</p>
             <h2>{{ section.title }}</h2>
-            <p v-if="section.description" class="pe-description">{{ section.description }}</p>
             <div class="pe-fields-grid">
               <ProductDynamicField
                 v-for="field in section.fields.filter(item => item.visible && item.scope === 'product')"
@@ -169,7 +168,6 @@ const simpleInventory = computed(() =>
 .pe-section-number { display: none; }
 .pe-section-body { min-width: 0; padding: clamp(1rem, 2vw, 1.5rem); }
 .pe-section-body h2 { margin: 0.25rem 0; font-size: 1.25rem; font-weight: 750; }
-.pe-description { color: var(--pa-text-muted); font-size: 0.875rem; }
 .pe-two-column, .pe-three-column, .pe-sku-grid, .pe-fields-grid { display: grid; gap: 1rem; margin-top: 1rem; }
 .pe-two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pe-three-column { grid-template-columns: 1.4fr 0.7fr 0.55fr; }

@@ -149,9 +149,10 @@ Then navigate in the same cookie-preserving context. Protected APIs may return
 2. Enter its name. The slug follows the name until you manually customize it.
 3. Choose **Simple / one SKU** or **Product with SKUs**.
 4. Add one or more sections.
-5. In each section, choose a core field type and click **Add field**.
-6. Configure the field label/key, Product or SKU scope, Required/Public/Visible
-   flags, help text, and Full/Half/Third width.
+5. Click **Add field** in a section. The new field starts as Text.
+6. Change its core type when needed, then configure the field label/key,
+   Product or SKU scope, Required/Public/Visible flags, help text, and
+   Full/Half/Third width.
 7. For Select or Multi-select, add string-valued options.
 8. Reorder fields or move them between sections as needed.
 9. Click **Add type**. Until then, the complete type remains local and unsaved.

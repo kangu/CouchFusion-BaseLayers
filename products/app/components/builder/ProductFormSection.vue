@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import type {
-  ProductCoreFieldType,
   ProductTypeField,
   ProductTypeFormSection,
 } from "../../types/schema";
-import { productCoreFieldMetadata } from "../../utils/product-type-fields";
 import ProductTypeFieldEditor from "./ProductTypeFieldEditor.vue";
 
 defineProps<{
@@ -15,17 +12,16 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (event: "update-section", patch: { title?: string; description?: string }): void;
+  (event: "update-section", patch: { title?: string }): void;
   (event: "remove-section"): void;
   (event: "move-section", delta: number): void;
-  (event: "add-field", fieldType: ProductCoreFieldType): void;
+  (event: "add-field"): void;
   (event: "update-field", field: ProductTypeField): void;
   (event: "remove-field", fieldId: string): void;
   (event: "move-field", value: [string, number]): void;
   (event: "move-field-to-section", value: [string, string]): void;
 }>();
 
-const selectedFieldType = ref<ProductCoreFieldType>("text");
 </script>
 
 <template>
@@ -38,13 +34,6 @@ const selectedFieldType = ref<ProductCoreFieldType>("text");
           :disabled="readonly"
           aria-label="Section title"
           @input="emit('update-section', { title: ($event.target as HTMLInputElement).value })"
-        >
-        <input
-          :value="section.description"
-          :disabled="readonly"
-          aria-label="Section description"
-          placeholder="Optional section guidance"
-          @input="emit('update-section', { description: ($event.target as HTMLInputElement).value })"
         >
       </div>
       <div class="pfb-section__actions">
@@ -71,27 +60,11 @@ const selectedFieldType = ref<ProductCoreFieldType>("text");
     </div>
 
     <div class="pfb-field-add">
-      <label>
-        <span>Core field type</span>
-        <select
-          v-model="selectedFieldType"
-          :disabled="readonly"
-          :data-testid="`field-type-${section.id}`"
-        >
-          <option
-            v-for="(metadata, fieldType) in productCoreFieldMetadata"
-            :key="fieldType"
-            :value="fieldType"
-          >
-            {{ metadata.label }}
-          </option>
-        </select>
-      </label>
       <button
         type="button"
         :disabled="readonly"
         :data-testid="`add-field-${section.id}`"
-        @click="emit('add-field', selectedFieldType)"
+        @click="emit('add-field')"
       >
         Add field
       </button>
@@ -110,12 +83,10 @@ const selectedFieldType = ref<ProductCoreFieldType>("text");
 .pfb-section button { min-height: 2.6rem; border: 1px solid var(--pa-border-strong); border-radius: var(--pa-radius-sm); background: var(--pa-surface); padding: .5rem .7rem; color: var(--pa-text); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
 .pfb-section button.danger { color: var(--pa-danger); }
 .pfb-field-list { display: grid; gap: .75rem; }
-.pfb-field-add { display: grid; grid-template-columns: minmax(12rem, 1fr) auto; gap: .65rem; align-items: end; border: 1px dashed var(--pa-border-strong); border-radius: var(--pa-radius-sm); padding: .75rem; }
-.pfb-field-add label { display: grid; gap: .35rem; }
-.pfb-field-add label span { color: var(--pa-text); font-size: .75rem; font-weight: 700; }
+.pfb-field-add { display: flex; justify-content: flex-end; }
 .pfb-field-add button { border-color: var(--pa-accent); background: var(--pa-accent); color: #fff; }
 @media (max-width: 700px) {
   .pfb-section__header { flex-direction: column; }
-  .pfb-field-add { grid-template-columns: minmax(0, 1fr); }
+  .pfb-field-add button { width: 100%; }
 }
 </style>

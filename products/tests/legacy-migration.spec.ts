@@ -69,6 +69,9 @@ describe("legacy orders product migration", () => {
       },
     });
     expect(productType?.form).not.toHaveProperty("categories");
+    for (const section of productType?.form.sections ?? []) {
+      expect(section).not.toHaveProperty("description");
+    }
 
     const mapped = mapLegacyOrdersProduct(
       "kids-store",

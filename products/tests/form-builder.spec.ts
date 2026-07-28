@@ -13,8 +13,8 @@ import { embeddedField } from "./fixtures/product-type";
 
 const form = (): ProductTypeForm => ({
   sections: [
-    { id: "section-1", title: "Identity", description: "", fields: [] },
-    { id: "section-2", title: "Details", description: "", fields: [] },
+    { id: "section-1", title: "Identity", fields: [] },
+    { id: "section-2", title: "Details", fields: [] },
   ],
 });
 
@@ -29,16 +29,17 @@ describe("ProductFormBuilder", () => {
     });
   });
 
-  it("adds the selected core field directly to a section", async () => {
+  it("adds a Text field directly without an up-front type picker", async () => {
     const wrapper = mount(ProductFormBuilder, {
       props: { modelValue: form() },
     });
-    await wrapper.get('[data-testid="field-type-section-1"]').setValue("number");
+    expect(wrapper.find('[data-testid="field-type-section-1"]').exists())
+      .toBe(false);
     await wrapper.get('[data-testid="add-field-section-1"]').trigger("click");
     const update = wrapper.emitted("update:modelValue")?.at(-1)?.[0] as ProductTypeForm;
     expect(update.sections[0]!.fields[0]).toMatchObject({
       id: "field-1",
-      fieldType: "number",
+      fieldType: "text",
       scope: "product",
     });
   });

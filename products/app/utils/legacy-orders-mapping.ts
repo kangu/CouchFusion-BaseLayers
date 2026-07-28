@@ -112,13 +112,11 @@ export const createLegacyCatalogScaffold = (
         {
           id: `${typeId}-content`,
           title: "Content",
-          description: "Storefront content and imagery.",
           fields: fields.slice(0, 3),
         },
         {
           id: `${typeId}-merchandising`,
           title: "Merchandising",
-          description: "Ordering and featured state.",
           fields: fields.slice(3),
         },
       ],

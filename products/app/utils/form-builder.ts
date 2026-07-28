@@ -1,5 +1,4 @@
 import type {
-  ProductCoreFieldType,
   ProductTypeField,
   ProductTypeForm,
 } from "../types/schema";
@@ -26,10 +25,9 @@ const nextFieldSequence = (form: ProductTypeForm): number => {
 export const addProductTypeField = (
   form: ProductTypeForm,
   sectionId: string,
-  fieldType: ProductCoreFieldType,
 ): ProductTypeForm => {
   const draft = cloneProductTypeForm(form);
-  const field = createProductTypeField(fieldType, nextFieldSequence(form));
+  const field = createProductTypeField("text", nextFieldSequence(form));
 
   const section = draft.sections.find((item) => item.id === sectionId);
   if (section) {

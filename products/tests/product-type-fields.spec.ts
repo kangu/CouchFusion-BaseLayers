@@ -18,7 +18,6 @@ const form = (fields: ProductTypeField[]): ProductTypeForm => ({
     {
       id: "identity",
       title: "Identity",
-      description: "",
       fields,
     },
   ],
@@ -155,8 +154,8 @@ describe("embedded Product Type fields", () => {
     expect(() =>
       assertValidProductTypeForm({
         sections: [
-          { id: "details", title: "Details", description: "", fields: [] },
-          { id: "details", title: "More", description: "", fields: [] },
+          { id: "details", title: "Details", fields: [] },
+          { id: "details", title: "More", fields: [] },
         ],
       }),
     ).toThrow("INVALID_PRODUCT_TYPE_FORM: duplicate section id details");

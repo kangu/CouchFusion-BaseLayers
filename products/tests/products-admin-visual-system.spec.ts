@@ -52,7 +52,6 @@ describe("products admin visual system", () => {
       "--pa-danger",
       "--pa-radius",
       "--pa-shadow",
-      "--pa-focus",
     ]) {
       expect(css).toContain(token);
     }
@@ -80,6 +79,9 @@ describe("products admin visual system", () => {
 
     expect(css).toContain(":focus-visible");
     expect(css).toContain("min-height: 2.75rem");
+    expect(css).not.toContain("--pa-focus");
+    expect(css).not.toContain("label:has(input:focus-visible)");
+    expect(css).not.toContain("box-shadow: var(--pa-focus)");
   });
 
   it("keeps stacked mobile form actions full width without stretching vertically", () => {

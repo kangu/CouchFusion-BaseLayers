@@ -40,7 +40,6 @@ export interface ProductTypeField {
 export interface ProductTypeFormSection {
   id: string;
   title: string;
-  description: string;
   fields: ProductTypeField[];
 }
 

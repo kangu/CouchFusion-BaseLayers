@@ -133,9 +133,6 @@ export const assertValidProductTypeForm = (form: ProductTypeForm): void => {
     if (typeof section.title !== "string") {
       fail(`section ${section.id} title is required`);
     }
-    if (typeof section.description !== "string") {
-      fail(`section ${section.id} description is invalid`);
-    }
     if (!Array.isArray(section.fields)) {
       fail(`section ${section.id} fields are required`);
     }

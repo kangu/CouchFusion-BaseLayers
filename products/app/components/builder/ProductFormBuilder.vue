@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type {
-  ProductCoreFieldType,
   ProductTypeField,
   ProductTypeForm,
 } from "../../types/schema";
@@ -41,7 +40,6 @@ const addSection = () => {
   draft.sections.push({
     id: `section-${sequence}`,
     title: `Section ${sequence}`,
-    description: "",
     fields: [],
   });
   emit("update:modelValue", draft);
@@ -49,7 +47,7 @@ const addSection = () => {
 
 const updateSection = (
   sectionId: string,
-  patch: { title?: string; description?: string },
+  patch: { title?: string },
 ) => {
   const draft = clone();
   const section = draft.sections.find((item) => item.id === sectionId);
@@ -74,10 +72,10 @@ const moveSection = (sectionId: string, delta: number) => {
   emit("update:modelValue", draft);
 };
 
-const addField = (sectionId: string, fieldType: ProductCoreFieldType) =>
+const addField = (sectionId: string) =>
   emit(
     "update:modelValue",
-    addProductTypeField(props.modelValue, sectionId, fieldType),
+    addProductTypeField(props.modelValue, sectionId),
   );
 
 const updateField = (field: ProductTypeField) =>
@@ -133,7 +131,7 @@ const moveFieldToSection = (fieldId: string, sectionId: string) =>
         @update-section="updateSection(section.id, $event)"
         @remove-section="removeSection(section.id)"
         @move-section="moveSection(section.id, $event)"
-        @add-field="addField(section.id, $event)"
+        @add-field="addField(section.id)"
         @update-field="updateField"
         @remove-field="removeField"
         @move-field="moveField($event[0], $event[1])"

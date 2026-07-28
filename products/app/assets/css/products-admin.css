@@ -16,7 +16,6 @@
   --pa-radius-lg: 1rem;
   --pa-shadow-sm: 0 1px 3px rgb(16 24 40 / 8%);
   --pa-shadow: 0 4px 14px rgb(16 24 40 / 8%);
-  --pa-focus: 0 0 0 3px rgb(227 91 22 / 20%);
   box-sizing: border-box;
   width: 100%;
   max-width: 92rem;
@@ -162,12 +161,6 @@
   border-color: #f3b8b3;
   background: var(--pa-danger-soft);
   color: var(--pa-danger);
-}
-
-.pa-frame :is(button, a, input, select, textarea):focus-visible,
-.pa-frame label:has(input:focus-visible) {
-  outline: none;
-  box-shadow: var(--pa-focus);
 }
 
 .pa-frame :is(button, input, select, textarea):disabled,

@@ -35,7 +35,6 @@ const summaryType = (): ProductTypeDocument => ({
       {
         id: "identity",
         title: "Identity",
-        description: "",
         fields: [
           embeddedField("name"),
           embeddedField("description", "textarea"),
@@ -44,7 +43,6 @@ const summaryType = (): ProductTypeDocument => ({
       {
         id: "billing",
         title: "Billing",
-        description: "",
         fields: [embeddedField("price", "money")],
       },
     ],

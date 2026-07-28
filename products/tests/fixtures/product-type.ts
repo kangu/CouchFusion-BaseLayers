@@ -25,7 +25,6 @@ export const embeddedForm = (
     {
       id: "main",
       title: "Main",
-      description: "",
       fields,
     },
   ],

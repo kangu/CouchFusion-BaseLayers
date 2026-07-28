@@ -45,7 +45,7 @@ const productType = (
         ],
       },
     ],
-  },
+  } as unknown as ProductTypeDocument["form"],
 });
 
 const value = (commerceMode: "simple" | "variant") => ({
@@ -97,6 +97,7 @@ describe("ProductEditor", () => {
     expect(wrapper.text()).toContain("Identity");
     expect(wrapper.text()).toContain("Material");
     expect(wrapper.text()).toContain("Sellable details");
+    expect(wrapper.text()).not.toContain("Product identity");
     expect(wrapper.text()).not.toContain("Form category");
   });
 

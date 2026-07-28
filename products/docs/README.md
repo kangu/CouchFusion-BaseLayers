@@ -48,6 +48,8 @@ Product Type
 Product Types do not reference reusable Fields or Form Fragments. Each embedded
 field owns its label, stable ID and key, core type, Product/SKU scope,
 Required/Public/Visible flags, help text, width, and optional select values.
+Sections are intentionally minimal ordered containers with a title and fields;
+they do not own guidance or description copy.
 
 Authors choose one of nine bundled core types:
 
@@ -67,6 +69,8 @@ are strings.
 
 The authoring flow is **Product types → New type → sections → fields → Add
 type → New product**. New types remain unsaved until **Add type** is clicked.
+Each section exposes one **Add field** action that creates a Text field; its
+core type can then be changed inside the new field card.
 Selecting a saved type shows its read-only overview; **Edit type** opens a
 dedicated full-width editor. Existing types use **Save type**, overwriting the
 current CouchDB revision. There is no draft, publication, version, preview, or
