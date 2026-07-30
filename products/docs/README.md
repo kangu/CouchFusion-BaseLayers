@@ -67,14 +67,19 @@ Renderer, value type, and cardinality are derived from the core type. Custom
 renderer registration is not supported. Select and Multi-select option values
 are strings.
 
-The authoring flow is **Product types → New type → sections → fields → Add
-type → New product**. New types remain unsaved until **Add type** is clicked.
+The authoring flow is **Product types → New type → sections → fields → Save
+type → New product**. New types remain unsaved until **Save type** is clicked.
 Each section exposes one **Add field** action that creates a Text field; its
 core type can then be changed inside the new field card.
 Selecting a saved type shows its read-only overview; **Edit type** opens a
 dedicated full-width editor. Existing types use **Save type**, overwriting the
 current CouchDB revision. There is no draft, publication, version, preview, or
 rollback lifecycle.
+
+New and saved type editors expose the same **Save type** action in the page
+header and below the form. New types receive opaque immutable IDs; names and
+slugs remain human-editable. If any unsupported legacy document already owns a
+target ID, the mutation returns HTTP 409 without overwriting that document.
 
 Deleting a referenced Product Type is blocked. Changing the commerce mode of a
 populated type also requires an explicit catalog migration.

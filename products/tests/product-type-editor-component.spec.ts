@@ -19,7 +19,7 @@ const persistedType = (
   name: string,
   commerceMode: "simple" | "variant",
 ): ProductTypeDocument => ({
-  ...createProductTypeDraft(sequence),
+  ...createProductTypeDraft(`product-type-${sequence}`, sequence),
   name,
   slug: name.toLowerCase().replaceAll(" ", "-"),
   commerceMode,
@@ -113,7 +113,7 @@ describe("ProductTypeEditor", () => {
   it.each([{ saving: true, deleting: false }, { saving: false, deleting: true }])(
     "locks every editor mutation while persistence is pending: %o",
     ({ saving, deleting }) => {
-      const wrapper = mountEditor(createProductTypeDraft(1), {
+      const wrapper = mountEditor(createProductTypeDraft("product-type-1", 1), {
         saving,
         deleting,
       });
@@ -126,7 +126,7 @@ describe("ProductTypeEditor", () => {
   );
 
   it("keeps a new type local and updates its slug until customized", async () => {
-    const wrapper = mountEditor(createProductTypeDraft(1));
+    const wrapper = mountEditor(createProductTypeDraft("product-type-1", 1));
 
     expect(wrapper.text()).toContain("New unsaved type");
     expect(wrapper.find('[data-testid="saved-type-list"]').exists()).toBe(false);

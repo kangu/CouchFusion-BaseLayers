@@ -19,6 +19,10 @@ The products layer owns type-driven product and SKU catalogs, storefront categor
   only their title and ordered fields; they do not carry guidance descriptions.
 - Adding a field creates a Text field directly; administrators choose another
   core type from the field card when needed.
+- New Product Types use opaque immutable IDs. Both new and saved type editors
+  expose matching Save type actions at the top and bottom of the form.
+- Any occupied Product Type document ID is reserved, including unsupported
+  old-shape documents; mutation routes normalize these conflicts to HTTP 409.
 - Only the nine bundled core field types are supported; renderer metadata is
   derived and consumer renderer registration is not available.
 - Compose this layer with `auth` and `admin_workspace` to activate the protected

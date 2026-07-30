@@ -155,7 +155,8 @@ Then navigate in the same cookie-preserving context. Protected APIs may return
    Full/Half/Third width.
 7. For Select or Multi-select, add string-valued options.
 8. Reorder fields or move them between sections as needed.
-9. Click **Add type**. Until then, the complete type remains local and unsaved.
+9. Click **Save type** at the top or bottom of the form. Until then, the
+   complete type remains local and unsaved.
 10. Create storefront categories separately, then create the first Product.
 
 The nine field types are Text, Textarea, Number, Boolean, Select,
@@ -166,6 +167,10 @@ Selecting a saved type shows its read-only overview. Use **Edit type** to open
 its dedicated full-width workspace and create an isolated working copy,
 **Save type** to overwrite the current revision, or **Cancel** to discard all
 local changes.
+
+New Product Types use opaque immutable IDs, independent from their editable
+name and slug. An occupied ID is returned as HTTP 409 and the local configured
+form remains available for retry.
 
 There is no draft, publish, version, preview, or rollback lifecycle. A type
 cannot be deleted while Products reference it, and a populated type cannot

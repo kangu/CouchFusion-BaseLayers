@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import type { ProductTypeDocument } from "../../../../../types/schema";
+import ProductTypeFormActions from "../../../../../components/builder/ProductTypeFormActions.vue";
 import ProductTypeEditor from "../../../../../components/builder/ProductTypeEditor.vue";
 import ProductAdminFrame from "../../../../../components/editor/ProductAdminFrame.vue";
 import { useProductSchemaStore } from "../../../../../stores/product-schema";
@@ -71,41 +72,33 @@ const cancel = async () => {
     description="Edit the current Product Type in a dedicated full-width workspace."
   >
     <template v-if="draft" #actions>
-      <button
-        class="pa-button pa-button--danger"
-        data-testid="delete-type"
-        type="button"
-        :disabled="store.saving || store.deleting"
-        @click="remove"
-      >
-        {{ store.deleting ? "Deleting…" : "Delete type" }}
-      </button>
-      <button
-        class="pa-button pa-button--secondary"
-        type="button"
-        :disabled="store.saving || store.deleting"
-        @click="cancel"
-      >
-        Cancel
-      </button>
-      <button
-        class="pa-button pa-button--primary"
-        data-testid="save-type"
-        type="button"
-        :disabled="store.saving || store.deleting"
-        @click="save"
-      >
-        {{ store.saving ? "Saving…" : "Save type" }}
-      </button>
+      <ProductTypeFormActions
+        :saving="store.saving"
+        :deleting="store.deleting"
+        :show-delete="true"
+        @save="save"
+        @cancel="cancel"
+        @remove="remove"
+      />
     </template>
 
-    <ProductTypeEditor
-      v-if="draft"
-      v-model="draft"
-      :saving="store.saving"
-      :deleting="store.deleting"
-      :error="error"
-    />
+    <template v-if="draft">
+      <ProductTypeEditor
+        v-model="draft"
+        :saving="store.saving"
+        :deleting="store.deleting"
+        :error="error"
+      />
+      <ProductTypeFormActions
+        class="form-actions"
+        :saving="store.saving"
+        :deleting="store.deleting"
+        :show-delete="true"
+        @save="save"
+        @cancel="cancel"
+        @remove="remove"
+      />
+    </template>
     <div
       v-else-if="!store.loading"
       class="pa-empty"

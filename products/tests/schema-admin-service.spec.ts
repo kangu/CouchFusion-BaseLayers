@@ -188,4 +188,27 @@ describe("Product Type admin service", () => {
       embeddedProductType(),
     ]);
   });
+
+  it("reserves IDs owned by unsupported Product Type documents", async () => {
+    const { documents, persistence } = createPersistence();
+    const oldDocument = {
+      _id: "product_type:standard",
+      _rev: "4-old",
+      type: "product_type",
+      id: "standard",
+      name: "Old standard",
+      slug: "standard",
+      commerceMode: "simple",
+      form: { categories: [] },
+      createdAt: now,
+      updatedAt: now,
+    };
+    documents.set(oldDocument._id, oldDocument);
+    const service = createProductTypeAdminService(persistence, () => now);
+
+    await expect(service.saveProductType(unsavedType())).rejects.toThrow(
+      "PRODUCT_TYPE_ID_CONFLICT: standard",
+    );
+    expect(documents.get(oldDocument._id)).toEqual(oldDocument);
+  });
 });

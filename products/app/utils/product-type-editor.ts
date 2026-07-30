@@ -10,9 +10,9 @@ export const slugifyProductTypeName = (value: string): string =>
     .replace(/^-+|-+$/g, "");
 
 export const createProductTypeDraft = (
+  id: string,
   sequence: number,
 ): ProductTypeDocument => {
-  const id = `product-type-${sequence}`;
   const name = `Product type ${sequence}`;
 
   return {

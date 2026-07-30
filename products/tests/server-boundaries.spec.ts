@@ -66,4 +66,14 @@ describe("products server boundaries", () => {
     expect(activeSources).not.toContain("product-forms-manager");
     expect(activeSources).not.toContain("rendererIds");
   });
+
+  it("normalizes Product Type mutation errors at every route boundary", () => {
+    for (const path of [
+      "products/server/api/admin/products/types/index.post.ts",
+      "products/server/api/admin/products/types/[id].put.ts",
+      "products/server/api/admin/products/types/[id].delete.ts",
+    ]) {
+      expect(source(path)).toContain("withCatalogErrorNormalization");
+    }
+  });
 });

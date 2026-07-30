@@ -7,7 +7,7 @@ import {
 } from "../app/utils/product-type-workbench";
 
 const saved = (sequence: number) => ({
-  ...createProductTypeDraft(sequence),
+  ...createProductTypeDraft(`product-type-${sequence}`, sequence),
   _rev: `${sequence}-type`,
 });
 

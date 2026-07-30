@@ -22,7 +22,10 @@ describe("Product Type workspace", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("loads only embedded Product Types", async () => {
-    const type = { ...createProductTypeDraft(1), _rev: "1-type" };
+    const type = {
+      ...createProductTypeDraft("product-type-1", 1),
+      _rev: "1-type",
+    };
     const fetch = vi.fn().mockResolvedValue({ data: [type], issues: [] });
     vi.stubGlobal("$fetch", fetch);
     const store = useProductSchemaStore();
@@ -40,7 +43,7 @@ describe("Product Type workspace", () => {
 
   it("creates and updates complete Product Types", async () => {
     const store = useProductSchemaStore();
-    const draft = createProductTypeDraft(1);
+    const draft = createProductTypeDraft("product-type-1", 1);
     const created = { ...draft, _rev: "1-created" };
     const fetch = vi.fn()
       .mockResolvedValueOnce({ data: created, issues: [] })
@@ -73,7 +76,10 @@ describe("Product Type workspace", () => {
   });
 
   it("deletes a saved Product Type and resets flags after failures", async () => {
-    const type = { ...createProductTypeDraft(1), _rev: "1-type" };
+    const type = {
+      ...createProductTypeDraft("product-type-1", 1),
+      _rev: "1-type",
+    };
     const store = useProductSchemaStore();
     store.productTypes = [type];
     const fetch = vi.fn().mockResolvedValueOnce({

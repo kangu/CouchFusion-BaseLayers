@@ -1,6 +1,7 @@
 import { defineEventHandler, readBody } from "h3";
 import { createRuntimeProductTypeAdminService } from "#products/server/services/product-type-admin-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 type SaveProductTypeInput = Parameters<
   ReturnType<typeof createRuntimeProductTypeAdminService>["saveProductType"]
@@ -9,6 +10,8 @@ type SaveProductTypeInput = Parameters<
 export default defineEventHandler(async (event) => {
   await assertProductsCapability(event, "products:types:manage");
   const body = await readBody<SaveProductTypeInput>(event);
-  const data = await createRuntimeProductTypeAdminService().saveProductType(body);
+  const data = await withCatalogErrorNormalization(() =>
+    createRuntimeProductTypeAdminService().saveProductType(body),
+  );
   return { data, issues: [] };
 });

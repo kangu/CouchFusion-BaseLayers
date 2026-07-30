@@ -140,6 +140,9 @@ export const createProductTypeAdminService = (
     const existing = isEmbeddedProductTypeDocument(existingValue)
       ? existingValue
       : null;
+    if (existingValue !== null && !existing) {
+      throw new Error(`PRODUCT_TYPE_ID_CONFLICT: ${input.id}`);
+    }
     if (existing && input._rev !== existing._rev) {
       throw new Error(`PRODUCT_TYPE_CONFLICT: ${input.id}`);
     }

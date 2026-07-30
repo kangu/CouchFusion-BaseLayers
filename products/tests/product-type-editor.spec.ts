@@ -12,11 +12,11 @@ describe("product type editor utilities", () => {
   });
 
   it("creates a local embedded-form type with no CouchDB revision", () => {
-    const draft = createProductTypeDraft(2);
+    const draft = createProductTypeDraft("opaque-type-id", 2);
 
     expect(draft).toMatchObject({
-      _id: "product_type:product-type-2",
-      id: "product-type-2",
+      _id: "product_type:opaque-type-id",
+      id: "opaque-type-id",
       name: "Product type 2",
       slug: "product-type-2",
       commerceMode: "simple",

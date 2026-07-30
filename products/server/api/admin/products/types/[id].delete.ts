@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
 import { createRuntimeProductTypeAdminService } from "#products/server/services/product-type-admin-service";
 import { assertProductsCapability } from "#products/server/utils/capabilities";
+import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
 
 interface DeleteProductTypeBody {
   revision?: string;
@@ -16,9 +17,11 @@ export default defineEventHandler(async (event) => {
       statusMessage: "Product type ID and revision required",
     });
   }
-  await createRuntimeProductTypeAdminService().deleteProductType(
-    id,
-    body.revision,
+  await withCatalogErrorNormalization(() =>
+    createRuntimeProductTypeAdminService().deleteProductType(
+      id,
+      body.revision!,
+    ),
   );
   return { data: { id }, issues: [] };
 });
