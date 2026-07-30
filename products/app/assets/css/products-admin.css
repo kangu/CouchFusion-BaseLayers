@@ -679,6 +679,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .pa-frame .pa-frame__content .summary-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
   .pa-frame .pa-frame__content .identity-fields {
     grid-template-columns: minmax(0, 1fr);
   }

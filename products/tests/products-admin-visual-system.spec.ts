@@ -157,6 +157,21 @@ describe("products admin visual system", () => {
     expect(fields).toContain(':data-testid="`field-visible-${field.id}`"');
   });
 
+  it("keeps Product Type overview facts in readable shared rows", () => {
+    const overview = source(
+      "products/app/components/builder/ProductTypeOverview.vue",
+    );
+    const css = source("products/app/assets/css/products-admin.css");
+
+    expect(overview).not.toMatch(
+      /\.summary-facts\s*\{[^}]*grid-template-columns:\s*repeat\(3/,
+    );
+    expect(overview).not.toContain("overflow-wrap: anywhere");
+    expect(css).toMatch(
+      /@media \(max-width: 800px\)[\s\S]*\.summary-facts > div\s*\{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/,
+    );
+  });
+
   it("removes legacy editorial treatments from schema workbenches", () => {
     const workbenches = schemaWorkbenchSources.map(source).join("\n");
 

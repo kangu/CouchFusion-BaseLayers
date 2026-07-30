@@ -221,24 +221,13 @@ const summary = computed(() => ({
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.summary-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.summary-facts div {
-  display: grid;
-  gap: 0.3rem;
-}
-
 .summary-facts span {
   color: var(--pa-text-muted);
   font-size: 0.75rem;
 }
 
 .summary-facts strong {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   color: var(--pa-text);
   font-size: 0.9rem;
 }
@@ -256,10 +245,6 @@ const summary = computed(() => ({
 
 @media (max-width: 800px) {
   .type-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summary-facts {
     grid-template-columns: minmax(0, 1fr);
   }
 
