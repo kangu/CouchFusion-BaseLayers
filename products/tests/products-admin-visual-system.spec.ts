@@ -172,6 +172,24 @@ describe("products admin visual system", () => {
     );
   });
 
+  it("gives simple and variant SKU controls usable responsive widths", () => {
+    const productEditor = source(
+      "products/app/components/editor/ProductEditor.vue",
+    );
+    const skuEditor = source(
+      "products/app/components/editor/ProductSkuEditor.vue",
+    );
+    const responsiveTracks =
+      "repeat(auto-fit, minmax(min(100%, 9rem), 1fr))";
+
+    expect(productEditor).toContain(responsiveTracks);
+    expect(skuEditor).toContain(responsiveTracks);
+    expect(skuEditor).toContain('class="pe-sku-controls"');
+    expect(skuEditor).not.toMatch(
+      /\.pe-sku-row\s*\{[^}]*grid-template-columns:\s*2\.5rem\s+1\.3fr/,
+    );
+  });
+
   it("removes legacy editorial treatments from schema workbenches", () => {
     const workbenches = schemaWorkbenchSources.map(source).join("\n");
 

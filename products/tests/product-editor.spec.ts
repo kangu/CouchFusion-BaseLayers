@@ -129,6 +129,9 @@ describe("ProductEditor", () => {
     expect(wrapper.find('[data-testid="variant-sku-editor"]').exists()).toBe(
       true,
     );
+    expect(wrapper.findAll(".pe-sku-controls")).toHaveLength(1);
+    expect(wrapper.get(".pe-sku-controls").text()).toContain("Currency");
+    expect(wrapper.get(".pe-sku-controls").text()).toContain("Status");
     expect(wrapper.text()).toContain("BRACELET-SILVER");
     expect(wrapper.find('[data-testid="variant-sku-editor"]').text()).toContain("Size");
   });

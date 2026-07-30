@@ -171,13 +171,14 @@ const simpleInventory = computed(() =>
 .pe-two-column, .pe-three-column, .pe-sku-grid, .pe-fields-grid { display: grid; gap: 1rem; margin-top: 1rem; }
 .pe-two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pe-three-column { grid-template-columns: 1.4fr 0.7fr 0.55fr; }
-.pe-sku-grid { grid-template-columns: 1.4fr 1fr 0.7fr 0.55fr 0.8fr; }
+.pe-sku-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .pe-fields-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .pe-width-full { grid-column: span 6; }
 .pe-width-half { grid-column: span 3; }
 .pe-width-third { grid-column: span 2; }
 .pe-editor label { display: grid; gap: 0.4rem; }
 .pe-editor label > span { color: var(--pa-text); font-size: 0.82rem; font-weight: 650; }
+.pe-sku-grid label > span { overflow-wrap: normal; word-break: normal; }
 .pe-editor__rail { display: grid; position: sticky; top: 1rem; align-content: start; gap: 1rem; height: max-content; }
 .pe-rail-card { padding: 1rem; box-shadow: none; }
 @media(max-width:900px) { .pe-editor__grid { grid-template-columns: minmax(0, 1fr); } .pe-editor__rail { position: static; grid-row: 1; } .pe-two-column, .pe-three-column, .pe-sku-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -79,16 +79,20 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
     </header>
     <div class="pe-sku-table" role="table" aria-label="Product variants">
       <article v-for="(sku, index) in modelValue" :key="sku.id ?? index" class="pe-sku-row" role="row">
-        <span class="pe-sku-index">
-          {{ String(index + 1).padStart(2, '0') }}
-          <code>{{ sku.code || 'UNSET' }}</code>
-        </span>
-        <label><span>Name</span><input :value="sku.name" :disabled="disabled" @input="updateSku(index, { name: ($event.target as HTMLInputElement).value })" /></label>
-        <label><span>Code</span><input :value="sku.code" :disabled="disabled" @input="updateSku(index, { code: ($event.target as HTMLInputElement).value })" /></label>
-        <label><span>Price</span><input type="number" :value="sku.price" :disabled="disabled" @input="updateSku(index, { price: Number(($event.target as HTMLInputElement).value) })" /></label>
-        <label><span>Currency</span><input :value="sku.currency" maxlength="3" :disabled="disabled" @input="updateSku(index, { currency: ($event.target as HTMLInputElement).value })" /></label>
-        <label><span>Status</span><select data-testid="variant-sku-status" :value="sku.status" :disabled="disabled" @change="updateSku(index, { status: ($event.target as HTMLSelectElement).value as ProductSkuInput['status'] })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
-        <button class="pe-remove" type="button" :disabled="disabled" :aria-label="`Remove ${sku.name}`" @click="removeSku(index)">×</button>
+        <header class="pe-sku-row__header">
+          <span class="pe-sku-index">
+            {{ String(index + 1).padStart(2, '0') }}
+            <code>{{ sku.code || 'UNSET' }}</code>
+          </span>
+          <button class="pe-remove" type="button" :disabled="disabled" :aria-label="`Remove ${sku.name}`" @click="removeSku(index)">×</button>
+        </header>
+        <div class="pe-sku-controls">
+          <label><span>Name</span><input :value="sku.name" :disabled="disabled" @input="updateSku(index, { name: ($event.target as HTMLInputElement).value })" /></label>
+          <label><span>Code</span><input :value="sku.code" :disabled="disabled" @input="updateSku(index, { code: ($event.target as HTMLInputElement).value })" /></label>
+          <label><span>Price</span><input type="number" :value="sku.price" :disabled="disabled" @input="updateSku(index, { price: Number(($event.target as HTMLInputElement).value) })" /></label>
+          <label><span>Currency</span><input :value="sku.currency" maxlength="3" :disabled="disabled" @input="updateSku(index, { currency: ($event.target as HTMLInputElement).value })" /></label>
+          <label><span>Status</span><select data-testid="variant-sku-status" :value="sku.status" :disabled="disabled" @change="updateSku(index, { status: ($event.target as HTMLSelectElement).value as ProductSkuInput['status'] })"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
+        </div>
         <div v-if="skuFields.length" class="pe-sku-dynamic">
           <ProductDynamicField
             v-for="field in skuFields"
@@ -120,15 +124,15 @@ const updateSkuValue = (index: number, fieldId: string, value: unknown) => {
 .pe-eyebrow { margin: 0; color: var(--pa-accent); font-size: 0.75rem; font-weight: 700; }
 .pe-sku-editor button { min-height: 2.75rem; border: 1px solid var(--pa-accent); border-radius: var(--pa-radius-sm); background: var(--pa-accent); padding: 0.6rem 0.85rem; color: #fff; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
 .pe-sku-table { display: grid; }
-.pe-sku-row { display: grid; grid-template-columns: 2.5rem 1.3fr 1.2fr 0.7fr 0.55fr 0.7fr 2.75rem; gap: 0.75rem; align-items: end; padding: 1rem 1.25rem; border-bottom: 1px solid var(--pa-border); }
-.pe-sku-dynamic { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; padding-top: .5rem; }
-.pe-sku-stock { grid-column: 2 / -1; }
+.pe-sku-row { display: grid; gap: 0.75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--pa-border); }
+.pe-sku-row__header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.pe-sku-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.75rem; align-items: end; }
+.pe-sku-dynamic { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; padding-top: .5rem; }
 .pe-sku-row label { display: grid; gap: .35rem; }
-.pe-sku-row label span { color: var(--pa-text); font-size: 0.75rem; font-weight: 650; }
+.pe-sku-row label span { overflow-wrap: normal; color: var(--pa-text); font-size: 0.75rem; font-weight: 650; word-break: normal; }
 .pe-sku-index { align-self: center; color: var(--pa-text-muted); font-size: 0.75rem; font-weight: 700; }
 .pe-sku-index code { display: block; width: 2.2rem; margin-top: 0.35rem; overflow: hidden; color: var(--pa-accent); font-size: 0.6rem; font-weight: 700; text-overflow: ellipsis; }
 .pe-remove { align-self: center; border-color: transparent !important; background: transparent !important; color: #9b3c21 !important; font-size: 1.25rem !important; }
 .pe-empty { margin: 0; padding: 2rem; color: var(--pa-text-muted); text-align: center; }
-@media (max-width: 900px) { .pe-sku-row { grid-template-columns: 2rem repeat(2, minmax(0, 1fr)); } .pe-sku-dynamic, .pe-sku-stock { grid-column: 1 / -1; } }
-@media (max-width: 620px) { .pe-sku-editor__header { align-items: stretch; flex-direction: column; } .pe-sku-row { grid-template-columns: minmax(0, 1fr); } .pe-sku-row > * { grid-column: 1; } }
+@media (max-width: 620px) { .pe-sku-editor__header { align-items: stretch; flex-direction: column; } .pe-sku-row__header { align-items: flex-start; } .pe-sku-dynamic { grid-template-columns: minmax(0,1fr); } }
 </style>
