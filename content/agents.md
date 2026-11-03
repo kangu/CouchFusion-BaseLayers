@@ -25,6 +25,7 @@ Before changing behavior, inspect the consuming app's `nuxt.config.ts` and app-l
 - Main routes: `/admin/pages`, `/builder/[[...target]]`, and runtime page rendering through `<Content>`.
 - Page API group: `/api/content/pages*`, including `PATCH /api/content/pages/publication-state`.
 - Runtime config: `content.runtimeStyling.{enabled, fonts.enabled, theme.enabled}` and `content.i18n.{defaultLocale, locales[]}`.
+- App config: `content.lazyHydration.{rootMargin, eager[]}` (opt-in): server-rendered blocks hydrate near the viewport, `eager` blocks on load (`utils/lazy-hydration.ts`). Set it in `nuxt.config.ts` `appConfig` or `app/app.config.ts`; Nuxt 4 does not load a root `app.config.ts`.
 - The layer requires consumer `runtimeConfig.dbLoginPrefix`; missing config fails during Nuxt startup.
 
 ## Conventions

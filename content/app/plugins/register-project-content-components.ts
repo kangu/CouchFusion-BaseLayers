@@ -1,4 +1,5 @@
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, hydrateOnVisible } from 'vue'
+import { lazyHydrationMargin, type LazyHydrationConfig } from '#content/utils/lazy-hydration'
 
 type ComponentRegistration = {
     name: string
@@ -61,11 +62,25 @@ const registrations: ComponentRegistration[] = Object.keys(componentModules)
     .map((path) => deriveComponentName(path))
     .filter((entry): entry is ComponentRegistration => Boolean(entry))
 
+/**
+ * Opt-in lazy hydration (`appConfig.content.lazyHydration`, see utils/lazy-hydration.ts):
+ * server-rendered content blocks hydrate when they come near the viewport instead of all at once
+ * on load. Blocks listed in `eager` (name or alias) hydrate right away: those that publish state
+ * other blocks read while rendering, or that change the page layout when they mount. Client-only
+ * renders (builder, admin) are not affected. Without the setting nothing changes.
+ */
 export default defineNuxtPlugin((nuxtApp) => {
     const { vueApp } = nuxtApp
+    const lazy = (useAppConfig() as { content?: { lazyHydration?: LazyHydrationConfig | false } }).content?.lazyHydration
 
     for (const registration of registrations) {
-        const asyncComponent = defineAsyncComponent(registration.loader)
+        const margin = lazyHydrationMargin([registration.name, ...registration.aliases], lazy)
+        const asyncComponent = margin === null
+            ? defineAsyncComponent(registration.loader)
+            : defineAsyncComponent({
+                loader: registration.loader,
+                hydrate: hydrateOnVisible({ rootMargin: margin })
+            })
 
         if (!vueApp.component(registration.name)) {
             vueApp.component(registration.name, asyncComponent)
