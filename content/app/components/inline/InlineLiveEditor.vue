@@ -1078,6 +1078,9 @@ onMounted(() => {
         resolvedBaseUrl.value = resolveBaseCandidates();
     }
     isClientReady.value = true;
+    // Ends the dev loading overlay (runtime/dev-preload/client.js); harmless in production.
+    (window as Window & { __cfBuilderReady?: boolean }).__cfBuilderReady = true;
+    window.dispatchEvent(new Event("cf:builder-ready"));
     applySidebarConstraints();
     if (typeof window !== "undefined") {
         window.addEventListener("resize", applySidebarConstraints, {
@@ -1197,6 +1200,9 @@ onBeforeRouteLeave(() => {
                     :title="iframeTitle || 'Inline preview'"
                     @load="handleIframeLoad"
                 />
+                <div v-else-if="!isClientReady" class="inline-live-editor__preview-placeholder">
+                    Loading the editor…
+                </div>
                 <div v-else class="inline-live-editor__preview-placeholder">
                     Unable to determine preview URL. Configure `public.siteUrl`
                     or pass `preview-base-url`.
