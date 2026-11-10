@@ -1,9 +1,11 @@
 import { defineEventHandler, readBody, createError } from "h3";
-import { getDocument, putDocument } from "#database/utils/couchdb";
+import { getDocument, getView } from "#database/utils/couchdb";
+import { createLoginToken } from "#auth/server/utils/login-token";
 import {
   type ProofOfWorkSolution,
 } from "#auth/server/utils/proof-of-work";
 import { assertProofOfWork } from "#auth/server/utils/proof-of-work-runtime";
+import { resolveCookieSecret } from "#auth/server/utils/session-cookie";
 import {
   assertInvisibleFormShield,
   type InvisibleFormShieldPayload,
@@ -34,6 +36,7 @@ export default defineEventHandler(async (event) => {
   }
 
   assertInvisibleFormShield(body.invisibleShield, { purpose: "login" });
+  await resolveCookieSecret(); // refreshes the proof-of-work signing secret
   assertProofOfWork(body.proofOfWork, "login");
 
   const affiliateCode =
@@ -41,7 +44,6 @@ export default defineEventHandler(async (event) => {
 
   const config = useRuntimeConfig();
   const dbLoginPrefix = config.dbLoginPrefix;
-  const DB = `${dbLoginPrefix}-logins`;
 
   // Validate required runtime config
   if (!config.dbLoginPrefix) {
@@ -52,10 +54,17 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // record timestamp with expiration of 60 minutes
-  const timestamp = new Date();
-  const expireTimestamp = new Date(timestamp);
-  expireTimestamp.setMinutes(expireTimestamp.getMinutes() + 60);
+  const email = body.email.trim().toLowerCase();
+  const existingAccount = await getView("_users", "auth", "has_account_case_insensitive", {
+    key: email,
+    limit: 1,
+  });
+
+  // Keep the response the same for existing and unknown addresses while only
+  // issuing login tokens to accounts that already exist.
+  if (!existingAccount?.rows?.length) {
+    return { success: true, message: "If you have an account with us, you'll receive an email" };
+  }
 
   let validatedAffiliateCode: string | undefined;
 
@@ -68,11 +77,11 @@ export default defineEventHandler(async (event) => {
         affiliateDocumentId,
       );
 
-      if (affiliateDocument?.allow_affiliate === true) {
+      if (affiliateDocument && !affiliateDocument._deleted) {
         validatedAffiliateCode = affiliateCode;
       } else {
         console.warn(
-          `Affiliate code rejected: ${affiliateCode} (user not found or not opted in)`,
+          `Affiliate code rejected: ${affiliateCode} (user not found)`,
         );
       }
     } catch (error) {
@@ -83,30 +92,17 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // generate unique login token and save to couch
-  const uniqueCode = [...Array(6)]
-    .map(() => String.fromCharCode((65 + Math.random() * 26) | 0))
-    .join("");
-  const doc: Record<string, unknown> = {
-    _id: body.email + "--" + uniqueCode,
+  // One-time code (crypto-random, lifetime from runtimeConfig.authLoginTokenTtlMinutes),
+  // stored in `${dbLoginPrefix}-logins` as `email--CODE`; `email` and `code` on the
+  // document are what the watcher uses to build the email.
+  await createLoginToken({
+    email,
     funnel: body.funnel,
-    timestamp: timestamp.toISOString(),
-    expires: expireTimestamp.toISOString(),
-    used: false,
-    /* these are used by the cli watcher to ensure it can build up the email template request */
-    email: body.email,
-    code: uniqueCode,
-  };
-
-  if (validatedAffiliateCode) {
-    doc.affiliate_friend_code = validatedAffiliateCode;
-  }
-  // persist token document to couchdb
-  const resp = await putDocument(DB, doc);
-  // console.log("Saved token document", resp);
+    fields: validatedAffiliateCode ? { affiliate_friend_code: validatedAffiliateCode } : undefined,
+  });
 
   // send out the corresponding email
   // email is now sent through couchdb-monitor watching login tokens being created
 
-  return { success: true /*, doc, resp*/ };
+  return { success: true, message: "If you have an account with us, you'll receive an email" };
 });

@@ -25,6 +25,7 @@ Before changing behavior, inspect the consuming app's `nuxt.config.ts` and app-l
 - Main routes: `/admin/pages`, `/builder/[[...target]]`, and runtime page rendering through `<Content>`.
 - Page API group: `/api/content/pages*`, including `PATCH /api/content/pages/publication-state`.
 - Runtime config: `content.runtimeStyling.{enabled, fonts.enabled, theme.enabled}` and `content.i18n.{defaultLocale, locales[]}`.
+- App config: `content.lazyHydration.{rootMargin, eager[]}` (opt-in): server-rendered blocks hydrate near the viewport, `eager` blocks on load (`utils/lazy-hydration.ts`). Set it in `nuxt.config.ts` `appConfig` or `app/app.config.ts`; Nuxt 4 does not load a root `app.config.ts`.
 - The layer requires consumer `runtimeConfig.dbLoginPrefix`; missing config fails during Nuxt startup.
 
 ## Conventions
@@ -55,6 +56,8 @@ Before changing behavior, inspect the consuming app's `nuxt.config.ts` and app-l
 - `component-registry-watch` is dev-only; run the registry generator before build when component definitions changed.
 - `server/api/content/pages.post.ts` has i18n migration behavior on first save; run i18n page-save tests before modifying it.
 - Runtime styling is opt-out with `runtimeConfig.content.runtimeStyling.*`; font/theme changes may affect all consuming apps.
+
+- The registry generator reads number literals through `scripts/registry-literals.mjs` (`readNumericLiteral`), which handles signs: Babel parses `-8` as a unary minus around `8`, and a bare `isNumericLiteral` check silently dropped negative defaults and negative `builderFieldMeta` values. Route any new literal reading through it.
 
 ## Cross-References
 

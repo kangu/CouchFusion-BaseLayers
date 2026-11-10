@@ -1,16 +1,57 @@
 // Checks to see if the provided login token is valid
 
-import { defineEventHandler, readBody, createError, setHeader } from "h3";
-import useIds from "../../app/composables/useIds";
+import { defineEventHandler, readBody, createError } from "h3";
 import {
+  getAllDocs,
   getDocument,
   putDocument,
   getView,
-  createUser,
-  authenticate,
-  getSession,
-  generateAuthSessionCookie,
 } from "#database/utils/couchdb";
+import { sanitizeUserDoc } from "../utils/sanitizeUserDoc";
+import { issueSessionCookie, resolveCookieSecret } from "../utils/session-cookie";
+import {
+  clientAddress,
+  codeFailuresByAddress,
+  codeFailuresByEmail,
+  LOGIN_LIMITS,
+} from "../utils/login-limits";
+
+/** Marks every pending code of `email` as used, so a new code has to be requested. */
+async function cancelPendingCodes(db: string, email: string) {
+  const result = await getAllDocs(db, {
+    startkey: `${email}--`,
+    endkey: `${email}--￰`,
+    include_docs: true,
+  });
+  const pending = (result?.rows ?? [])
+    .map((row) => row.doc)
+    .filter((doc): doc is NonNullable<typeof doc> => !!doc && !doc.used);
+  const cancelledAt = new Date().toISOString();
+  await Promise.all(
+    pending.map((doc) =>
+      putDocument(db, { ...doc, used: true, cancelled: "too-many-wrong-codes", cancelledAt }).catch(() => null),
+    ),
+  );
+}
+
+/**
+ * Counts a wrong (or expired) code. On the email's 5th within the window its pending
+ * codes are cancelled and the caller gets 429; the count restarts, so a new code works.
+ * The response is the same whether or not the email has an account.
+ */
+async function recordWrongCode(db: string, email: string, address: string) {
+  codeFailuresByAddress.fail(address);
+  if (codeFailuresByEmail.fail(email) < LOGIN_LIMITS.codeFailuresPerEmail) return;
+  codeFailuresByEmail.reset(email);
+  await cancelPendingCodes(db, email).catch((error) => {
+    console.warn("[auth] could not cancel pending login codes", error);
+  });
+  throw createError({
+    statusCode: 429,
+    statusMessage: "Too many wrong codes. Request a new code.",
+  });
+}
+
 
 // Helper function so not to import anything external
 function isValidEmail(email) {
@@ -32,18 +73,18 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const runtimeConfig = useRuntimeConfig();
 
-  // Validate cookie secret is available
-  if (!runtimeConfig.couchdbCookieSecret) {
+  // CouchDB's cookie secret must be readable before the token is consumed
+  if (!(await resolveCookieSecret())) {
     throw createError({
       statusCode: 500,
-      statusMessage: "CouchDB cookie secret not configured",
+      statusMessage: "CouchDB cookie secret could not be read",
     });
   }
 
   //
   // Validation
   //
-  if (!body || !isValidEmail(body.email)) {
+  if (!body || typeof body.email !== "string" || !isValidEmail(body.email.trim())) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Invalid input: "email" must be an email address',
@@ -56,126 +97,76 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // Token documents are created with a normalized email and an uppercase code.
+  const email = body.email.trim().toLowerCase();
+  const token = body.token.trim().toUpperCase();
+
+  const address = clientAddress(event);
+  if (codeFailuresByAddress.blocked(address)) {
+    throw createError({
+      statusCode: 429,
+      statusMessage: "Too many attempts. Try again later.",
+    });
+  }
+
   // get couch
-  const config = useRuntimeConfig();
-  const dbLoginPrefix = config.dbLoginPrefix;
-  const { randomId } = useIds();
+  const dbLoginPrefix = runtimeConfig.dbLoginPrefix;
   const DB = `${dbLoginPrefix}-logins`;
 
   try {
     // Get the login token document using authenticated CouchDB request
-    const tokenDocId = `${body.email}--${body.token}`;
+    const tokenDocId = `${email}--${token}`;
     const resp = await getDocument(DB, tokenDocId);
 
     // if resp is null, document doesn't exist (invalid token)
-    if (!resp) {
+    // if it exists, check expiration and usage
+    if (!resp || !isNotExpired(resp)) {
+      await recordWrongCode(DB, email, address);
       throw createError({
         statusCode: 404,
         statusMessage: "Invalid login",
       });
     }
 
-    // if resp is valid, it means we get the document
-    // check expiration and usage
-    if (!isNotExpired(resp)) {
-      throw createError({
-        statusCode: 404,
-        statusMessage: "Invalid login",
-      });
-    }
-
-    // check to see if email is new or existing
-    // use design document
-    // generate random id for new users
     const existingDocs = await getView(
       "_users",
       "auth",
       "has_account_case_insensitive",
       {
-        key: body.email.toLowerCase(),
+        key: email,
       },
     );
-    console.log("Existing docs for", body.email, ": ", existingDocs.rows);
-
-    let affiliateFriendCode =
-      typeof resp.affiliate_friend_code === "string"
-        ? resp.affiliate_friend_code
-        : undefined;
-    let affiliateAllowed = false;
-
-    if (affiliateFriendCode) {
-      const affiliateDocumentId = `org.couchdb.user:${config.dbLoginPrefix}${affiliateFriendCode}`;
-
-      try {
-        const affiliateDoc = await getDocument<Record<string, unknown>>(
-          "_users",
-          affiliateDocumentId,
-        );
-        if (affiliateDoc?.allow_affiliate === true) {
-          affiliateAllowed = true;
-        } else {
-          affiliateFriendCode = undefined;
-        }
-      } catch (error) {
-        console.warn(
-          `Failed to verify affiliate code "${affiliateFriendCode}":`,
-          error,
-        );
-        affiliateFriendCode = undefined;
-      }
+    const userDoc = existingDocs?.rows?.[0]?.value;
+    if (!userDoc) {
+      throw createError({ statusCode: 404, statusMessage: "Invalid login" });
     }
 
-    let userDoc = {};
-    let newCookie = "";
-    // new user
-    if (existingDocs.rows.length === 0) {
-      // create _users document with random id and body.email
-      const userName = config.dbLoginPrefix + randomId(8);
-      const userPayload: Record<string, unknown> = {
-        email: body.email,
-        funnel: resp.funnel,
-        allow_affiliate: false,
-        created_date: new Date().toISOString(),
-      };
+    // Consume the token before issuing a session. putDocument sends the fetched
+    // _rev, so a concurrent second use fails with a conflict and is rejected below.
+    await putDocument(DB, { ...resp, used: true });
+    codeFailuresByEmail.reset(email);
 
-      if (affiliateAllowed && affiliateFriendCode) {
-        userPayload.referred_by = affiliateFriendCode;
-      }
-
-      const userResult = await createUser(userName, randomId(), userPayload);
-      if (userResult.ok) {
-        userDoc = await getDocument("_users", "org.couchdb.user:" + userName);
-      }
-    } else {
-      // existing user
-      userDoc = existingDocs.rows[0].value;
+    // Long-lived session (one year by default, see server/utils/session-cookie.ts).
+    if (!(await issueSessionCookie(event, userDoc, runtimeConfig))) {
+      throw createError({
+        statusCode: 500,
+        statusMessage: "CouchDB cookie secret not configured",
+      });
     }
-    newCookie = generateAuthSessionCookie(
-      userDoc.name,
-      runtimeConfig.couchdbCookieSecret,
-      userDoc.salt,
-      6000000,
-    );
-    setHeader(event, "Set-Cookie", newCookie);
-    const sessionDoc = await getSession({ authSessionCookie: newCookie });
-    // console.log('Session doc', sessionDoc)
 
-    // mark token as used
-    resp.used = true;
-    const tokenUpdateResp = await putDocument(DB, resp);
-    // console.log("Token update", tokenUpdateResp);
-
+    // Only non-secret data goes back to the browser: never password-hash fields
+    // or the token document. `resp.funnel` and `doc` keep the existing response shape.
     return {
-      resp,
-      doc: userDoc,
-      // cookie: newCookie
+      success: true,
+      resp: { funnel: resp.funnel },
+      doc: sanitizeUserDoc(userDoc),
     };
   } catch (e) {
     // Re-throw if it's already a createError
     if (e.statusCode) {
       throw e;
     }
-    // Otherwise, treat as invalid login
+    // Otherwise (including a token-consumption conflict), treat as invalid login
     throw createError({
       statusCode: 404,
       statusMessage: "Invalid login",

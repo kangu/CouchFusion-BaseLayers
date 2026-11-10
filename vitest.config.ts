@@ -12,6 +12,8 @@ const resolveLayerPath = (relativePath: string) =>
 const contentRoot = resolveLayerPath("content");
 const databaseRoot = resolveLayerPath("database");
 const productsRoot = resolveLayerPath("products");
+const analyticsRoot = resolveLayerPath("analytics");
+const authRoot = resolveLayerPath("auth");
 const testStubsRoot = resolveLayerPath("_tests/stubs");
 
 const loadedEnv = loadEnv(process.env.NODE_ENV ?? "test", dirname, "");
@@ -37,6 +39,10 @@ export default defineConfig({
       { find: /^#database\/(.*)$/, replacement: `${databaseRoot}/$1` },
       { find: /^#products\/?$/, replacement: productsRoot },
       { find: /^#products\/(.*)$/, replacement: `${productsRoot}/$1` },
+      { find: /^#analytics\/?$/, replacement: analyticsRoot },
+      { find: /^#analytics\/(.*)$/, replacement: `${analyticsRoot}/$1` },
+      { find: /^#auth\/?$/, replacement: authRoot },
+      { find: /^#auth\/(.*)$/, replacement: `${authRoot}/$1` },
     ],
   },
 });

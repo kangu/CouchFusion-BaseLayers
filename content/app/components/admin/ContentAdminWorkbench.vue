@@ -255,7 +255,7 @@ const { index: indexState } = storeToRefs(contentStore);
 const runtimeConfig = useRuntimeConfig();
 const contentI18nConfig = computed(() =>
     resolveContentI18nConfig(
-        runtimeConfig.content?.i18n ?? runtimeConfig.public?.content?.i18n,
+        (runtimeConfig.public?.content?.i18n ?? (import.meta.server ? runtimeConfig.content?.i18n : undefined)),
     ),
 );
 const initialTarget = computed<{
@@ -295,6 +295,7 @@ const hasActiveLocaleStagedDocument = computed(
 
 type BuilderWorkbenchInstance = ComponentPublicInstance<{
     getSerializedDocument: () => MinimalContentDocument;
+    commitPendingMetadata: () => boolean;
     loadDocument: (doc: MinimalContentDocument | null) => void;
     discardFocusedEditForReload: () => void;
     focusNodeProp: (payload: {
@@ -478,6 +479,7 @@ const createPageError = ref<string | null>(null);
 const isDuplicateModalOpen = ref(false);
 const isDuplicatePending = ref(false);
 const duplicatePageError = ref<string | null>(null);
+const isRenameUrlPending = ref(false);
 
 const newPageForm = reactive({
     path: "/",
@@ -561,6 +563,13 @@ const selectedSummary = computed<ContentPageSummary | null>(() => {
     }
     return contentStore.getPage(selectedPath.value, activeLocale.value);
 });
+const canRenameSelectedUrl = computed(
+    () =>
+        Boolean(selectedSummary.value) &&
+        !hasUnsavedChanges.value &&
+        !isRenameUrlPending.value &&
+        activeLocale.value === contentI18nConfig.value.defaultLocale,
+);
 const toBasePath = (path: string): string =>
     resolveContentLocalePath(path, contentI18nConfig.value).basePath;
 const currentEditedPath = computed(
@@ -1541,6 +1550,34 @@ async function openPageForEditing(path: string, force = false): Promise<boolean>
         return false;
     } finally {
         isSelectingPage.value = false;
+    }
+}
+
+async function handleRenameUrlFromActionsMenu(): Promise<void> {
+    const sourcePath = selectedSummary.value?.path;
+    if (!sourcePath || !canRenameSelectedUrl.value || typeof window === "undefined") {
+        return;
+    }
+
+    const targetPath = window.prompt("New page URL", sourcePath);
+    if (!targetPath || targetPath.trim() === sourcePath) {
+        return;
+    }
+
+    isRenameUrlPending.value = true;
+    saveError.value = null;
+    try {
+        const result = await contentStore.renamePageUrl({
+            sourcePath,
+            targetPath: targetPath.trim(),
+            keepRedirect: false,
+        });
+        await openPageForEditing(result.page.path, true);
+        closeActionsMenu();
+    } catch (error: any) {
+        saveError.value = error?.message || "Failed to rename page URL.";
+    } finally {
+        isRenameUrlPending.value = false;
     }
 }
 
@@ -3076,6 +3113,10 @@ async function handleSaveDocument(): Promise<void> {
         isSavePending.value = true;
         saveError.value = null;
 
+        if (!builder.commitPendingMetadata()) {
+            throw new Error("Review the page metadata validation errors before saving.");
+        }
+
         const serialized = builder.getSerializedDocument();
         const contentDocument = minimalToContentDocument(serialized);
 
@@ -3680,6 +3721,15 @@ defineExpose({
                                 @click="handleDuplicateFromActionsMenu"
                             >
                                 Duplicate
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                class="content-admin-workbench__actions-item"
+                                :disabled="!canRenameSelectedUrl"
+                                @click="handleRenameUrlFromActionsMenu"
+                            >
+                                {{ isRenameUrlPending ? "Renaming..." : "Rename URL" }}
                             </button>
                             <button
                                 type="button"

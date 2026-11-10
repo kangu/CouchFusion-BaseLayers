@@ -28,6 +28,7 @@ import {
   parseContentRouteAccessPolicy,
   resolveContentRouteAccessAction,
 } from "#content/utils/route-access";
+import { parseContentPageRedirect } from "#content/utils/page-redirect";
 
 interface RoutePrefixConfig {
   ignoredPrefixes: string[];
@@ -116,25 +117,23 @@ const resolvePreferredSupportedLocales = (
 
 const buildRoutePrefixConfig = (): RoutePrefixConfig => {
   const runtimeConfig = useRuntimeConfig();
-  const contentConfig =
-    runtimeConfig.content ?? runtimeConfig.public?.content ?? {};
-
-  const runtimeIgnore = Array.isArray(contentConfig.ignore)
-    ? contentConfig.ignore
-    : [];
-
-  const runtimeAllow = Array.isArray(contentConfig.allow)
-    ? contentConfig.allow
-    : [];
+  const appContent = useAppConfig().content ?? {};
+  const contentConfig = runtimeConfig.public?.content ?? {};
+  // App config carries auto/manual route exclusions; runtime config may add more.
+  const appAllow = resolveAllowedPrefixes(appContent);
+  const runtimeAllow = resolveAllowedPrefixes(contentConfig);
+  const allow = Array.from(new Set([...appAllow, ...runtimeAllow]));
 
   return {
     ignoredPrefixes: resolveIgnoredPrefixes({
-      ignore: runtimeIgnore,
-      allow: runtimeAllow,
+      ...appContent,
+      ignore: [
+        ...resolveIgnoredPrefixes(appContent),
+        ...resolveIgnoredPrefixes(contentConfig),
+      ],
+      allow,
     }),
-    allowedPrefixes: resolveAllowedPrefixes({
-      allow: runtimeAllow,
-    }),
+    allowedPrefixes: allow,
   };
 };
 
@@ -142,7 +141,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   const { ignoredPrefixes, allowedPrefixes } = buildRoutePrefixConfig();
   const runtimeConfig = useRuntimeConfig();
   const contentI18nConfig = resolveContentI18nConfig(
-    runtimeConfig.content?.i18n ?? runtimeConfig.public?.content?.i18n,
+    (runtimeConfig.public?.content?.i18n ?? (import.meta.server ? runtimeConfig.content?.i18n : undefined)),
   );
   const serverRequestEvent = import.meta.server ? useRequestEvent() : null;
   const routePath = resolveContentRoutePath(
@@ -199,6 +198,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   if (
     handlesContentRoute &&
     import.meta.server &&
+    // Explicit language routes can opt out of first-visit browser negotiation.
+    runtimeConfig.public?.content?.i18n?.browserLanguageRedirect !== false &&
     contentI18nConfig.enabled &&
     contentI18nConfig.prefixedLocales.length > 0
   ) {
@@ -299,6 +300,31 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   }
 
   const summary = store.getPage(contentPath, localizedPath.locale);
+  const redirect = parseContentPageRedirect(
+    summary?.document?.meta ?? summary?.meta,
+    contentPath,
+  );
+
+  if (redirect.status === "invalid") {
+    return abortNavigation(
+      createError({
+        statusCode: 404,
+        statusMessage: "Content page redirect is misconfigured",
+      }),
+    );
+  }
+
+  if (redirect.status === "valid") {
+    return navigateTo(
+      buildLocalizedPath(
+        redirect.targetPath,
+        localizedPath.locale,
+        contentI18nConfig,
+      ),
+      { redirectCode: 308 },
+    );
+  }
+
   const routeAccess = parseContentRouteAccessPolicy(
     summary?.document?.meta ?? summary?.meta,
     contentPath,
