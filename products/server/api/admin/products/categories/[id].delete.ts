@@ -1,24 +1,30 @@
+// DELETE /api/admin/products/categories/:id — delete a category. Its subcategories move up to
+// its parent and its products simply lose it (WooCommerce would file them under Uncategorized).
+import { createError, defineEventHandler, getRouterParam } from "h3";
 import {
-  createError,
-  defineEventHandler,
-  getQuery,
-  getRouterParam,
-} from "h3";
-import { createCategoryService } from "#products/server/services/category-service";
-import { assertProductsCapability } from "#products/server/utils/capabilities";
-import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
+  getCategoryDocument,
+  listCategoryDocuments,
+  listProductDocuments,
+  removeProductsDocument,
+  requireProductsAdmin,
+  saveProductsDocuments,
+} from "../../../../utils/products-db";
 
 export default defineEventHandler(async (event) => {
-  await assertProductsCapability(event, "products:categories:manage");
-  const id = getRouterParam(event, "id");
-  const revision = getQuery(event).revision;
-  if (!id || typeof revision !== "string") {
-    throw createError({
-      statusCode: 400,
-      statusMessage: "Category ID and revision required",
-    });
-  }
-  await withCatalogErrorNormalization(() => createCategoryService().deleteCategory(id, revision));
+  await requireProductsAdmin(event);
+  const category = await getCategoryDocument(String(getRouterParam(event, "id")));
+  if (!category?._rev) throw createError({ statusCode: 404, statusMessage: "Category not found" });
 
-  return { data: { id }, issues: [] };
+  const now = new Date().toISOString();
+  const [categories, products] = await Promise.all([listCategoryDocuments(), listProductDocuments()]);
+  await saveProductsDocuments([
+    ...categories
+      .filter((child) => child.parentId === category.id)
+      .map((child) => ({ ...child, parentId: category.parentId, updatedAt: now })),
+    ...products
+      .filter((product) => product.categoryIds.includes(category.id))
+      .map((product) => ({ ...product, categoryIds: product.categoryIds.filter((id) => id !== category.id) })),
+  ]);
+  await removeProductsDocument(category._id, category._rev);
+  return { deleted: true };
 });

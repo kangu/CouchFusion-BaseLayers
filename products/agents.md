@@ -1,72 +1,60 @@
 # Layer: products
 
-Runtime: Nuxt 3/4, Vue 3, TypeScript.
+Runtime: Nuxt 4, Vue 3.5, TypeScript. Admin-only product catalog modelled on WooCommerce
+(no public API or storefront yet). Guide: `docs/README.md`. Why: `docs/2026-11-10-woocommerce-design-critique.md`.
 
-The products layer owns type-driven product and SKU catalogs, storefront categories, basic inventory reservations, admin editing, migration from legacy `orders_product` documents, and canonical product APIs.
+Consumed by: `apps/paleologu-prosti` (test app).
 
-## Core conventions
+## Folder map
 
-- Use the `#products` alias for cross-layer imports.
-- Store data in `${dbLoginPrefix}-products`.
-- Extend `database`; consuming apps also provide `auth` and `admin_workspace` for protected admin pages.
-- Keep embedded Product Type sections separate from storefront categories.
-- Simple products always persist one default SKU; variant products persist explicit SKUs.
-- Keep stable commerce fields outside dynamic `values` maps.
-- Never delete unknown dynamic values implicitly.
-- Saved product types are immediately usable. A save overwrites the current
-  embedded form revision-safely; there is no draft/publish/version lifecycle.
-- Product types directly own sections and embedded fields. Sections contain
-  only their title and ordered fields; they do not carry guidance descriptions.
-- Adding a field creates a Text field directly; administrators choose another
-  core type from the field card when needed.
-- New Product Types use opaque immutable IDs. Both new and saved type editors
-  expose matching Save type actions at the top and bottom of the form.
-- Any occupied Product Type document ID is reserved, including unsupported
-  old-shape documents; mutation routes normalize these conflicts to HTTP 409.
-- Only the nine bundled core field types are supported; renderer metadata is
-  derived and consumer renderer registration is not available.
-- Compose this layer with `auth` and `admin_workspace` to activate the protected
-  `/admin/products/**` pages and role-aware sidebar section.
-- Add tests before production behavior and run them with `bunx vitest --config vitest.config.ts products/tests/...` from the layers repository.
-- Consumers are separate Git repositories. Adopt and verify one consumer at a time; never batch-write across repositories.
-- If `orders` is consumed, it already extends this layer. Configure `runtimeConfig.orders.productsTypeId` only while legacy write adapters remain in use.
-- Application environment values stored in CouchDB `_config` use flat entries in `cf_env_<app-slug>`; products does not introduce nested `_config` values.
+- `utils/product.ts` — the model (types, `normalizeProduct` / `normalizeCategory` checks,
+  `missingVariations`, `slugify`, list summaries, category tree). Shared by pages and routes;
+  no Nuxt imports, so it runs in Vitest as is.
+- `utils/design-documents.ts` — `_design/products` (slug and SKU lookups).
+- `server/utils/products-db.ts` — database name, lazy init, admin guard, save helpers, unique
+  slug, SKU conflicts. `server/utils/save-product.ts` — shared create/update path.
+- `server/api/admin/products/**` — admin routes (see README).
+- `app/pages/admin/products/` — `index` (All products), `new`, `[id]`, `categories`.
+- `app/components/products/` — `ProductsAdminPage` (frame + shared `.pa-*` styles),
+  `ProductsEditor`, `ProductsDataBox`, `ProductsVariations`, `ProductsRichText` (tiptap),
+  `ProductsImageInput`, `ProductsTagsInput`.
+- `app/utils/products-admin.ts` — API error reading, image upload, date format.
 
-## Documentation
+## Conventions
 
-- Design: `docs/superpowers/specs/2026-07-19-products-layer-design.md`
-- Implementation plan: `docs/superpowers/plans/2026-07-19-products-layer-implementation.md`
-- Task results: `docs/implementation_results/`
-- Setup/API guide: `docs/README.md`
-- New-app getting started guide: `docs/getting-started-new-app.md`
-- Per-repository rollout: `docs/consumer-adoption-checklist.md`
+- Keep WooCommerce's words and layout in the admin (Product data, Regular price, Manage stock?,
+  Used for variations, Move to Trash, …). New fields: use the WooCommerce name in camelCase and
+  add it to the mapping table in the README.
+- One CouchDB document per product (variations inside) and per category, in
+  `${dbLoginPrefix}-products`. No extra document kinds without a strong reason.
+- Every rule a save must satisfy lives in `normalizeProduct` / `normalizeCategory` (and is
+  tested in `tests/product.spec.ts`); only checks that need the database (unique slug and SKU,
+  parent exists) live in the routes. Errors are field-path → message maps (422).
+- Admin APIs: `requireProductsAdmin` first (404 for anyone without the `admin` role). Saves send
+  the loaded `_rev`; a stale one is a 409, never an overwrite.
+- Server util exports are auto-imported by Nitro across layers: keep their names
+  products-specific (`saveProductsDocument`, not `saveDocument`). Files that are not routes never
+  go under `server/api/`.
+- Styles: shared ones in `ProductsAdminPage.vue` under `.pa` with `--aw-*` tokens from
+  admin_workspace; base input rules use `:where()` so component styles override them without
+  `!important`. Nothing is added to the app's global CSS (the public site stays untouched).
+- Import layer files explicitly (relative or `#products/...`); do not rely on component
+  auto-registration.
+- Store settings live in `runtimeConfig.public.products` (flat keys, `NUXT_PUBLIC_PRODUCTS_*`).
 
-## Admin workspace surface
+## Dependencies
 
-- Catalog: `/admin/products`
-- Product type overview: `/admin/products/types`
-- New Product Type editor: `/admin/products/types/new`
-- Saved Product Type editor: `/admin/products/types/:id/edit`
-- Storefront categories: `/admin/products/categories`
-- Legacy migration: `/admin/products/migrations`
+- Needs `database`, `auth` (page middleware `auth` + `role-auth`) and `admin_workspace`
+  (layout and sidebar) in the consuming app. Optional `imagekit` for uploads.
+- Peer: `@tiptap/vue-3`, `@tiptap/starter-kit` v3 from the consuming app.
+- The `orders` layer does not use this layer (its own products stay as they are).
 
-Catalog, type, category, inventory, and migration pages require `admin` by
-default, while all writes remain protected by server-side Products
-capabilities.
+## Tests
 
-The inventory controls embedded in the canonical product editor remain
-administrator-only. `products:inventory:edit` is a server API capability for
-that page or for a consumer-provided stock surface. A non-admin stock role also
-needs `products:catalog:view` to load product/SKU aggregates; do not infer page
-or navigation access from the inventory capability.
+`bunx vitest run --config vitest.config.ts products/tests` from the layers repository. Check
+admin pages in a consumer (`apps/paleologu-prosti`, `bun run dev`, port 4127).
 
-## Compatibility and release verification
+## History
 
-- Canonical public APIs are `/api/products/**`; canonical editing APIs are `/api/admin/products/**`.
-- `/api/store/products/**` and `/api/orders/products/**` belong to the orders compatibility boundary and must carry deprecation metadata/headers.
-- Product type deletion is blocked while products reference the type, and a
-  populated type cannot change commerce mode without an explicit migration.
-- The embedded Product Type model is a clean break. Consuming apps reset or
-  recreate old Products-layer Product Type, Product, and SKU data.
-- Migration is dry-run gated, source-signature protected, deterministic, checkpointed, and restartable.
-- Before completion run the products+orders Vitest suites and build `tests/fixtures/consumer` with the auth layer's required fixture environment values.
+The earlier schema-driven version (product types, SKU/inventory documents, reservations,
+legacy migration, orders integration) is in this branch's history at commit `ff8fb97`.

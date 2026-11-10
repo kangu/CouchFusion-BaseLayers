@@ -1,42 +1,42 @@
 import { fileURLToPath } from "node:url";
-import { productsAppConfig } from "./app/utils/admin-config";
-import {
-  applyProductsAdminLayout,
-  type ProductsNuxtPage,
-} from "./utils/register-admin-layout";
 
+// Products layer: a WooCommerce-style product catalog in the admin (no storefront yet).
+// The consuming app also extends `database`, `auth` and `admin_workspace`.
 export default defineNuxtConfig({
-  extends: ["../database"],
-
   alias: {
     "#products": fileURLToPath(new URL(".", import.meta.url)),
   },
 
-  imports: {
-    dirs: [
-      fileURLToPath(new URL("./app/composables", import.meta.url)),
-      fileURLToPath(new URL("./app/stores", import.meta.url)),
-    ],
-  },
-
-  appConfig: productsAppConfig,
-
-  hooks: {
-    "pages:extend": (pages) => {
-      applyProductsAdminLayout(
-        pages as ProductsNuxtPage[],
-        productsAppConfig.adminWorkspace.layout,
-      );
-    },
-  },
-
   runtimeConfig: {
-    products: {
-      roleMap: {},
+    public: {
+      products: {
+        // Store-wide settings, as in WooCommerce → Settings → General / Products.
+        // Flat keys in cf_env_<app>: NUXT_PUBLIC_PRODUCTS_CURRENCY, …
+        currency: "EUR",
+        // Number and price format, e.g. "ro-RO" → 119,00 RON.
+        locale: "en-GB",
+        weightUnit: "kg",
+        dimensionUnit: "cm",
+        // ImageKit folder for product images (needs the imagekit layer; otherwise paste URLs).
+        imageFolder: "products",
+      },
     },
   },
 
-  typescript: {
-    strict: true,
+  appConfig: {
+    adminWorkspace: {
+      sections: [
+        {
+          id: "products",
+          title: "Products",
+          requiresRoles: ["admin"],
+          items: [
+            { label: "All products", route: "/admin/products", icon: "mdi:package-variant-closed", requiresRoles: ["admin"] },
+            { label: "Add new product", route: "/admin/products/new", icon: "mdi:plus-box-outline", requiresRoles: ["admin"] },
+            { label: "Categories", route: "/admin/products/categories", icon: "mdi:file-tree-outline", requiresRoles: ["admin"] },
+          ],
+        },
+      ],
+    },
   },
 });

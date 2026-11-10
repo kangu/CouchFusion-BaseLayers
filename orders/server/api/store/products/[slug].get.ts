@@ -1,19 +1,21 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { getDocument } from '#database/utils/couchdb'
 import {
+  isOrdersProductDocument,
   slugifyProductName,
   toPublicProduct,
+  type OrdersProductDocument,
 } from '../../../utils/catalog'
-import {
-  getOrdersProductsClient,
-  setProductsCompatibilityHeaders,
-} from '../../../utils/products-client'
+import { getOrdersDatabaseName } from '../../../utils/orders-database'
 
 export default defineEventHandler(async (event) => {
   const slug = slugifyProductName(getRouterParam(event, 'slug'))
-  setProductsCompatibilityHeaders(event, `/api/products/${slug}`)
-  const product = await getOrdersProductsClient().getLegacyProductBySlug(slug)
+  const product = await getDocument<OrdersProductDocument>(
+    getOrdersDatabaseName(),
+    `product:${slug}`,
+  )
 
-  if (!product || product.status !== 'active') {
+  if (!isOrdersProductDocument(product) || product.status !== 'active') {
     throw createError({
       statusCode: 404,
       statusMessage: 'Product not found.',
@@ -23,6 +25,5 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     product: toPublicProduct(product),
-    deprecation: { replacement: `/api/products/${slug}` },
   }
 })

@@ -1,27 +1,36 @@
+// PUT /api/admin/products/categories/:id — edit a category. Admins only.
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
+import { categoryWithDescendants, normalizeCategory } from "../../../../../utils/product";
 import {
-  createCategoryService,
-  type SaveCategoryInput,
-} from "#products/server/services/category-service";
-import { assertProductsCapability } from "#products/server/utils/capabilities";
-import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
-
-interface UpdateCategoryBody {
-  category: SaveCategoryInput;
-  expectedRevision: string;
-}
+  getCategoryDocument,
+  listCategoryDocuments,
+  productsValidationError,
+  requireProductsAdmin,
+  saveProductsDocument,
+  uniqueProductsSlug,
+} from "../../../../utils/products-db";
 
 export default defineEventHandler(async (event) => {
-  await assertProductsCapability(event, "products:categories:manage");
-  const id = getRouterParam(event, "id");
-  if (!id) {
-    throw createError({ statusCode: 400, statusMessage: "Category ID required" });
-  }
-  const body = await readBody<UpdateCategoryBody>(event);
-  const data = await withCatalogErrorNormalization(() => createCategoryService().saveCategory(
-    { ...body.category, id },
-    body.expectedRevision,
-  ));
+  await requireProductsAdmin(event);
+  const existing = await getCategoryDocument(String(getRouterParam(event, "id")));
+  if (!existing) throw createError({ statusCode: 404, statusMessage: "Category not found" });
 
-  return { data, issues: [] };
+  const { category, errors } = normalizeCategory(await readBody(event), existing);
+  if (category.parentId) {
+    const all = await listCategoryDocuments();
+    if (!all.some((item) => item.id === category.parentId)) errors.parentId = "This parent no longer exists.";
+    else if (categoryWithDescendants(all, category.id).has(category.parentId)) {
+      errors.parentId = "A category cannot move under one of its own subcategories.";
+    }
+  }
+  if (Object.keys(errors).length) throw productsValidationError(errors);
+
+  const saved = await saveProductsDocument({
+    ...category,
+    slug: await uniqueProductsSlug("categories_by_slug", category.slug, existing._id),
+    _id: existing._id,
+    _rev: existing._rev,
+    type: "product_category" as const,
+  });
+  return { category: saved };
 });

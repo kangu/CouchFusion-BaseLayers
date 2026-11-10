@@ -1,180 +1,136 @@
 # Products layer
 
-The Products layer provides type-driven product and SKU catalogs, embedded
-product-form authoring, storefront categories, inventory reservations, admin
-editing, public APIs, and optional migration from legacy `orders_product`
-documents.
+A product catalog for the admin, laid out and named like WooCommerce so that someone coming
+from WordPress finds their way without a manual. Admin only for now: there is no public API or
+storefront yet.
 
-## Composition
+Why it looks like this: [2026-11-10-woocommerce-design-critique.md](2026-11-10-woocommerce-design-critique.md).
 
-Consume `orders` when the app needs checkout support; it already extends
-Products. Otherwise extend Products directly. Protected admin pages also
-require the app's `auth` and `admin_workspace` layers.
+## Adding it to an app
 
 ```ts
+// nuxt.config.ts
 export default defineNuxtConfig({
   extends: [
-    "../layers/admin_workspace",
-    "../layers/auth",
-    "../layers/orders",
+    '../../layers/admin_workspace',
+    '../../layers/auth',
+    '../../layers/database',
+    '../../layers/imagekit', // optional: image uploads (otherwise paste image URLs)
+    '../../layers/products'
   ],
   runtimeConfig: {
-    dbLoginPrefix: "my-app",
-    products: {
-      roleMap: {},
-    },
-    orders: {
-      // Only while legacy orders product-write adapters remain enabled.
-      productsTypeId: "legacy-my-app",
-    },
-  },
+    dbLoginPrefix: 'my-app', // data goes to my-app-products
+    public: {
+      products: { currency: 'RON', locale: 'ro-RO', weightUnit: 'kg', dimensionUnit: 'cm', imageFolder: 'my-app/products' }
+    }
+  }
 })
 ```
 
-Products data is stored in `${dbLoginPrefix}-products`. CouchDB connection
-settings come from the database layer. Application environment values stored
-in CouchDB `_config` remain flat entries under `cf_env_<app-slug>`.
+The app needs `@tiptap/vue-3` and `@tiptap/starter-kit` (v3) for the description editor (the
+content layer already uses them). Settings can also come from flat keys in the app's
+`cf_env_<app>` CouchDB section, e.g. `NUXT_PUBLIC_PRODUCTS_CURRENCY=RON`.
 
-## Product Types and embedded fields
+The database and its views are created on the first request; nothing to set up.
 
-`ProductTypeDocument.form` is the complete product-form contract:
+## Admin screens
+
+Sidebar section **Products**:
+
+| Screen | Route | WooCommerce equivalent |
+| --- | --- | --- |
+| All products | `/admin/products` | Products → All Products |
+| Add new product | `/admin/products/new` | Products → Add New |
+| Edit product | `/admin/products/:id` | Edit product |
+| Categories | `/admin/products/categories` | Products → Categories |
+
+- **All products**: status tabs All / Published / Drafts / Trash with counts, category filter,
+  search by name or SKU; columns image, name (Edit, Trash or Restore, Delete permanently), SKU,
+  stock, price (sale price with the regular one struck through, a range for variable products),
+  categories, date.
+- **Product screen**: name and slug, description (Visual / Text tabs), **Product data** box
+  (Simple / Variable; tabs General, Inventory, Shipping, Attributes, Variations), short
+  description, custom fields. Sidebar: Publish (Save draft / Publish / Update, Switch to draft,
+  Move to Trash, Featured), categories checklist, tags, product image, gallery.
+- **Variable products**: add attributes (Size: S | M | L), tick *Used for variations*, then
+  **Generate variations** creates every missing combination (up to 100 at a time). Each variation
+  has Enabled, SKU, regular and sale price, Manage stock / quantity or stock status, weight,
+  image, description. "Set regular price for all" fills every variation at once.
+- **Categories**: form on the left (name, slug, parent, description, thumbnail), list on the
+  right with product counts. Deleting a category moves its subcategories up one level; its
+  products keep everything else.
+- **Trash** works as in WordPress: trashed products cannot be edited until restored (they come
+  back as drafts), and only trashed products can be deleted permanently.
+
+## Rules (checked on save)
+
+- A product needs a name. The slug comes from the name when empty, without diacritics, and is
+  made unique (`shirt`, `shirt-2`, …). Same for categories.
+- Sale price must be lower than the regular price, and needs a regular price.
+- SKUs are unique across the shop, variations included.
+- With *Manage stock?* on, the stock status follows the quantity (above 0 = In stock).
+- A variable product needs an attribute used for variations; each variation needs a value for
+  each such attribute, no two variations may have the same values, and an enabled variation
+  needs a price. Prices on the product itself are not used for variable products.
+- Saving sends the revision the editor loaded; if someone saved in between, the save is refused
+  (409) instead of overwriting their changes.
+- Errors come back as `{ data: { errors: { "<field path>": "message" } } }` with status 422 and
+  are shown next to the fields; the tab holding the first error opens.
+
+## Data
+
+Database `<dbLoginPrefix>-products`, one document per product (variations included) and one
+per category. Types and helpers: `utils/product.ts` (`#products/utils/product`).
 
 ```text
-Product Type
-└── sections
-    └── embedded fields
+product:<uuid>            type "product"
+product_category:<uuid>   type "product_category"
+_design/products          products_by_slug, products_by_sku, categories_by_slug
 ```
 
-Product Types do not reference reusable Fields or Form Fragments. Each embedded
-field owns its label, stable ID and key, core type, Product/SKU scope,
-Required/Public/Visible flags, help text, width, and optional select values.
-Sections are intentionally minimal ordered containers with a title and fields;
-they do not own guidance or description copy.
+Field names follow WooCommerce's REST API, in camelCase:
 
-Authors choose one of nine bundled core types:
+| Here | WooCommerce REST |
+| --- | --- |
+| `name`, `slug`, `status` (`published` / `draft` / `trash`) | `name`, `slug`, `status` (`publish` / `draft` / `trash`) |
+| `productType` (`simple` / `variable`) | `type` |
+| `featured` | `featured` |
+| `description`, `shortDescription` (HTML) | `description`, `short_description` |
+| `regularPrice`, `salePrice` (numbers, store currency) | `regular_price`, `sale_price` (strings) |
+| `sku`, `manageStock`, `stockQuantity`, `stockStatus` (`instock` / `outofstock` / `onbackorder`) | `sku`, `manage_stock`, `stock_quantity`, `stock_status` |
+| `weight`, `dimensions.{length,width,height}` | `weight`, `dimensions` |
+| `image`, `gallery` (URLs) | `images[0]`, `images[1…]` |
+| `categoryIds`, `tags` (strings) | `categories`, `tags` |
+| `attributes[].{name, options, visible, variation}` | `attributes[].{name, options, visible, variation}` |
+| `variations[]` (stored in the product) | `/products/<id>/variations` |
+| `customFields[].{key, value}` | `meta_data[].{key, value}` |
+| `createdAt`, `updatedAt`, `publishedAt` | `date_created`, `date_modified` |
 
-- Text
-- Textarea
-- Number
-- Boolean
-- Select
-- Multi-select
-- Money
-- Image
-- SKU
+Descriptions are stored as HTML from the editor. Sanitize them (e.g. DOMPurify) when a
+storefront renders them.
 
-Renderer, value type, and cardinality are derived from the core type. Custom
-renderer registration is not supported. Select and Multi-select option values
-are strings.
+## Admin API
 
-The authoring flow is **Product types → New type → sections → fields → Save
-type → New product**. New types remain unsaved until **Save type** is clicked.
-Each section exposes one **Add field** action that creates a Text field; its
-core type can then be changed inside the new field card.
-Selecting a saved type shows its read-only overview; **Edit type** opens a
-dedicated full-width editor. Existing types use **Save type**, overwriting the
-current CouchDB revision. There is no draft, publication, version, preview, or
-rollback lifecycle.
+All routes answer 404 unless the request carries an admin session.
 
-New and saved type editors expose the same **Save type** action in the page
-header and below the form. New types receive opaque immutable IDs; names and
-slugs remain human-editable. If any unsupported legacy document already owns a
-target ID, the mutation returns HTTP 409 without overwriting that document.
+| Method and path | Does |
+| --- | --- |
+| `GET /api/admin/products?status=&search=&category=` | list (without the long texts) + status counts |
+| `POST /api/admin/products` | create |
+| `GET /api/admin/products/:id` | one product |
+| `PUT /api/admin/products/:id` | save the whole product (body includes `_rev`); also trash / restore |
+| `DELETE /api/admin/products/:id` | delete permanently (trashed products only) |
+| `GET /api/admin/products/categories` | categories in tree order with `depth` and `count` |
+| `POST /api/admin/products/categories` | create |
+| `PUT /api/admin/products/categories/:id` | edit |
+| `DELETE /api/admin/products/categories/:id` | delete |
 
-Deleting a referenced Product Type is blocked. Changing the commerce mode of a
-populated type also requires an explicit catalog migration.
+## Tests
 
-## Commerce behavior
+From the layers repository: `bunx vitest run --config vitest.config.ts products/tests`.
 
-- **Simple product:** one managed default SKU for code, name, state, price,
-  currency, SKU-scoped fields, and inventory.
-- **Variant product:** one or more explicit SKUs, with one default for catalog
-  presentation.
-- Stable commerce values remain outside dynamic `values`.
-- Dynamic Product and SKU values are stored by stable embedded field ID.
-- Unknown dynamic values survive edits unless an explicit migration removes
-  them.
-- Storefront categories are independent from embedded Product Type sections.
+## Not done yet
 
-## Admin workspace
-
-The Products sidebar contains:
-
-- Catalog — `/admin/products`
-- Product type overview — `/admin/products/types`
-- New Product Type — `/admin/products/types/new`
-- Edit Product Type — `/admin/products/types/:id/edit`
-- Categories — `/admin/products/categories`
-- Migrations — `/admin/products/migrations`
-
-The Product Type overview is browse-only. Selecting a saved type never creates
-an editable clone. **New type** and **Edit type** open dedicated full-width
-pages, where saving persists the whole embedded form atomically and canceling
-discards the isolated working copy.
-
-## Permissions
-
-Every capability includes `admin` by default and can be overridden with
-`runtimeConfig.products.roleMap`:
-
-- `products:catalog:view`
-- `products:catalog:edit`
-- `products:inventory:edit`
-- `products:types:manage`
-- `products:categories:manage`
-- `products:migrations:admin`
-
-Server routes enforce capabilities independently from page middleware.
-Unauthorized access intentionally resolves as not found. The canonical product
-and inventory editor remains administrator-only; custom inventory surfaces
-must grant both inventory and catalog-view access as needed.
-
-## HTTP APIs
-
-Canonical public routes:
-
-- `GET /api/products`
-- `GET /api/products/:slug`
-- `GET /api/products/categories`
-- `GET /api/products/categories/:slug`
-
-Product Type authoring routes:
-
-- `GET|POST /api/admin/products/types`
-- `PUT|DELETE /api/admin/products/types/:id`
-
-Other canonical admin routes under `/api/admin/products` cover products, SKUs,
-inventory, storefront categories, and migrations. There are no standalone
-Field, Form Fragment, renderer-discovery, or schema-lifecycle endpoints.
-
-The orders layer temporarily owns deprecated `/api/store/products/**` and
-`/api/orders/products/**` compatibility adapters. New callers should use the
-canonical routes.
-
-## Clean-break adoption
-
-The embedded form model is intentionally incompatible with the removed
-standalone field/fragment documents, category-shaped Product Type forms, and
-other old-shape Product Type documents.
-Existing Products-layer Product and SKU data is also not converted. A
-consuming app must reset or recreate its Products database when adopting this
-model.
-
-This clean break does not affect the legacy orders migration feature. A fresh
-legacy migration creates one embedded Product Type plus mapped Products,
-default SKUs, and inventory documents. It never creates standalone form
-documents.
-
-## Verification
-
-From the layers repository:
-
-```bash
-bunx vitest --config vitest.config.ts products/tests orders/tests
-```
-
-The suite includes the composed consumer production build. See
-[getting-started-new-app.md](getting-started-new-app.md) for a complete
-integration walkthrough and
-[consumer-adoption-checklist.md](consumer-adoption-checklist.md) for the
-per-repository rollout.
+Public API and storefront components, global attributes, a tags page, linked products,
+scheduled sales, tax and shipping classes, downloadable / virtual products, CSV import/export,
+a shop-manager role.

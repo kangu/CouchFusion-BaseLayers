@@ -1,28 +1,13 @@
+// PUT /api/admin/products/:id — save the whole product (also Move to trash / Restore).
+// The body carries the `_rev` the editor loaded; a stale one answers 409. Admins only.
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
-import {
-  createCatalogService,
-  type SaveProductInput,
-} from "#products/server/services/catalog-service";
-import { assertProductsCapability } from "#products/server/utils/capabilities";
-import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
-
-interface UpdateProductBody {
-  product: SaveProductInput;
-  expectedRevision: string;
-}
+import { getProductDocument, requireProductsAdmin } from "../../../utils/products-db";
+import { saveProductFromBody } from "../../../utils/save-product";
 
 export default defineEventHandler(async (event) => {
-  const session = await assertProductsCapability(event, "products:catalog:edit");
-  const id = getRouterParam(event, "id");
-  if (!id) {
-    throw createError({ statusCode: 400, statusMessage: "Product ID required" });
-  }
-  const body = await readBody<UpdateProductBody>(event);
-  const data = await withCatalogErrorNormalization(() => createCatalogService().saveProduct(
-    { ...body.product, id },
-    body.expectedRevision,
-    session.userCtx.name ?? "unknown",
-  ));
-
-  return { data, issues: [] };
+  await requireProductsAdmin(event);
+  const existing = await getProductDocument(String(getRouterParam(event, "id")));
+  if (!existing) throw createError({ statusCode: 404, statusMessage: "Product not found" });
+  const product = await saveProductFromBody(await readBody(event), existing);
+  return { product };
 });

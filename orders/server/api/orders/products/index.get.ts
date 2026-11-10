@@ -1,20 +1,15 @@
 import { defineEventHandler } from 'h3'
 import { assertOrdersAdminSession } from '../../../utils/auth'
-import {
-  getOrdersProductsClient,
-  setProductsCompatibilityHeaders,
-} from '../../../utils/products-client'
+import { listProductDocuments } from '../../../utils/orders-database'
 
 export default defineEventHandler(async (event) => {
   await assertOrdersAdminSession(event)
-  setProductsCompatibilityHeaders(event, '/api/admin/products')
 
-  const products = await getOrdersProductsClient().listLegacyProducts()
+  const products = await listProductDocuments()
 
   return {
     success: true,
     products,
     total: products.length,
-    deprecation: { replacement: '/api/admin/products' },
   }
 })

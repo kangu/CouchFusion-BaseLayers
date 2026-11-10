@@ -1,28 +1,14 @@
-import {
-  createError,
-  defineEventHandler,
-  getQuery,
-  getRouterParam,
-} from "h3";
-import { createCatalogService } from "#products/server/services/catalog-service";
-import { assertProductsCapability } from "#products/server/utils/capabilities";
-import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
+// DELETE /api/admin/products/:id — Delete permanently. Only from the Trash, as in WordPress.
+import { createError, defineEventHandler, getRouterParam } from "h3";
+import { getProductDocument, removeProductsDocument, requireProductsAdmin } from "../../../utils/products-db";
 
 export default defineEventHandler(async (event) => {
-  const session = await assertProductsCapability(event, "products:catalog:edit");
-  const id = getRouterParam(event, "id");
-  const revision = getQuery(event).revision;
-  if (!id || typeof revision !== "string") {
-    throw createError({
-      statusCode: 400,
-      statusMessage: "Product ID and revision required",
-    });
+  await requireProductsAdmin(event);
+  const product = await getProductDocument(String(getRouterParam(event, "id")));
+  if (!product?._rev) throw createError({ statusCode: 404, statusMessage: "Product not found" });
+  if (product.status !== "trash") {
+    throw createError({ statusCode: 409, statusMessage: "Move the product to the Trash before deleting it permanently." });
   }
-  const data = await withCatalogErrorNormalization(() => createCatalogService().archiveProduct(
-    id,
-    revision,
-    session.userCtx.name ?? "unknown",
-  ));
-
-  return { data, issues: [] };
+  await removeProductsDocument(product._id, product._rev);
+  return { deleted: true };
 });

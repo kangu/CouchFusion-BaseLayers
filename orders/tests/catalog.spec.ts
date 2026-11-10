@@ -70,7 +70,7 @@ describe('orders catalog helpers', () => {
     })
   })
 
-  it('builds a cash-on-delivery purchase and returns SKU reservation items', () => {
+  it('builds a cash-on-delivery purchase and decrements product stock', () => {
     const bracelet = normalizeProductInput({
       name: 'Bracelet',
       description: 'Handmade',
@@ -85,9 +85,6 @@ describe('orders catalog helpers', () => {
       stock: 12,
       status: 'active',
     })
-    bracelet.skuId = 'product_sku:bracelet:default'
-    bracelet.skuCode = 'BRACELET'
-    earrings.skuId = 'product_sku:earrings:default'
 
     const result = buildCashOnDeliveryPurchase({
       products: [bracelet, earrings],
@@ -106,11 +103,10 @@ describe('orders catalog helpers', () => {
       },
       now: '2026-05-30T10:00:00.000Z',
       idSuffix: 'abc123',
-      orderId: 'order:idempotency:checkout-1',
     })
 
     expect(result.purchase).toMatchObject({
-      _id: 'order:idempotency:checkout-1',
+      _id: 'order:2026-05-30T10:00:00.000Z:abc123',
       type: 'purchase',
       status: 'pending_confirmation',
       payment: {
@@ -125,16 +121,9 @@ describe('orders catalog helpers', () => {
       },
     })
     expect(result.purchase.items).toHaveLength(2)
-    expect(result.purchase.items[0]).toMatchObject({
-      productId: bracelet._id,
-      skuId: 'product_sku:bracelet:default',
-      skuCode: 'BRACELET',
-      unitPrice: 45,
-      currency: 'RON',
-    })
-    expect(result.reservationItems).toEqual([
-      { skuId: 'product_sku:bracelet:default', quantity: 2 },
-      { skuId: 'product_sku:earrings:default', quantity: 1 },
+    expect(result.updatedProducts).toEqual([
+      expect.objectContaining({ _id: bracelet._id, stock: 6 }),
+      expect.objectContaining({ _id: earrings._id, stock: 11 }),
     ])
   })
 })

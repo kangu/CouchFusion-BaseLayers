@@ -1,19 +1,12 @@
+// POST /api/admin/products — Add new product. Admins only.
 import { defineEventHandler, readBody } from "h3";
-import {
-  createCatalogService,
-  type SaveProductInput,
-} from "#products/server/services/catalog-service";
-import { assertProductsCapability } from "#products/server/utils/capabilities";
-import { withCatalogErrorNormalization } from "#products/server/utils/catalog-errors";
+import { requireProductsAdmin } from "../../../utils/products-db";
+import { saveProductFromBody } from "../../../utils/save-product";
 
 export default defineEventHandler(async (event) => {
-  const session = await assertProductsCapability(event, "products:catalog:edit");
-  const body = await readBody<SaveProductInput>(event);
-  const data = await withCatalogErrorNormalization(() => createCatalogService().saveProduct(
-    body,
-    undefined,
-    session.userCtx.name ?? "unknown",
-  ));
-
-  return { data, issues: [] };
+  await requireProductsAdmin(event);
+  const body = await readBody(event);
+  // A new product never takes an id or revision from the browser.
+  const product = await saveProductFromBody({ ...body, id: undefined, _rev: undefined }, null);
+  return { product };
 });
