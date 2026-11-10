@@ -9,7 +9,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - `utils/` — core exports: `couchdb.ts` (CouchDB client + types), `couch-config.ts` (`_config` env reader), `register-layout.ts` (Nuxt module registering admin nav).
 - `server/api/datasync/` — endpoints: `replicate.post.ts`, `compare-docs.post.ts`, `remote-dbs.post.ts`, `db-info/`, `replication-status/`, `doc/`.
 - `server/plugins/app-slug-log.ts` — logs resolved app slug at startup.
-- `pages/admin/datasync.vue` — Data Sync admin page.
+- `pages/admin/datasync.vue` — Data Sync admin page: a connect form (wizard) until a connection works, then the status bar and the databases table. The login is saved in localStorage only after a successful connection (`database-datasync-verified = 1`); only a verified login connects by itself on the next visit. Styled with the admin_workspace `--aw-*` tokens (plain fallbacks without the shell).
 - `docs/` — implementation notes + `implementation_results/` subfolder.
 - `nuxt.config.ts` — registers `#database` alias and the `register-layout` module.
 - `README.md` — high-level overview.
@@ -53,6 +53,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - `resolveRuntimeAppSlug` resolves the consuming app's slug; default slug is the app folder name. See `cf_env_<slug>` convention in root AGENTS.md.
 - Admin nav registration runs as a Nuxt module in `utils/register-layout.ts`; edits require re-running the dev server.
 - HMAC auth-session cookie keys are tied to `@noble/hashes` — keep the dep version aligned across apps.
+- `remote-dbs.post.ts` answers 502 with a readable reason when the remote host cannot be reached or does not answer within 15 s.
 - Data Sync endpoints hit remote CouchDB directly; CORS and credentials must be configured on the remote instance.
 - `app-slug-log.ts` logs at startup — useful for debugging layout resolution, not a runtime concern.
 
