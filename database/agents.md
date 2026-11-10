@@ -9,7 +9,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - `utils/` — core exports: `couchdb.ts` (CouchDB client + types), `couch-config.ts` (`_config` env reader), `register-layout.ts` (Nuxt module registering admin nav).
 - `server/api/datasync/` — endpoints: `replicate.post.ts`, `compare-docs.post.ts`, `remote-dbs.post.ts`, `db-info/`, `replication-status/`, `doc/`.
 - `server/plugins/app-slug-log.ts` — logs resolved app slug at startup.
-- `pages/admin/datasync.vue` — Data Sync admin page.
+- `pages/admin/datasync.vue` — Data Sync admin page: a connect form (wizard) until a connection works, then the status bar and the databases table. The login is saved in localStorage only after a successful connection (`database-datasync-verified = 1`); only a verified login connects by itself on the next visit. Styled with the admin_workspace `--aw-*` tokens (plain fallbacks without the shell).
 - `docs/` — implementation notes + `implementation_results/` subfolder.
 - `nuxt.config.ts` — registers `#database` alias and the `register-layout` module.
 - `README.md` — high-level overview.
@@ -18,7 +18,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 ## Public API / Exports
 
 - Alias: `#database` — import via `#database/utils/couchdb`, `#database/utils/couch-config`.
-- Auto-imported utils (Nuxt `imports` resolves `utils/`): `couchDBRequest`, `testDatabaseConnection`, `createDatabase`, `getDefaultDatabaseSecurity`, `setDatabaseSecurity`, `getDocument`, `getDocumentWithAttachments`, `getView`, `getAllDocs`, `createUser`, `putDocument`, `deleteDocument`, `bulkDocs`, `createOrUpdateDesignDocument`, `initializeDatabase`, `authenticate`, `getSession`, `generateAuthSessionCookie`, `verifyAuthSessionValue`, `putAttachment`, `getAttachment`, `deleteAttachment`, `logout`, `validateCouchDBEnvironment`.
+- Auto-imported utils (Nuxt `imports` resolves `utils/`): `couchDBRequest`, `testDatabaseConnection`, `createDatabase`, `getDefaultDatabaseSecurity`, `setDatabaseSecurity`, `getDocument`, `getDocumentWithAttachments`, `getView`, `getAllDocs`, `createUser`, `putDocument`, `deleteDocument`, `bulkDocs`, `assertBulkDocsSuccess`, `createOrUpdateDesignDocument`, `initializeDatabase`, `authenticate`, `getSession`, `generateAuthSessionCookie`, `verifyAuthSessionValue`, `putAttachment`, `getAttachment`, `deleteAttachment`, `logout`, `validateCouchDBEnvironment`.
 - `_config` reader (`utils/couch-config.ts`): `parseCouchConfigString`, `normalizeCouchEnvSlug`, `buildCouchEnvSection` (`cf_env_<slug>`), `resolveRuntimeAppSlug`, `readCouchConfigValue`, `readCouchConfigValues`, `writeCouchConfigValue`.
 - Types: `CouchDBDocument`, `CouchDBDesignDocument`, `CouchDBView`, `CouchDBViewResponse`, `CouchDBUserDocument`, `CouchDBSessionResponse`, `CouchDBAttachment`, `CouchDBDatabaseInfo`, `CouchDBSecurityObject`, etc.
 - Server endpoints under `/api/datasync/*`.
@@ -32,6 +32,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - Keep spec files colocated with source (`*.spec.ts`).
 - Never import from a consuming app into this layer.
 - Don't duplicate CouchDB client logic in other layers — extend this one.
+- `bulkDocs` rejects both HTTP-level failures and per-document error entries from successful `_bulk_docs` responses; never treat HTTP 201 alone as an atomic batch success.
 
 ## Dependencies
 
@@ -52,6 +53,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - `resolveRuntimeAppSlug` resolves the consuming app's slug; default slug is the app folder name. See `cf_env_<slug>` convention in root AGENTS.md.
 - Admin nav registration runs as a Nuxt module in `utils/register-layout.ts`; edits require re-running the dev server.
 - HMAC auth-session cookie keys are tied to `@noble/hashes` — keep the dep version aligned across apps.
+- `remote-dbs.post.ts` answers 502 with a readable reason when the remote host cannot be reached or does not answer within 15 s.
 - Data Sync endpoints hit remote CouchDB directly; CORS and credentials must be configured on the remote instance.
 - `app-slug-log.ts` logs at startup — useful for debugging layout resolution, not a runtime concern.
 

@@ -83,16 +83,29 @@ interface SyncDocResponse {
 definePageMeta({
   layout: 'admin-workspace',
 })
+useHead({ title: 'Data Sync' })
 
 // == props ==
 
 // == composables ==
 
+// Nothing is stored in the browser: the login lives only while this page is open.
+// What the form holds while it is being filled in:
+const form = reactive({ host: '', username: '', password: '' })
+const formErrors = ref<Record<string, string>>({})
+const showPassword = ref(false)
+
+// The login of the current connection: every request below uses these.
 const host = ref('')
 const username = ref('')
 const password = ref('')
+
+type ConnectionState = 'idle' | 'connecting' | 'connected' | 'failed'
+const connection = ref<ConnectionState>('idle')
+
 onUnmounted(() => {
   password.value = ''
+  form.password = ''
 })
 
 // == local data ==
@@ -105,7 +118,7 @@ const lastFetchedAt = ref<string | null>(null)
 const isClient = ref(false)
 const dbInfoMap = ref<Record<string, DbInfoState>>({})
 const isDetailsLoading = ref(false)
-const isEditing = ref(false)
+
 const replicationStatusMap = ref<Record<string, ReplicationStatus>>({})
 const replicationLoadingMap = ref<Record<string, boolean>>({})
 const replicationPollers = ref<Record<string, ReturnType<typeof setInterval>>>(
@@ -135,19 +148,22 @@ const syncLoadingMap = ref<Record<string, boolean>>({})
 
 // == computed ==
 const trimmedHost = computed(() => host.value.trim())
-const isReady = computed(
-  () =>
-    isClient.value &&
-    Boolean(trimmedHost.value) &&
-    Boolean(username.value) &&
-    Boolean(password.value),
-)
-const hasCredentials = computed(
-  () =>
-    isClient.value &&
-    Boolean(trimmedHost.value) &&
-    Boolean(username.value) &&
-    Boolean(password.value),
+/** Requests to the remote server only run on a working connection. */
+const isReady = computed(() => isClient.value && connection.value === 'connected')
+const isConnecting = computed(() => connection.value === 'connecting')
+const isRefreshing = computed(() => connection.value === 'connected' && isLoading.value)
+/** "db.example.com" for https://db.example.com/ */
+const hostLabel = computed(() => {
+  try {
+    return new URL(trimmedHost.value).host
+  } catch {
+    return trimmedHost.value
+  }
+})
+const checkedAt = computed(() =>
+  lastFetchedAt.value
+    ? new Date(lastFetchedAt.value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : '',
 )
 const sortedDatabases = computed(() => [...databases.value].sort())
 const compareEntries = computed(() => {
@@ -163,9 +179,6 @@ const compareEntries = computed(() => {
 // == lifecycle ==
 onMounted(() => {
   isClient.value = true
-  if (hasCredentials.value) {
-    fetchDatabases()
-  }
 })
 
 onUnmounted(() => {
@@ -176,6 +189,20 @@ onUnmounted(() => {
 })
 
 // == watchers ==
+// A field's message goes away as soon as it is edited (sync: right at the edit, so a check that
+// runs straight after an edit keeps its own messages).
+watch(
+  () => ({ ...form }),
+  (next, previous) => {
+    for (const key of Object.keys(next) as Array<keyof typeof form>) {
+      if (next[key] !== previous?.[key] && formErrors.value[key]) {
+        const { [key]: _removed, ...rest } = formErrors.value
+        formErrors.value = rest
+      }
+    }
+  },
+  { flush: 'sync' },
+)
 watch(compareSearch, () => {
   comparePage.value = 1
   if (compareDialogOpen.value) {
@@ -355,46 +382,6 @@ const isReplicationActive = (status?: ReplicationStatus | null): boolean => {
   }
 
   return true
-}
-
-const getDocsCellStatusClass = (dbName: string): string => {
-  const downKey = buildReplicationKey(dbName, 'down')
-  const upKey = buildReplicationKey(dbName, 'up')
-
-  if (
-    isReplicationActive(replicationStatusMap.value[downKey]) ||
-    isReplicationActive(replicationStatusMap.value[upKey])
-  ) {
-    return 'bg-amber-50/40'
-  }
-
-  const info = dbInfoMap.value[dbName]?.info
-  if (!info) {
-    return ''
-  }
-
-  if (!info.local) {
-    return 'bg-red-50/40'
-  }
-
-  const localCount = info.local.doc_count
-  const remoteCount = info.remote?.doc_count
-
-  if (typeof localCount === 'number' && typeof remoteCount === 'number') {
-    if (localCount === remoteCount) {
-      return 'bg-green-50/40'
-    }
-
-    if (localCount > remoteCount) {
-      return 'bg-teal-50/40'
-    }
-
-    if (remoteCount > localCount) {
-      return 'bg-orange-50/40'
-    }
-  }
-
-  return ''
 }
 
 const canReplicateDown = (dbName: string): boolean => {
@@ -623,22 +610,14 @@ const fetchDatabases = async () => {
   lastFetchedAt.value = null
   dbInfoMap.value = {}
 
-  if (!trimmedHost.value) {
-    errorMessage.value = 'Enter a remote host to continue.'
-    return
-  }
-
-  if (!username.value || !password.value) {
-    errorMessage.value = 'Enter both username and password to continue.'
-    return
-  }
-
-  if (!process.client) {
-    errorMessage.value = 'This action is only available in the browser.'
+  if (!import.meta.client || !trimmedHost.value || !username.value || !password.value) {
     return
   }
 
   isLoading.value = true
+  if (connection.value !== 'connected') {
+    connection.value = 'connecting'
+  }
 
   try {
     const response = await dataSyncFetch<RemoteDbsResponse>(
@@ -657,6 +636,7 @@ const fetchDatabases = async () => {
       throw new Error('Unexpected response from the server.')
     }
 
+    connection.value = 'connected'
     databases.value = response.databases
     remoteDatabases.value = Array.isArray(response.remoteDatabases)
       ? response.remoteDatabases
@@ -683,11 +663,8 @@ const fetchDatabases = async () => {
     dbInfoMap.value = nextMap
     isDetailsLoading.value = false
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : 'Failed to load databases from the remote host.'
-    errorMessage.value = message
+    errorMessage.value = readConnectionError(error)
+    connection.value = 'failed'
     isDetailsLoading.value = false
   } finally {
     isLoading.value = false
@@ -701,381 +678,300 @@ const handleRefresh = async () => {
   await fetchDatabases()
 }
 
-/**
- * Toggle edit mode for the connection form.
- */
-const handleEdit = () => {
-  isEditing.value = true
+/** The server's own message when there is one; a plain sentence for a refused login. */
+const readConnectionError = (error: unknown): string => {
+  const data = (error as { data?: { statusMessage?: string; message?: string } })?.data
+  const status = (error as { statusCode?: number })?.statusCode
+  if (status === 401 || status === 403) return 'The server refused the username or password.'
+  const message = data?.statusMessage || data?.message
+  if (message) return message
+  return error instanceof Error ? error.message : 'The server did not answer.'
 }
+
+/** Checks the form; returns true when a connection can be tried. */
+const validateForm = (): boolean => {
+  const errors: Record<string, string> = {}
+  // Same rules as the server: https only, 'db.example.com' means https://db.example.com.
+  let address = form.host.trim()
+  if (address && !/^[a-z][a-z0-9+.-]*:\/\//i.test(address)) {
+    address = `https://${address}`
+  }
+  if (!address) {
+    errors.host = 'Enter the server address.'
+  } else {
+    try {
+      const url = new URL(address)
+      if (url.protocol !== 'https:') {
+        errors.host = 'The server must use https://.'
+      } else {
+        form.host = address
+      }
+    } catch {
+      errors.host = 'Enter a server address such as https://db.example.com.'
+    }
+  }
+  if (!form.username.trim()) errors.username = 'Enter the username.'
+  if (!form.password) errors.password = 'Enter the password.'
+  formErrors.value = errors
+  return Object.keys(errors).length === 0
+}
+
+const stopAllReplicationPolling = () => {
+  for (const poller of Object.values(replicationPollers.value)) {
+    clearInterval(poller)
+  }
+  replicationPollers.value = {}
+}
+
+/** Tries the form's login; the databases load once it works. */
+const connect = async () => {
+  if (isConnecting.value || !validateForm()) {
+    return
+  }
+  stopAllReplicationPolling()
+  replicationStatusMap.value = {}
+  host.value = form.host.trim().replace(/\/+$/, '')
+  username.value = form.username.trim()
+  password.value = form.password
+  connection.value = 'idle'
+  await fetchDatabases()
+}
+
+/** Back to the form, keeping the current values to edit. */
+const changeConnection = () => {
+  stopAllReplicationPolling()
+  form.host = host.value || form.host
+  form.username = username.value || form.username
+  form.password = password.value || form.password
+  errorMessage.value = null
+  connection.value = 'idle'
+}
+
+/** Ends the connection and clears the password. */
+const disconnect = () => {
+  stopAllReplicationPolling()
+  form.password = ''
+  password.value = ''
+  databases.value = []
+  errorMessage.value = null
+  connection.value = 'idle'
+}
+
+type DbStateTone = 'good' | 'info' | 'warn' | 'bad' | 'muted'
+/** One readable state per database, from its local and remote info. */
+const getDbState = (dbName: string): { label: string; tone: DbStateTone; busy?: boolean } => {
+  if (
+    isReplicationActive(replicationStatusMap.value[buildReplicationKey(dbName, 'down')]) ||
+    isReplicationActive(replicationStatusMap.value[buildReplicationKey(dbName, 'up')])
+  ) {
+    return { label: 'Replicating…', tone: 'warn', busy: true }
+  }
+  const state = dbInfoMap.value[dbName]
+  if (!state || state.isLoading) return { label: 'Checking…', tone: 'muted', busy: true }
+  if (state.error || !state.info) return { label: 'Could not read', tone: 'bad' }
+  const { local, remote } = state.info
+  if (!local) return { label: 'Only on remote', tone: 'bad' }
+  if (!remote) return { label: 'Only here', tone: 'info' }
+  if (local.doc_count === remote.doc_count) return { label: 'In sync', tone: 'good' }
+  return (local.doc_count ?? 0) > (remote.doc_count ?? 0)
+    ? { label: 'More here', tone: 'info' }
+    : { label: 'More on remote', tone: 'warn' }
+}
+
+const replicationDirections: ReplicationDirection[] = ['down', 'up']
+
+/** 'Down: 40% · Up: completed', only for directions that ran. */
+const getReplicationSummary = (dbName: string): string =>
+  (['down', 'up'] as const)
+    .filter((direction) => replicationStatusMap.value[buildReplicationKey(dbName, direction)])
+    .map((direction) => `${direction === 'down' ? 'Down' : 'Up'}: ${getReplicationProgressLabel(dbName, direction)}`)
+    .join(' · ')
 </script>
 
 <template>
-  <section class="ds-root space-y-8 font-sans text-gray-900">
-    <div
-      class="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-orange-100 px-8 py-10 shadow-sm"
-    >
-      <div class="space-y-3">
-        <h1 class="text-3xl font-semibold text-gray-900">Database Data Sync</h1>
-        <p class="text-sm text-gray-700 max-w-2xl">
-          Configure a remote CouchDB host over HTTPS and authenticate with Basic
-          Auth. The credentials are saved locally in this browser.
-        </p>
-      </div>
+    <section class="ds-root ds">
+        <!-- Not connected: step 1 of a small wizard. The databases table only exists once connected. -->
+        <div v-if="connection !== 'connected'" class="ds-wizard">
+            <ol class="ds-steps" aria-label="Data sync steps">
+                <li class="is-now" aria-current="step"><span>1</span> Connect to the remote server</li>
+                <li><span>2</span> Compare and replicate databases</li>
+            </ol>
 
-      <div
-        v-if="hasCredentials && !isEditing"
-        class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-orange-100 bg-white/70 px-4 py-4"
-      >
-        <div>
-          <p class="text-xs uppercase tracking-wide text-orange-500">
-            Connected host
-          </p>
-          <p class="text-sm font-semibold text-gray-900">
-            {{ trimmedHost }}
-          </p>
-        </div>
-        <div class="flex items-center gap-3">
-          <button
-            type="button"
-            class="inline-flex items-center rounded-md border border-transparent bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50"
-            :disabled="!isReady || isLoading"
-            @click="handleRefresh"
-          >
-            <span v-if="isLoading">Refreshing…</span>
-            <span v-else>Refresh</span>
-          </button>
-          <button
-            type="button"
-            class="text-sm font-medium text-gray-700 hover:text-gray-900"
-            @click="handleEdit"
-          >
-            Edit
-          </button>
-        </div>
-      </div>
+            <form class="ds-card" novalidate @submit.prevent="connect">
+                <header class="ds-card__head">
+                    <h2>Connect to a remote CouchDB</h2>
+                    <p>
+                        Compare and replicate this site's databases with another CouchDB server.
+                        Nothing is saved: the login is kept only while this page is open.
+                    </p>
+                </header>
 
-      <div v-else class="mt-8">
-        <div class="grid gap-6 lg:grid-cols-[2fr_1fr_1fr]">
-          <div class="space-y-1">
-            <label class="block text-sm font-medium text-gray-800">
-              Remote host (https)
-            </label>
-            <input
-              v-model="host"
-              type="text"
-              placeholder="https://db.example.com"
-              class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 shadow-sm focus:border-orange-500 focus:ring-2 focus:ring-orange-500/70 focus:outline-none"
-            />
-            <p class="text-xs text-gray-500">
-              Enter the base URL for the CouchDB instance.
-            </p>
-          </div>
-          <div class="space-y-1">
-            <label class="block text-sm font-medium text-gray-800">
-              Username
-            </label>
-            <input
-              v-model="username"
-              type="text"
-              autocomplete="username"
-              class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 shadow-sm focus:border-orange-500 focus:ring-2 focus:ring-orange-500/70 focus:outline-none"
-            />
-            <p class="text-xs text-gray-500">
-              CouchDB admin or service account.
-            </p>
-          </div>
-          <div class="space-y-1">
-            <label class="block text-sm font-medium text-gray-800">
-              Password
-            </label>
-            <input
-              v-model="password"
-              type="password"
-              autocomplete="current-password"
-              class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 shadow-sm focus:border-orange-500 focus:ring-2 focus:ring-orange-500/70 focus:outline-none"
-            />
-            <p class="text-xs text-gray-500">Stored locally in this browser.</p>
-          </div>
-        </div>
-        <div class="mt-6 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            class="inline-flex items-center rounded-md border border-transparent bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50"
-            :disabled="!isReady || isLoading"
-            @click="fetchDatabases"
-          >
-            <span v-if="isLoading">Fetching…</span>
-            <span v-else>Fetch Databases</span>
-          </button>
-          <p v-if="errorMessage" class="text-sm text-red-600">
-            {{ errorMessage }}
-          </p>
-          <p v-else class="text-xs text-gray-500">
-            Results appear below once the connection succeeds.
-          </p>
-        </div>
-      </div>
-    </div>
+                <label class="ds-field">
+                    <span class="ds-label">Server address</span>
+                    <input
+                        v-model="form.host"
+                        type="url"
+                        inputmode="url"
+                        placeholder="https://db.example.com"
+                        autocomplete="url"
+                        spellcheck="false"
+                        :aria-invalid="Boolean(formErrors.host)"
+                        :disabled="isConnecting"
+                    />
+                    <span v-if="formErrors.host" class="ds-error">{{ formErrors.host }}</span>
+                    <span v-else class="ds-hint">The base URL of the CouchDB server, over HTTPS.</span>
+                </label>
 
-    <div class="space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-semibold text-gray-900">Managed databases</h2>
-          <p class="text-xs text-gray-500">
-            {{ databases.length }} databases loaded
-            <span>
-              · remote {{ remoteDatabases.length }} · local
-              {{ localDatabases.length }}
-            </span>
-            <span v-if="lastFetchedAt">
-              · last fetched
-              {{ new Date(lastFetchedAt).toLocaleString() }}
-            </span>
-          </p>
-        </div>
-      </div>
-
-      <div
-        class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
-      >
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50">
-            <tr>
-              <th
-                scope="col"
-                class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
-              >
-                Database name
-              </th>
-              <th
-                scope="col"
-                class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
-              >
-                Docs
-              </th>
-              <th
-                scope="col"
-                class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
-              >
-                File
-              </th>
-              <th
-                scope="col"
-                class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
-              >
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100">
-            <tr v-if="!sortedDatabases.length">
-              <td class="px-4 py-4 text-sm text-gray-500" colspan="4">
-                No databases loaded yet.
-              </td>
-            </tr>
-            <tr v-else-if="isDetailsLoading">
-              <td class="px-4 py-4 text-sm text-gray-500" colspan="4">
-                Loading database details…
-              </td>
-            </tr>
-            <tr v-for="db in sortedDatabases" :key="db">
-              <td class="px-4 py-3 text-sm text-gray-700">
-                {{ db }}
-              </td>
-              <td
-                class="px-4 py-3 text-sm text-gray-700"
-                :class="getDocsCellStatusClass(db)"
-              >
-                <span v-if="dbInfoMap[db]?.error" class="text-red-500">
-                  Error
-                </span>
-                <div v-else class="flex items-center gap-3">
-                  <span
-                    class="inline-flex items-center font-semibold text-gray-900"
-                  >
-                    <svg
-                      class="mr-1 h-3 w-3 text-gray-400"
-                      viewBox="0 0 12 12"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      title="Local"
-                    >
-                      <circle cx="6" cy="6" r="5" />
-                      <path
-                        d="M4.6 3.8h1v4.4H4.6zM4.6 8.2h2.8v1H4.6z"
-                        fill="#ffffff"
-                      />
-                    </svg>
-                    {{ dbInfoMap[db]?.info?.local?.doc_count ?? '-' }}
-                  </span>
-                  <span
-                    class="inline-flex items-center font-semibold text-gray-900"
-                  >
-                    <svg
-                      class="mr-1 h-3 w-3 text-gray-400"
-                      viewBox="0 0 12 12"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      title="Remote"
-                    >
-                      <circle cx="6" cy="6" r="5" />
-                      <path
-                        d="M4.1 3.6h2.2c1.3 0 2.1.7 2.1 1.7 0 .7-.4 1.3-1.1 1.5L8 8.6H6.8L6.2 7H5.1v1.6h-1V3.6Zm1 2.5h1.1c.6 0 1-.3 1-.8 0-.5-.4-.8-1-.8H5.1v1.6Z"
-                        fill="#ffffff"
-                      />
-                    </svg>
-                    {{ dbInfoMap[db]?.info?.remote?.doc_count ?? '-' }}
-                  </span>
+                <div class="ds-row">
+                    <label class="ds-field">
+                        <span class="ds-label">Username</span>
+                        <input
+                            v-model="form.username"
+                            type="text"
+                            autocomplete="username"
+                            spellcheck="false"
+                            :aria-invalid="Boolean(formErrors.username)"
+                            :disabled="isConnecting"
+                        />
+                        <span v-if="formErrors.username" class="ds-error">{{ formErrors.username }}</span>
+                        <span v-else class="ds-hint">A CouchDB admin or service account.</span>
+                    </label>
+                    <div class="ds-field">
+                        <label class="ds-label" for="ds-password">Password</label>
+                        <span class="ds-password">
+                            <input
+                                id="ds-password"
+                                v-model="form.password"
+                                :type="showPassword ? 'text' : 'password'"
+                                autocomplete="current-password"
+                                :aria-invalid="Boolean(formErrors.password)"
+                                :disabled="isConnecting"
+                            />
+                            <button type="button" class="ds-link" :aria-pressed="showPassword" @click="showPassword = !showPassword">
+                                {{ showPassword ? "Hide" : "Show" }}
+                            </button>
+                        </span>
+                        <span v-if="formErrors.password" class="ds-error">{{ formErrors.password }}</span>
+                    </div>
                 </div>
-              </td>
-              <td class="px-4 py-3 text-sm text-gray-700">
-                <span v-if="dbInfoMap[db]?.error" class="text-red-500">
-                  Error
-                </span>
-                <div v-else class="flex items-center gap-3">
-                  <span class="inline-flex items-center">
-                    {{ formatBytes(dbInfoMap[db]?.info?.local?.sizes?.file) }}
-                  </span>
-                  /
-                  <span class="inline-flex items-center">
-                    {{ formatBytes(dbInfoMap[db]?.info?.remote?.sizes?.file) }}
-                  </span>
+
+                <div v-if="isConnecting" class="ds-status ds-status--busy" role="status">
+                    <span class="ds-spinner" aria-hidden="true" />
+                    <span>Connecting to <strong>{{ hostLabel }}</strong> as {{ username }}…</span>
                 </div>
-              </td>
-              <td class="px-4 py-3 text-sm text-gray-700">
-                <div class="space-y-1">
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      class="inline-flex items-center rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                      :disabled="
-                        replicationLoadingMap[
-                          buildReplicationKey(db, 'down')
-                        ] || !canReplicateDown(db)
-                      "
-                      @click="triggerReplication(db, 'down')"
-                    >
-                      <span
-                        v-if="
-                          replicationLoadingMap[buildReplicationKey(db, 'down')]
-                        "
-                        >Starting…</span
-                      >
-                      <span v-else>Replicate Down</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex items-center rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                      :disabled="
-                        replicationLoadingMap[buildReplicationKey(db, 'up')] ||
-                        !canReplicateUp(db)
-                      "
-                      @click="triggerReplication(db, 'up')"
-                    >
-                      <span
-                        v-if="
-                          replicationLoadingMap[buildReplicationKey(db, 'up')]
-                        "
-                        >Starting…</span
-                      >
-                      <span v-else>Replicate Up</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex items-center rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                      :disabled="compareLoading"
-                      @click="openCompareDialog(db)"
-                    >
-                      Compare Docs
-                    </button>
-                  </div>
-                  <div class="text-xs text-gray-500">
-                    Down:
-                    {{ getReplicationProgressLabel(db, 'down') }}
-                    · Up:
-                    {{ getReplicationProgressLabel(db, 'up') }}
-                  </div>
-                  <div
-                    v-show="
-                      isReplicationActive(
-                        replicationStatusMap[buildReplicationKey(db, 'down')],
-                      )
-                    "
-                    class="text-[11px] text-orange-500"
-                  >
-                    Replication down in progress…
-                  </div>
-                  <div
-                    v-show="
-                      isReplicationActive(
-                        replicationStatusMap[buildReplicationKey(db, 'up')],
-                      )
-                    "
-                    class="text-[11px] text-orange-500"
-                  >
-                    Replication up in progress…
-                  </div>
-                  <div
-                    v-show="
-                      replicationStatusMap[buildReplicationKey(db, 'down')]
-                        ?.error
-                    "
-                    class="text-xs text-red-500"
-                  >
-                    Down:
-                    {{
-                      replicationStatusMap[buildReplicationKey(db, 'down')]
-                        ?.error
-                    }}
-                  </div>
-                  <div
-                    v-show="
-                      !replicationStatusMap[buildReplicationKey(db, 'down')]
-                        ?.error &&
-                      replicationStatusMap[buildReplicationKey(db, 'down')]
-                        ?.warning
-                    "
-                    class="text-xs text-orange-500"
-                  >
-                    Down:
-                    {{
-                      replicationStatusMap[buildReplicationKey(db, 'down')]
-                        ?.warning
-                    }}
-                  </div>
-                  <div
-                    v-show="
-                      replicationStatusMap[buildReplicationKey(db, 'up')]?.error
-                    "
-                    class="text-xs text-red-500"
-                  >
-                    Up:
-                    {{
-                      replicationStatusMap[buildReplicationKey(db, 'up')]?.error
-                    }}
-                  </div>
-                  <div
-                    v-show="
-                      !replicationStatusMap[buildReplicationKey(db, 'up')]
-                        ?.error &&
-                      replicationStatusMap[buildReplicationKey(db, 'up')]
-                        ?.warning
-                    "
-                    class="text-xs text-orange-500"
-                  >
-                    Up:
-                    {{
-                      replicationStatusMap[buildReplicationKey(db, 'up')]
-                        ?.warning
-                    }}
-                  </div>
+                <div v-else-if="connection === 'failed'" class="ds-status ds-status--bad" role="alert">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10 5.5v5.5M10 13.6v.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                    <span>
+                        <strong>Could not connect to {{ hostLabel }}.</strong>
+                        {{ errorMessage }}
+                        <span class="ds-status__hint">Check the address, username and password, then try again.</span>
+                    </span>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+
+                <div class="ds-actions">
+                    <button type="submit" class="ds-btn ds-btn--primary" :disabled="isConnecting">
+                        <span v-if="isConnecting" class="ds-spinner ds-spinner--light" aria-hidden="true" />
+                        {{ isConnecting ? "Connecting…" : connection === "failed" ? "Try again" : "Connect" }}
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Connected: who we talk to, then the databases. -->
+        <template v-else>
+            <div class="ds-bar" role="status">
+                <span class="ds-dot" :class="{ 'is-busy': isRefreshing }" aria-hidden="true" />
+                <div class="ds-bar__text">
+                    <strong>{{ isRefreshing ? "Refreshing" : "Connected to" }} {{ hostLabel }}</strong>
+                    <span>
+                        as {{ username }} · {{ databases.length }} database{{ databases.length === 1 ? "" : "s" }}
+                        ({{ remoteDatabases.length }} remote, {{ localDatabases.length }} here)<template v-if="checkedAt"> · checked {{ checkedAt }}</template>
+                    </span>
+                </div>
+                <div class="ds-bar__actions">
+                    <button type="button" class="ds-link ds-link--muted" :disabled="isLoading" @click="disconnect">Disconnect</button>
+                    <button type="button" class="ds-link" :disabled="isLoading" @click="changeConnection">Change connection</button>
+                    <button type="button" class="ds-btn" :disabled="isLoading" @click="handleRefresh">
+                        <span v-if="isRefreshing" class="ds-spinner" aria-hidden="true" />
+                        {{ isRefreshing ? "Refreshing…" : "Refresh" }}
+                    </button>
+                </div>
+            </div>
+
+            <div class="ds-table-wrap">
+                <table class="ds-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Database</th>
+                            <th scope="col">State</th>
+                            <th scope="col">Documents <small>here / remote</small></th>
+                            <th scope="col">Size <small>here / remote</small></th>
+                            <th scope="col"><span class="ds-sr">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-if="!sortedDatabases.length">
+                            <td colspan="5" class="ds-empty">The server has no databases to sync with this site.</td>
+                        </tr>
+                        <tr v-for="db in sortedDatabases" :key="db">
+                            <td class="ds-name"><code>{{ db }}</code></td>
+                            <td>
+                                <span class="ds-badge" :class="`ds-badge--${getDbState(db).tone}`">
+                                    <span v-if="getDbState(db).busy" class="ds-spinner ds-spinner--small" aria-hidden="true" />
+                                    {{ getDbState(db).label }}
+                                </span>
+                            </td>
+                            <td class="ds-nums">
+                                {{ dbInfoMap[db]?.info?.local?.doc_count ?? "–" }}
+                                <span class="ds-muted">/</span>
+                                {{ dbInfoMap[db]?.info?.remote?.doc_count ?? "–" }}
+                            </td>
+                            <td class="ds-nums">
+                                {{ formatBytes(dbInfoMap[db]?.info?.local?.sizes?.file) }}
+                                <span class="ds-muted">/</span>
+                                {{ formatBytes(dbInfoMap[db]?.info?.remote?.sizes?.file) }}
+                            </td>
+                            <td class="ds-row-actions">
+                                <div class="ds-row-buttons">
+                                    <button
+                                        type="button"
+                                        class="ds-btn ds-btn--small"
+                                        title="Copy the remote database into this site's database"
+                                        :disabled="replicationLoadingMap[buildReplicationKey(db, 'down')] || !canReplicateDown(db)"
+                                        @click="triggerReplication(db, 'down')"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        {{ replicationLoadingMap[buildReplicationKey(db, "down")] ? "Starting…" : "Replicate down" }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="ds-btn ds-btn--small"
+                                        title="Copy this site's database to the remote server"
+                                        :disabled="replicationLoadingMap[buildReplicationKey(db, 'up')] || !canReplicateUp(db)"
+                                        @click="triggerReplication(db, 'up')"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5v-10M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        {{ replicationLoadingMap[buildReplicationKey(db, "up")] ? "Starting…" : "Replicate up" }}
+                                    </button>
+                                    <button type="button" class="ds-btn ds-btn--small" :disabled="compareLoading" @click="openCompareDialog(db)">
+                                        Compare docs
+                                    </button>
+                                </div>
+                                <p v-if="getReplicationSummary(db)" class="ds-muted ds-small">{{ getReplicationSummary(db) }}</p>
+                                <template v-for="direction in replicationDirections" :key="direction">
+                                    <p v-if="replicationStatusMap[buildReplicationKey(db, direction)]?.error" class="ds-error ds-small">
+                                        {{ direction === "down" ? "Down" : "Up" }}: {{ replicationStatusMap[buildReplicationKey(db, direction)]?.error }}
+                                    </p>
+                                    <p v-else-if="replicationStatusMap[buildReplicationKey(db, direction)]?.warning" class="ds-warn ds-small">
+                                        {{ direction === "down" ? "Down" : "Up" }}: {{ replicationStatusMap[buildReplicationKey(db, direction)]?.warning }}
+                                    </p>
+                                </template>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </template>
 
     <dialog
       ref="compareDialogRef"
@@ -1319,49 +1215,138 @@ const handleEdit = () => {
 </template>
 
 <style scoped>
+/* Admin look: the admin_workspace tokens when the shell provides them, plain fallbacks otherwise. */
 .ds-root {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-  line-height: 1.5;
+    --ds-ink: var(--aw-ink, #0f1319);
+    --ds-muted: var(--aw-muted, #67707d);
+    --ds-line: var(--aw-line, #e5e8ed);
+    --ds-line-strong: var(--aw-line-strong, #d3d8df);
+    --ds-surface: var(--aw-surface, #fff);
+    --ds-sunken: var(--aw-sunken, #f6f7f9);
+    --ds-accent: var(--aw-accent, #2447d6);
+    --ds-accent-soft: var(--aw-accent-soft, #e7edff);
+    --ds-accent-text: var(--aw-accent-text, #2447d6);
+    --ds-good: #067647;
+    --ds-good-soft: #e3f4ea;
+    --ds-warn: #9a5b00;
+    --ds-warn-soft: #fdf0d5;
+    --ds-bad: var(--aw-bad, #b42318);
+    --ds-bad-soft: #fdecea;
+    --ds-radius: var(--aw-radius, 12px);
+    --ds-radius-sm: var(--aw-radius-sm, 8px);
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
+    padding: 0.5rem 0 3rem;
+    color: var(--ds-ink);
+    font-size: 0.875rem;
+    line-height: 1.5;
 }
 
 .ds-root,
 .ds-root * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
-.ds-root
-  :where(
-    h1,
-    h2,
-    h3,
-    h4,
-    p,
-    ul,
-    ol,
-    li,
-    table,
-    thead,
-    tbody,
-    tr,
-    th,
-    td,
-    label
-  ) {
-  margin: 0;
+.ds-root :where(h1, h2, h3, h4, p, ul, ol, li, table, thead, tbody, tr, th, td, label) {
+    margin: 0;
 }
 
 .ds-root :where(button, input) {
-  font: inherit;
+    font: inherit;
 }
 
 .ds-root table {
-  border-collapse: collapse;
-  width: 100%;
+    border-collapse: collapse;
+    width: 100%;
+}
+
+/* Wizard */
+.ds-wizard { display: grid; gap: 1rem; justify-items: center; padding-top: 1.5rem; }
+.ds-steps { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; width: min(40rem, 100%); padding: 0; list-style: none; color: var(--ds-muted); font-size: 0.8125rem; }
+.ds-steps li { display: inline-flex; gap: 0.5rem; align-items: center; }
+.ds-steps li span { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--ds-line-strong); border-radius: 50%; font-size: 0.75rem; font-weight: 600; }
+.ds-steps li.is-now { color: var(--ds-ink); font-weight: 600; }
+.ds-steps li.is-now span { border-color: var(--ds-accent); background: var(--ds-accent); color: #fff; }
+.ds-card { display: grid; gap: 1rem; width: min(40rem, 100%); padding: 1.5rem; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: 0 1px 2px rgb(15 19 25 / 0.04); }
+.ds-card__head { display: grid; gap: 0.35rem; }
+.ds-card__head h2 { font-family: var(--aw-font-display, inherit); font-size: 1.2rem; font-weight: 650; letter-spacing: -0.015em; }
+.ds-card__head p { color: var(--ds-muted); }
+.ds-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.ds-field { display: grid; gap: 0.35rem; align-content: start; min-width: 0; }
+.ds-label { font-size: 0.8125rem; font-weight: 600; }
+.ds-field input { width: 100%; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: inherit; }
+.ds-field input:focus-visible { outline: 2px solid var(--ds-accent-soft); border-color: var(--ds-accent); }
+.ds-field input[aria-invalid="true"] { border-color: var(--ds-bad); }
+.ds-field input:disabled { background: var(--ds-sunken); }
+.ds-password { position: relative; display: block; }
+.ds-password input { padding-right: 4rem; }
+.ds-password .ds-link { position: absolute; top: 50%; right: 0.6rem; transform: translateY(-50%); }
+.ds-hint { color: var(--ds-muted); font-size: 0.78rem; }
+.ds-error { color: var(--ds-bad); font-size: 0.78rem; }
+.ds-warn { color: var(--ds-warn); }
+.ds-status { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.75rem 0.85rem; border-radius: var(--ds-radius-sm); }
+.ds-status svg { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.1rem; }
+.ds-status--busy { align-items: center; background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+.ds-status--bad { border: 1px solid color-mix(in srgb, var(--ds-bad) 30%, transparent); background: var(--ds-bad-soft); color: var(--ds-bad); }
+.ds-status__hint { display: block; margin-top: 0.2rem; color: var(--ds-ink); opacity: 0.75; }
+.ds-actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; justify-content: flex-end; padding-top: 0.25rem; }
+
+/* Buttons and links */
+.ds-btn { display: inline-flex; gap: 0.4rem; align-items: center; justify-content: center; min-height: 2.25rem; padding: 0.4rem 0.85rem; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: inherit; font-size: 0.8125rem; font-weight: 500; white-space: nowrap; cursor: pointer; transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease; }
+.ds-btn svg { width: 0.95rem; height: 0.95rem; }
+.ds-btn:hover:not(:disabled) { border-color: var(--ds-accent); color: var(--ds-accent-text); transform: translateY(-1px); }
+.ds-btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+.ds-btn:focus-visible, .ds-link:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.ds-btn:disabled { opacity: 0.5; cursor: default; }
+.ds-btn--primary { min-width: 7.5rem; border-color: var(--ds-accent); background: var(--ds-accent); color: #fff; }
+.ds-btn--primary:hover:not(:disabled) { color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--ds-accent) 28%, transparent); }
+.ds-btn--small { min-height: 2rem; padding: 0.3rem 0.65rem; font-size: 0.78rem; }
+.ds-link { padding: 0; border: 0; background: none; color: var(--ds-accent-text); font-size: 0.8125rem; cursor: pointer; }
+.ds-link:hover:not(:disabled) { text-decoration: underline; }
+.ds-link--muted { color: var(--ds-muted); }
+.ds-link:disabled { opacity: 0.5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .ds-btn { transition: none; } .ds-btn:hover:not(:disabled), .ds-btn:active:not(:disabled) { transform: none; } }
+
+/* Spinner */
+.ds-spinner { flex: none; width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ds-spin 0.8s linear infinite; }
+.ds-spinner--light { color: #fff; }
+.ds-spinner--small { width: 0.7rem; height: 0.7rem; border-width: 1.5px; }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ds-spinner { animation-duration: 2.4s; } }
+
+/* Connected */
+.ds-bar { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; padding: 0.85rem 1rem; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); }
+.ds-dot { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--ds-good); box-shadow: 0 0 0 4px var(--ds-good-soft); }
+.ds-dot.is-busy { background: var(--ds-accent); box-shadow: 0 0 0 4px var(--ds-accent-soft); }
+.ds-bar__text { display: grid; flex: 1 1 18rem; min-width: 0; }
+.ds-bar__text span { color: var(--ds-muted); font-size: 0.8125rem; }
+.ds-bar__actions { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; }
+
+.ds-table-wrap { overflow-x: auto; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); }
+.ds-table th { padding: 0.6rem 0.9rem; color: var(--ds-muted); font-family: var(--aw-font-label, ui-monospace, monospace); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.06em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.ds-table th small { margin-left: 0.25rem; font-size: 0.625rem; letter-spacing: 0.02em; text-transform: none; opacity: 0.8; }
+.ds-table td { padding: 0.7rem 0.9rem; border-top: 1px solid var(--ds-line); vertical-align: top; }
+.ds-table tbody tr:hover { background: var(--ds-sunken); }
+.ds-name code { font-family: var(--aw-font-mono, ui-monospace, monospace); font-size: 0.8125rem; font-weight: 500; }
+.ds-nums { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ds-muted { color: var(--ds-muted); }
+.ds-small { margin-top: 0.3rem; font-size: 0.75rem; }
+.ds-empty { padding: 2.5rem 1rem !important; color: var(--ds-muted); text-align: center; }
+.ds-row-actions { min-width: 22rem; }
+.ds-row-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ds-badge { display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.ds-badge--good { background: var(--ds-good-soft); color: var(--ds-good); }
+.ds-badge--info { background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+.ds-badge--warn { background: var(--ds-warn-soft); color: var(--ds-warn); }
+.ds-badge--bad { background: var(--ds-bad-soft); color: var(--ds-bad); }
+.ds-badge--muted { background: var(--ds-sunken); color: var(--ds-muted); }
+.ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 640px) {
+    .ds-row { grid-template-columns: minmax(0, 1fr); }
+    .ds-card { padding: 1.1rem; }
+    .ds-actions .ds-btn--primary { flex: 1 1 100%; min-height: 2.75rem; }
+    .ds-bar__actions { width: 100%; }
 }
 </style>

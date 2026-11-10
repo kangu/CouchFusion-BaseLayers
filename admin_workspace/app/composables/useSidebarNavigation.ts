@@ -5,6 +5,8 @@ export interface SidebarNavigationItem {
   requiresRoles?: string[];
   /** Extra routes that keep this item highlighted (used when a section is folded into one link). */
   activeRoutes?: string[];
+  /** Ledger tab bar: "action" shows this page as a coloured button at the end of the bar (e.g. "Add order"). */
+  tab?: "action";
 }
 
 export interface SidebarNavigationSection {
@@ -12,6 +14,10 @@ export interface SidebarNavigationSection {
   title: string;
   items: SidebarNavigationItem[];
   requiresRoles?: string[];
+  /** Sections with the same group are listed together under the group name (e.g. "Shop"). */
+  group?: string;
+  /** Ledger theme: show the section as one sidebar link with its pages as tabs, however many items it has. */
+  fold?: boolean;
 }
 
 export interface SidebarNavigationOptions {

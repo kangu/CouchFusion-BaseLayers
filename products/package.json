@@ -1,0 +1,14 @@
+{
+  "name": "@my/products",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./nuxt.config.ts"
+  },
+  "peerDependencies": {
+    "nuxt": "^4.0.0",
+    "@tiptap/vue-3": "^3.0.0",
+    "@tiptap/starter-kit": "^3.0.0"
+  }
+}

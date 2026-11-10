@@ -79,11 +79,25 @@ export default defineEventHandler(async (event) => {
     "base64",
   )}`;
 
-  const remoteResponse = await fetch(`${normalizedHost}/_all_dbs`, {
-    headers: {
-      Authorization: authHeader,
-    },
-  });
+  // A host that does not resolve or answer is a readable 502, not a bare 500.
+  let remoteResponse: Response;
+  try {
+    remoteResponse = await fetch(`${normalizedHost}/_all_dbs`, {
+      headers: {
+        Authorization: authHeader,
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    const reason =
+      error instanceof Error && error.name === "TimeoutError"
+        ? "it did not answer within 15 seconds"
+        : "the address could not be reached";
+    throw createError({
+      statusCode: 502,
+      statusMessage: `No answer from ${new URL(normalizedHost).host}: ${reason}.`,
+    });
+  }
 
   if (!remoteResponse.ok) {
     const detail = await remoteResponse.text();
