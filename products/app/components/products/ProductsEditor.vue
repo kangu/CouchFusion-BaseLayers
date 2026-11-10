@@ -155,6 +155,8 @@ const addCustomField = () => {
           <ProductsImageInput v-model="galleryDraft" set-label="Add product gallery images" />
         </div>
       </section>
+
+      <slot name="side" />
     </aside>
   </form>
 </template>

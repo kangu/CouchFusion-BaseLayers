@@ -5,7 +5,7 @@ import { computed, ref } from "vue";
 import { categoryWithDescendants, type ProductCategory, type ProductErrors } from "#products/utils/product";
 import ProductsAdminPage from "../../../components/products/ProductsAdminPage.vue";
 import ProductsImageInput from "../../../components/products/ProductsImageInput.vue";
-import { readProductsApiError } from "../../../utils/products-admin";
+import { readProductsApiError, freshProductsData } from "../../../utils/products-admin";
 
 definePageMeta({ layout: "admin-workspace", middleware: ["auth", "role-auth"], authAllowedRoles: ["admin"] });
 useHead({ title: "Product categories" });
@@ -14,7 +14,7 @@ type ListedCategory = ProductCategory & { depth: number; count: number };
 
 const { data, pending, error, refresh } = await useFetch<{ categories: ListedCategory[] }>(
   "/api/admin/products/categories",
-  { key: "products-admin-categories" },
+  { getCachedData: freshProductsData, key: "products-admin-categories" },
 );
 const categories = computed(() => data.value?.categories ?? []);
 

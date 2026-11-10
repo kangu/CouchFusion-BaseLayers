@@ -1,7 +1,7 @@
 # Products layer
 
-A product catalog for the admin, laid out and named like WooCommerce so that someone coming
-from WordPress finds their way without a manual. Admin only for now: there is no public API or
+A product catalog and orders for the admin, laid out and named like WooCommerce so that
+someone coming from WordPress finds their way without a manual. Admin only for now: there is no public API or
 storefront yet.
 
 Why it looks like this: [2026-11-10-woocommerce-design-critique.md](2026-11-10-woocommerce-design-critique.md).
@@ -35,7 +35,13 @@ The database and its views are created on the first request; nothing to set up.
 
 ## Admin screens
 
-Sidebar section **Products**:
+Sidebar group **Shop** with two entries, each showing its pages as tabs at the top:
+**Products** (All products, Add new product, Categories) and **Orders** (All orders, Add
+order). This uses the admin_workspace section options `group` and `fold`. "Add new product" and
+"Add order" are marked `tab: "action"`: a coloured button at the right end of the tab bar. In
+the ledger theme the list pages show no title row of their own (the header shows "Products" /
+"Orders") and every products page spans the full content width; other shells keep the in-page
+title and button.
 
 | Screen | Route | WooCommerce equivalent |
 | --- | --- | --- |
@@ -43,9 +49,13 @@ Sidebar section **Products**:
 | Add new product | `/admin/products/new` | Products → Add New |
 | Edit product | `/admin/products/:id` | Edit product |
 | Categories | `/admin/products/categories` | Products → Categories |
+| All orders | `/admin/products/orders` | WooCommerce → Orders |
+| Add order | `/admin/products/orders/new` | Orders → Add order |
+| Edit order | `/admin/products/orders/:number` | Edit order |
 
 - **All products**: status tabs All / Published / Drafts / Trash with counts, category filter,
-  search by name or SKU; columns image, name (Edit, Trash or Restore, Delete permanently), SKU,
+  search by name or SKU; columns image, name (Edit, Trash or Restore, Delete permanently),
+  status (Published / Draft / Trash badge), SKU,
   stock, price (sale price with the regular one struck through, a range for variable products),
   categories, date.
 - **Product screen**: name and slug, description (Visual / Text tabs), **Product data** box
@@ -61,6 +71,49 @@ Sidebar section **Products**:
   products keep everything else.
 - **Trash** works as in WordPress: trashed products cannot be edited until restored (they come
   back as drafts), and only trashed products can be deleted permanently.
+
+## Orders
+
+Orders sell the products of this layer. Each line points at a product (or one variation) and
+keeps a copy of its name, SKU and unit price, so an order still reads correctly after the
+product changes or is deleted.
+
+- **Order screen**:
+  - **Status header**: the order number, customer, total and dates, the current status as a
+    badge, a three-step track (Pending payment → Processing → Completed; On hold shows on the
+    middle step, Cancelled and Refunded grey the track out) and **status buttons**, one per move
+    that makes sense from the current status (`ORDER_TRANSITIONS` in `utils/order.ts`), each in
+    its status's colour with its own icon and what it does to stock ("Takes 3 items from stock",
+    "Puts 2 items back in stock"). A button saves the order at once with its new status; Cancel
+    and Refund ask first. A new order offers **Create order** (pending payment) and **Create as
+    paid** (processing).
+  - **Main column**: Items (search the catalog by name or SKU and add lines, edit cost and
+    quantity, shipping, totals), Customer (billing and shipping side by side, "Copy billing
+    address"), Payment and delivery note.
+  - **Side column**: Order notes as a timeline (status, stock and admin notes, each with its own
+    icon); **Add note** saves at once. Delete permanently sits below, when allowed.
+  - **Save bar**: other edits show a sticky bar (Discard, Update order) once something changed;
+    on a new order it holds the two Create buttons.
+  - Status colours (`.pa-tone--<status>` in `ProductsAdminPage.vue`) are shared by the order
+    list badges and the order screen: pending grey, processing green, on hold amber, completed
+    blue, cancelled red, refunded rose.
+- **Statuses**: Pending payment, Processing, On hold, Completed, Cancelled, Refunded.
+- **Stock**: an order takes its items out of stock while it is **Processing, On hold or
+  Completed**, and puts them back when it moves to Pending payment, Cancelled or Refunded.
+  Editing the lines of an order that holds stock moves only the difference. Only products and
+  variations with *Manage stock?* on are counted. Stock never goes below zero: the save is
+  refused with "Not enough stock: N left of …".
+- **Order notes** record every status change and every stock movement ("Stock reduced:
+  Tricou (TRC-1) 12 → 9"), plus private notes typed by admins (saved with the order).
+- **Deleting** an order is only possible while it holds no stock (cancel or refund it first).
+- **Linked both ways**: order lines link to their product; the product screen has an *Orders*
+  box with the orders that contain it, and the Orders list filters by product
+  (`?product=<id>`). The Orders list searches order number, customer, email and product.
+- Orders are numbered 1, 2, 3, … The currency is the store currency at the time the order was
+  created.
+- When an order moves stock, the product's revision changes: a product screen opened before
+  that refuses to save ("This product changed since you opened it…") instead of overwriting
+  the new stock. The admin pages always load fresh data when you navigate to them.
 
 ## Rules (checked on save)
 
@@ -85,8 +138,15 @@ per category. Types and helpers: `utils/product.ts` (`#products/utils/product`).
 ```text
 product:<uuid>            type "product"
 product_category:<uuid>   type "product_category"
+order:<00000001>          type "order" (number zero-padded, so _all_docs lists them in order)
 _design/products          products_by_slug, products_by_sku, categories_by_slug
 ```
+
+Orders (`utils/order.ts`): `number`, `status`, `currency`, `paymentMethod`, `billing` /
+`shipping` (`firstName`, `lastName`, `company`, `address1`, `address2`, `city`, `state`,
+`postcode`, `country`, `email`, `phone` — WooCommerce's names), `customerNote`, `items[]`
+(`productId`, `variationId`, `name`, `sku`, `quantity`, `price`, `stockReduced` = units this
+line holds out of stock), `shippingTotal`, `notes[]`, `createdAt`, `paidAt`, `completedAt`.
 
 Field names follow WooCommerce's REST API, in camelCase:
 
@@ -124,6 +184,14 @@ All routes answer 404 unless the request carries an admin session.
 | `POST /api/admin/products/categories` | create |
 | `PUT /api/admin/products/categories/:id` | edit |
 | `DELETE /api/admin/products/categories/:id` | delete |
+| `GET /api/admin/products/orders?status=&search=&product=` | order list + status counts |
+| `POST /api/admin/products/orders` | create (takes stock when created as Processing / On hold / Completed) |
+| `GET /api/admin/products/orders/:number` | one order |
+| `PUT /api/admin/products/orders/:number` | save (body includes `_rev`, optional `newNote`); stock moves with it |
+| `DELETE /api/admin/products/orders/:number` | delete permanently (only orders holding no stock) |
+
+The separate `orders` layer (checkout, `/admin/orders/**`, `/api/orders/**`) is unrelated and
+does not clash: these routes all sit under `/admin/products` and `/api/admin/products`.
 
 ## Tests
 
@@ -131,6 +199,7 @@ From the layers repository: `bunx vitest run --config vitest.config.ts products/
 
 ## Not done yet
 
-Public API and storefront components, global attributes, a tags page, linked products,
+Public API, checkout and storefront components; refunds of part of an order, coupons, taxes,
+emails to customers; global attributes, a tags page, linked products,
 scheduled sales, tax and shipping classes, downloadable / virtual products, CSV import/export,
 a shop-manager role.

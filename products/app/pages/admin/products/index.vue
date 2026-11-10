@@ -3,6 +3,7 @@
 // image / name / SKU / stock / price / categories / date).
 import { computed, ref, watch } from "vue";
 import {
+  STATUS_LABELS,
   STOCK_STATUS_LABELS,
   formatMoney,
   priceSummary,
@@ -12,7 +13,7 @@ import {
   type ProductDocument,
 } from "#products/utils/product";
 import ProductsAdminPage from "../../../components/products/ProductsAdminPage.vue";
-import { formatProductDate, readProductsApiError } from "../../../utils/products-admin";
+import { formatProductDate, readProductsApiError, freshProductsData } from "../../../utils/products-admin";
 
 definePageMeta({ layout: "admin-workspace", middleware: ["auth", "role-auth"], authAllowedRoles: ["admin"] });
 useHead({ title: "Products" });
@@ -30,11 +31,11 @@ watch(search, (value) => (searchDraft.value = value));
 
 const { data, pending, error, refresh } = await useFetch<{ products: ListedProduct[]; counts: Counts }>(
   "/api/admin/products",
-  { key: "products-admin-list", query: { status, category, search } },
+  { getCachedData: freshProductsData, key: "products-admin-list", query: { status, category, search } },
 );
 const { data: categoryData } = await useFetch<{ categories: Array<ProductCategory & { depth: number; count: number }> }>(
   "/api/admin/products/categories",
-  { key: "products-admin-categories" },
+  { getCachedData: freshProductsData, key: "products-admin-categories" },
 );
 
 const settings = useRuntimeConfig().public.products ?? {};
@@ -117,7 +118,7 @@ const stockText = (product: ListedProduct) => {
 </script>
 
 <template>
-  <ProductsAdminPage title="Products" :notice="notice" @dismiss="notice = null">
+  <ProductsAdminPage title-in-shell title="Products" :notice="notice" @dismiss="notice = null">
     <template #actions>
       <NuxtLink to="/admin/products/new" class="pa-btn">Add new product</NuxtLink>
     </template>
@@ -153,6 +154,7 @@ const stockText = (product: ListedProduct) => {
           <tr>
             <th scope="col"><span class="pa-sr">Image</span></th>
             <th scope="col">Name</th>
+            <th scope="col">Status</th>
             <th scope="col">SKU</th>
             <th scope="col">Stock</th>
             <th scope="col">Price</th>
@@ -168,7 +170,6 @@ const stockText = (product: ListedProduct) => {
             <td class="pl__name">
               <NuxtLink v-if="product.status !== 'trash'" :to="`/admin/products/${product.id}`" class="pl__title">{{ product.name }}</NuxtLink>
               <strong v-else class="pl__title">{{ product.name }}</strong>
-              <span v-if="product.status === 'draft'" class="pa-muted"> — Draft</span>
               <span v-if="product.featured" class="pl__star" title="Featured">★</span>
               <div class="pl__row-actions">
                 <template v-if="product.status === 'trash'">
@@ -181,6 +182,9 @@ const stockText = (product: ListedProduct) => {
                 </template>
                 <span class="pa-muted">{{ product.productType === "variable" ? `Variable · ${product.variations.length} variations` : "Simple" }}</span>
               </div>
+            </td>
+            <td>
+              <span class="pa-badge" :class="`pa-badge--${product.status}`">{{ STATUS_LABELS[product.status] }}</span>
             </td>
             <td><code v-if="product.sku">{{ product.sku }}</code><span v-else class="pa-muted">–</span></td>
             <td>
@@ -203,7 +207,7 @@ const stockText = (product: ListedProduct) => {
             </td>
           </tr>
           <tr v-if="!pending && !products.length">
-            <td colspan="7" class="pa-empty">
+            <td colspan="8" class="pa-empty">
               <template v-if="search || category">No products found.</template>
               <template v-else-if="status === 'trash'">No products found in the Trash.</template>
               <template v-else>

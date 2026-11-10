@@ -95,21 +95,43 @@ const {
 const route = useRoute();
 const FOLD_SECTION_MIN_ITEMS = 4;
 
-/** Ledger folds long sections into one sidebar link and shows their pages as tabs. */
+type NavigationSection = (typeof navigationSections.value)[number];
+
+/** Ledger folds long sections (or ones marked `fold`) into one sidebar link and shows their pages as tabs. */
+const isFoldedSection = (section: NavigationSection) =>
+  section.fold === true ? section.items.length > 0 : section.items.length >= FOLD_SECTION_MIN_ITEMS;
+
+/**
+ * Ledger: sections without a `group` share one untitled list. Both themes: sections with a
+ * `group` are listed together under the group name, where the group first appears.
+ */
 const sidebarSections = computed(() => {
-  if (!isLedgerTheme.value) {
-    return navigationSections.value;
+  const blocks: Array<{ id: string; title: string; items: NavigationSection["items"] }> = [];
+  const blockFor = (id: string, title: string) => {
+    let block = blocks.find((item) => item.id === id);
+    if (!block) {
+      block = { id, title, items: [] };
+      blocks.push(block);
+    }
+    return block;
+  };
+
+  for (const section of navigationSections.value) {
+    const first = section.items[0];
+    const items =
+      isLedgerTheme.value && first && isFoldedSection(section)
+        ? [{ ...first, label: section.title, activeRoutes: section.items.map((item) => item.route) }]
+        : section.items;
+    const block = section.group
+      ? blockFor(`aw-group-${section.group.toLowerCase().replace(/\s+/g, "-")}`, section.group)
+      : isLedgerTheme.value
+        ? blockFor("aw-main", "")
+        : blockFor(section.id, section.title);
+    block.items.push(...items);
   }
 
-  const items = navigationSections.value.flatMap((section) => {
-    const first = section.items[0];
-    if (section.items.length < FOLD_SECTION_MIN_ITEMS || !first) {
-      return section.items;
-    }
-    return [{ ...first, label: section.title, activeRoutes: section.items.map((item) => item.route) }];
-  });
-
-  return items.length ? [{ id: "aw-main", title: "", items }] : [];
+  // The untitled main list always comes first.
+  return blocks.filter((block) => block.items.length).sort((a, b) => Number(b.id === "aw-main") - Number(a.id === "aw-main"));
 });
 
 /** Section and item owning the current route (longest matching item route wins). */
@@ -127,7 +149,7 @@ const currentNavigation = computed(() => {
 });
 const sectionTabs = computed(() => {
   const section = currentNavigation.value?.section;
-  return isLedgerTheme.value && section && section.items.length >= FOLD_SECTION_MIN_ITEMS ? section.items : [];
+  return isLedgerTheme.value && section && section.items.length > 1 && isFoldedSection(section) ? section.items : [];
 });
 const headerTitleOverride = useAdminWorkspaceHeaderState();
 /** Page-provided title, else the folded section title, else the navigation label. */
@@ -502,7 +524,7 @@ onMounted(async () => {
         :aria-label="`${currentNavigation?.section.title} pages`"
       >
         <NuxtLink
-          v-for="tab in sectionTabs"
+          v-for="tab in sectionTabs.filter((item) => item.tab !== 'action')"
           :key="tab.route"
           :to="tab.route"
           class="aw-section-tab"
@@ -511,6 +533,19 @@ onMounted(async () => {
         >
           {{ tab.label }}
         </NuxtLink>
+        <span v-if="sectionTabs.some((item) => item.tab === 'action')" class="aw-section-tabs-actions">
+          <NuxtLink
+            v-for="tab in sectionTabs.filter((item) => item.tab === 'action')"
+            :key="tab.route"
+            :to="tab.route"
+            class="aw-section-tab-action"
+            :class="{ 'aw-section-tab-action-active': tab.route === currentNavigation?.item.route }"
+            :aria-current="tab.route === currentNavigation?.item.route ? 'page' : undefined"
+          >
+            <Icon :name="tab.icon || 'mdi:plus'" size="1rem" />
+            {{ tab.label }}
+          </NuxtLink>
+        </span>
       </nav>
 
       <main class="aw-content flex-1 overflow-y-auto focus:outline-none bg-gray-50">

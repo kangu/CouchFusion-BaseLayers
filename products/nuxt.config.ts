@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-// Products layer: a WooCommerce-style product catalog in the admin (no storefront yet).
+// Products layer: a WooCommerce-style product catalog and orders in the admin (no storefront yet).
 // The consuming app also extends `database`, `auth` and `admin_workspace`.
 export default defineNuxtConfig({
   alias: {
@@ -25,15 +25,30 @@ export default defineNuxtConfig({
 
   appConfig: {
     adminWorkspace: {
+      // Sidebar group "Shop": Products and Orders, each one link with its pages as tabs; the
+      // "Add …" pages show as a coloured button at the end of the tab bar (tab: "action").
       sections: [
         {
           id: "products",
           title: "Products",
+          group: "Shop",
+          fold: true,
           requiresRoles: ["admin"],
           items: [
             { label: "All products", route: "/admin/products", icon: "mdi:package-variant-closed", requiresRoles: ["admin"] },
-            { label: "Add new product", route: "/admin/products/new", icon: "mdi:plus-box-outline", requiresRoles: ["admin"] },
+            { label: "Add new product", route: "/admin/products/new", icon: "mdi:plus", tab: "action", requiresRoles: ["admin"] },
             { label: "Categories", route: "/admin/products/categories", icon: "mdi:file-tree-outline", requiresRoles: ["admin"] },
+          ],
+        },
+        {
+          id: "products-orders",
+          title: "Orders",
+          group: "Shop",
+          fold: true,
+          requiresRoles: ["admin"],
+          items: [
+            { label: "All orders", route: "/admin/products/orders", icon: "mdi:receipt-text-outline", requiresRoles: ["admin"] },
+            { label: "Add order", route: "/admin/products/orders/new", icon: "mdi:plus", tab: "action", requiresRoles: ["admin"] },
           ],
         },
       ],

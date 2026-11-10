@@ -20,7 +20,7 @@ export const saveProductFromBody = async (
   if (existing && rev !== existing._rev) {
     throw createError({
       statusCode: 409,
-      statusMessage: "Someone else saved this product in the meantime. Reload the page to see their changes.",
+      statusMessage: "This product changed since you opened it (another admin, or an order that moved its stock). Reload the page to see the latest version.",
     });
   }
 

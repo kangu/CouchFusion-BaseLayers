@@ -25,9 +25,25 @@ const activeTooltip = ref<{
 
 const route = useRoute();
 
-/** True when the current path sits under one of the item's folded routes. */
-const isFoldedActive = (item: { activeRoutes?: string[] }) =>
-  Boolean(item.activeRoutes?.some((path) => route.path === path || route.path.startsWith(`${path}/`)));
+/** Length of the item's longest folded route that the current path sits under (0: none). */
+const foldedMatchLength = (item: { activeRoutes?: string[] }) =>
+  Math.max(
+    0,
+    ...(item.activeRoutes ?? [])
+      .filter((path) => route.path === path || route.path.startsWith(`${path}/`))
+      .map((path) => path.length),
+  );
+
+/** Longest folded match in the whole sidebar, so /admin/products/orders lights Orders, not Products. */
+const bestFoldedMatch = computed(() =>
+  Math.max(0, ...props.sections.flatMap((section) => section.items).map(foldedMatchLength)),
+);
+
+/** True when this folded item owns the current path (its routes match it most closely). */
+const isFoldedActive = (item: { activeRoutes?: string[] }) => {
+  const length = foldedMatchLength(item);
+  return length > 0 && length === bestFoldedMatch.value;
+};
 
 const handleNavigate = () => {
   emit("navigate");

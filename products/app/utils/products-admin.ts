@@ -33,3 +33,31 @@ export const formatProductDate = (value?: string | null) => {
   const time = value ? Date.parse(value) : Number.NaN;
   return Number.isNaN(time) ? "—" : dateFormat.format(time);
 };
+
+/**
+ * useFetch `getCachedData` for admin pages: reuse the server-rendered data on first load only,
+ * and fetch again on every navigation, so stock and revisions are never stale (an order may
+ * have changed a product since the page was last opened).
+ */
+export const freshProductsData = (key: string, nuxtApp: { isHydrating?: boolean; payload: { data: Record<string, unknown> } }) =>
+  nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined;
+
+/** Icon (Iconify name) for each order status, used on badges and on the buttons that move to it. */
+export const ORDER_STATUS_ICONS: Record<string, string> = {
+  pending: "mdi:clock-outline",
+  processing: "mdi:progress-check",
+  "on-hold": "mdi:pause-circle-outline",
+  completed: "mdi:check-circle-outline",
+  cancelled: "mdi:close-circle-outline",
+  refunded: "mdi:cash-refund",
+};
+
+/** Icon for the button that moves an order to `to` (paying differs from resuming). */
+export const transitionIcon = (from: string, to: string) =>
+  to === "processing" && from === "pending"
+    ? "mdi:cash-check"
+    : to === "processing" && from === "on-hold"
+      ? "mdi:play-circle-outline"
+      : to === "pending" || (to === "processing" && from === "completed")
+        ? "mdi:restore"
+        : ORDER_STATUS_ICONS[to] ?? "mdi:circle-outline";

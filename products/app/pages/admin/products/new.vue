@@ -4,14 +4,14 @@ import { ref } from "vue";
 import { emptyProduct, type ProductCategory, type ProductErrors } from "#products/utils/product";
 import ProductsAdminPage from "../../../components/products/ProductsAdminPage.vue";
 import ProductsEditor from "../../../components/products/ProductsEditor.vue";
-import { readProductsApiError } from "../../../utils/products-admin";
+import { readProductsApiError, freshProductsData } from "../../../utils/products-admin";
 
 definePageMeta({ layout: "admin-workspace", middleware: ["auth", "role-auth"], authAllowedRoles: ["admin"] });
 useHead({ title: "Add new product" });
 
 const { data: categoryData } = await useFetch<{ categories: Array<ProductCategory & { depth: number }> }>(
   "/api/admin/products/categories",
-  { key: "products-admin-categories" },
+  { getCachedData: freshProductsData, key: "products-admin-categories" },
 );
 
 const product = ref(emptyProduct());

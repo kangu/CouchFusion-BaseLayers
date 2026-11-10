@@ -3,6 +3,11 @@
 // an optional notice, then the page. Holds the shared admin styles (unscoped, under .pa).
 defineProps<{
   title: string;
+  /**
+   * The admin shell's header already shows this title and the tab bar holds the page's main
+   * action (ledger theme), so the title row is hidden there; other shells still show it.
+   */
+  titleInShell?: boolean;
   notice?: { type: "success" | "error"; message: string } | null;
 }>();
 defineEmits<{ (event: "dismiss"): void }>();
@@ -10,7 +15,7 @@ defineEmits<{ (event: "dismiss"): void }>();
 
 <template>
   <section class="pa">
-    <header class="pa-head">
+    <header class="pa-head" :class="{ 'pa-head--shell': titleInShell }">
       <h1 class="pa-title">{{ title }}</h1>
       <slot name="actions" />
     </header>
@@ -156,6 +161,17 @@ defineEmits<{ (event: "dismiss"): void }>();
 .pa-badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
 .pa-badge--instock { background: var(--pa-good-soft); color: var(--pa-good); }
 .pa-badge--outofstock { background: var(--pa-bad-soft); color: var(--pa-bad); }
+.pa-badge--published { background: var(--pa-accent-soft); color: var(--pa-accent-text); }
+.pa-badge--draft { background: #fef0c7; color: var(--pa-warn); }
+.pa-badge--trash { background: var(--pa-sunken); color: var(--pa-muted); }
 .pa-badge--onbackorder { background: #fef0c7; color: var(--pa-warn); }
+/* Order statuses: one colour each (--tone / --tone-soft), shared by badges and status buttons. */
+.pa-tone--pending { --tone: #5d6673; --tone-soft: #eef0f3; }
+.pa-tone--processing { --tone: #067647; --tone-soft: #e3f4ea; }
+.pa-tone--on-hold { --tone: #9a5b00; --tone-soft: #fdf0d5; }
+.pa-tone--completed { --tone: #1f4fd1; --tone-soft: #e6edff; }
+.pa-tone--cancelled { --tone: #b42318; --tone-soft: #fdecea; }
+.pa-tone--refunded { --tone: #a3154f; --tone-soft: #fbe8ef; }
+.pa-status { display: inline-flex; gap: 0.3rem; align-items: center; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--tone-soft, var(--pa-sunken)); color: var(--tone, var(--pa-muted)); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 .pa-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
