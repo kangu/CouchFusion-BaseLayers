@@ -42,7 +42,7 @@ export interface CouchDBBulkDocsResponse {
   reason?: string;
 }
 
-export class CouchDBBulkDocsError extends Error {
+class CouchDBBulkDocsError extends Error {
   constructor(readonly results: CouchDBBulkDocsResponse[]) {
     const failures = results.filter((result) => result.error || result.ok === false);
     super(`CouchDB bulkDocs partial failure: ${failures
