@@ -14,7 +14,7 @@ const props = defineProps<{
     remoteLabel: string;
 }>();
 
-const emit = defineEmits<{ (event: "retry"): void }>();
+const emit = defineEmits<{ (event: "retry"): void; (event: "resolve", id: string): void }>();
 
 type ListKey = "newDocs" | "updated" | "deleted" | "conflicts" | "designDocs" | "existingConflicts";
 const activeList = ref<ListKey>("newDocs");
@@ -33,7 +33,7 @@ const tiles = computed(() => {
         { key: "new", label: "New", hint: "copied over", value: counts.newDocs, tone: counts.newDocs ? "signal" : "quiet" },
         { key: "updated", label: "Updated", hint: "clean fast-forward", value: counts.updated, tone: counts.updated ? "signal" : "quiet" },
         { key: "deleted", label: "Deleted", hint: "deletions copied", value: counts.deleted, tone: counts.deleted ? "warn" : "quiet" },
-        { key: "conflicts", label: "Conflicts", hint: "diverged on both", value: counts.conflicts, tone: counts.conflicts ? "bad" : "quiet" },
+        { key: "conflicts", label: "Forecast conflicts", hint: "diverged on both", value: counts.conflicts, tone: counts.conflicts ? "bad" : "quiet" },
         { key: "same", label: "Unchanged", hint: "already there", value: counts.identical + counts.targetAhead, tone: "quiet" },
         { key: "untouched", label: "Untouched", hint: `only on ${targetName.value.toLowerCase()}`, value: counts.targetOnly, tone: "quiet" },
     ] as const;
@@ -46,7 +46,7 @@ const lists = computed(() => {
         { key: "newDocs", label: "New", total: docs.newDocs.total },
         { key: "updated", label: "Updated", total: docs.updated.total },
         { key: "deleted", label: "Deleted", total: docs.deleted.total },
-        { key: "conflicts", label: "Conflicts", total: docs.conflicts.total },
+        { key: "conflicts", label: "Forecast conflicts", total: docs.conflicts.total },
         { key: "designDocs", label: "Design docs", total: docs.designDocs.total },
         { key: "existingConflicts", label: "Already conflicted", total: docs.existingConflicts.total },
     ];
@@ -191,7 +191,7 @@ const scanSteps = [
                     </li>
                 </ul>
                 <ul v-else class="pf-docs__list">
-                    <li v-for="id in activeIds.ids" :key="id"><code class="pf-docs__id">{{ id }}</code></li>
+                    <li v-for="id in activeIds.ids" :key="id"><code class="pf-docs__id">{{ id }}</code><button v-if="activeList === 'existingConflicts'" type="button" @click="emit('resolve', id)">Compare / resolve</button></li>
                     <li v-if="activeIds.total > activeIds.ids.length" class="pf-docs__more">
                         and {{ fmt(activeIds.total - activeIds.ids.length) }} more
                     </li>

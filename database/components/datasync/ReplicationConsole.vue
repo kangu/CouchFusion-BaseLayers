@@ -50,6 +50,7 @@ const emit = defineEmits<{
     (event: "close"): void;
     (event: "confirm"): void;
     (event: "rerun"): void;
+    (event: "resolve", id: string): void;
 }>();
 
 const dialogRef = ref<HTMLDialogElement | null>(null);
@@ -269,6 +270,7 @@ const onDialogClick = (event: MouseEvent) => {
                         :direction="direction"
                         :remote-label="remoteLabel"
                         @retry="emit('rerun')"
+                        @resolve="emit('resolve', $event)"
                     />
                     <LiveTelemetry v-else-if="telemetry && view" :telemetry="telemetry" :view="view" />
                 </section>

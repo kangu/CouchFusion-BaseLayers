@@ -465,6 +465,9 @@ onMounted(async () => {
               </div>
             </div>
 
+            <!-- Optional page-owned action, centered independently of the title/profile widths. -->
+            <div id="aw-header-center" class="aw-header-center" />
+
             <div class="absolute inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
               <div
                 id="aw-header-actions"
@@ -669,5 +672,13 @@ onMounted(async () => {
 
 .aw-sidebar-collapse-toggle:active {
   transform: translate(50%, -50%) scale(0.9);
+}
+</style>
+
+<style scoped>
+.aw-header-center { position: absolute; inset-inline-start: 50%; top: 50%; transform: translate(-50%, -50%); }
+.aw-header-center:empty { display: none; }
+@media (max-width: 639px) {
+  .aw-header-center { inset-inline-start: auto; inset-inline-end: 3.5rem; transform: translateY(-50%); }
 }
 </style>
