@@ -171,6 +171,10 @@ storefront renders them.
 
 ## Admin API
 
+See the [admin route catalog](admin-route-catalog.md) for page/API integration details,
+proxy prefixes and a Caddy deployment example. The [public shop contract](public-shop-api.md)
+is separate and does not expose the admin endpoints.
+
 All routes answer 404 unless the request carries an admin session.
 
 | Method and path | Does |
@@ -203,3 +207,34 @@ Public API, checkout and storefront components; refunds of part of an order, cou
 emails to customers; global attributes, a tags page, linked products,
 scheduled sales, tax and shipping classes, downloadable / virtual products, CSV import/export,
 a shop-manager role.
+
+## Planned payments and courses
+
+The [payments and course-fulfillment design](superpowers/specs/2026-11-14-products-payments-design.md)
+separates payment providers into an independent payments layer. Products retains checkout,
+orders and fulfillment; a future courses layer handles learning content and enrollment.
+See [commerce terminology](../GLOSSARY.md). This architecture is not implemented yet.
+
+## Course checkout integration (sandbox)
+
+`server/utils/products-checkout.ts` owns immutable, server-priced course checkouts. They use
+`products_checkout` documents with `checkout:` IDs in the products database, separate from
+editable legacy orders so a captured purchase cannot be repriced by an admin order save.
+The consumer supplies pricing and fulfillment hooks; the payments layer handles financial state.
+Paleologu-com supplies the course bridge. These checkout documents are not yet listed in the
+legacy Orders ledger. See `docs/implementation_results/2026-11-14-netopia-happy-path.md`.
+
+## SmartBill invoices
+
+`server/utils/products-smartbill.ts` implements V1 invoice creation, account series/tax lookup
+and PDF retrieval. `server/utils/products-invoices.ts` stores one durable invoice job inside
+its immutable checkout (no extra product document kind). A revision claim protects issuance;
+timeouts/ambiguous responses require manual SmartBill reconciliation. Customer summaries hide
+drafts and edit links. The paleologu-com app adds the admin Orders → Invoices tab and PDF proxy.
+See the consumer's `docs/smartbill.md` for setup and known limits.
+
+Manual invoices use `products_manual_invoice` documents (same private store, `checkout:` IDs
+for the shared invoice ledger). They represent independent financial drafts, not purchases:
+no payment, stock or enrollment is fabricated. Admin creation/editing uses revisions; explicit
+submission freezes the request and the normal CAS issuance worker sends it once. This separate
+kind is necessary for invoices without a checkout. The customer checkout APIs cannot access them.

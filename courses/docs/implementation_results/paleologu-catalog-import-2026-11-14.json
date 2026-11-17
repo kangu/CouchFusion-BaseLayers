@@ -1,0 +1,686 @@
+{
+  "importedAt": "2026-11-14T16:39:07.017Z",
+  "target": "paleologu-com-courses",
+  "sourceRoot": "https://paleologu.com",
+  "sourcePages": [
+    "/lectori",
+    "/cursuri/intelepciune",
+    "/cursuri/intelectuali",
+    "/cursuri/profesionisti",
+    "/cursuri/noi"
+  ],
+  "policy": "Creates only missing instructors and courses. Existing records are left untouched. No offerings, sessions, prices, enrollments, or payment data are imported. Instructor biographies and course descriptions use public metadata summaries; no lesson content is copied.",
+  "counts": {
+    "instructorsCreated": 59,
+    "instructorsSkippedThisRun": 59,
+    "coursesCreated": 19,
+    "coursesSkippedThisRun": 19,
+    "instructorsPersisted": 59,
+    "coursesPersisted": 19
+  },
+  "instructors": [
+    {
+      "name": "Theodor Paleologu",
+      "id": "490ce1d4-703f-436a-9db3-17f4c151a11b",
+      "sourceUrl": "https://paleologu.com/lectori/theodor-paleologu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Răzvan Ioan",
+      "id": "c8fda424-16e5-477d-9245-e848e65b468b",
+      "sourceUrl": "https://paleologu.com/lectori/razvan-ioan",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Joshua Pandele",
+      "id": "75ab11de-5cb4-4891-a66a-e68b176eb915",
+      "sourceUrl": "https://paleologu.com/lectori/joshua-pandele",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Sînziana Ravini",
+      "id": "48eea5a0-5ac6-4695-8716-3f74967bd003",
+      "sourceUrl": "https://paleologu.com/lectori/sinziana-ravini",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Gabriel Mursa",
+      "id": "dfaff415-4610-47e8-af11-a4da40982007",
+      "sourceUrl": "https://paleologu.com/lectori/gabriel-mursa",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Laura Maftei",
+      "id": "98915379-22ef-4e23-aa83-ccb3ceb76932",
+      "sourceUrl": "https://paleologu.com/lectori/laura-maftei",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Radu Anghel",
+      "id": "0660905a-3258-4a62-ac0f-5cf206290208",
+      "sourceUrl": "https://paleologu.com/lectori/radu-anghel",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Elena Ciocoiu",
+      "id": "6a29a752-0fcc-4402-a372-c400bbffa061",
+      "sourceUrl": "https://paleologu.com/lectori/elena-ciocoiu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Nicolae Drăgușin",
+      "id": "9dc447c6-aa38-4175-ac98-6dbd925c4786",
+      "sourceUrl": "https://paleologu.com/lectori/nicolae-dragusin",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Georgiana Iacob",
+      "id": "9f948f27-6300-4d5a-98f0-e8bd1a1b2f18",
+      "sourceUrl": "https://paleologu.com/lectori/georgiana-iacob",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Denis Măluțan",
+      "id": "4806ac3a-3d05-4e40-91c0-f91d09037058",
+      "sourceUrl": "https://paleologu.com/lectori/denis-malutan",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Vlad Niculescu-Dincă",
+      "id": "6016955e-67a1-4f3d-9494-5f2e885eea7a",
+      "sourceUrl": "https://paleologu.com/lectori/vlad-niculescu-dinca",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Marius Streinu",
+      "id": "ed47c462-13f5-4199-8e62-770b3247466e",
+      "sourceUrl": "https://paleologu.com/lectori/marius-streinu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Isabela Grigoraș",
+      "id": "0a577db9-f329-4d18-b437-1dbc913cd8b8",
+      "sourceUrl": "https://paleologu.com/lectori/isabela-grigoras",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Armand Goșu",
+      "id": "1884b63b-01fa-4e90-895a-b301ab663e05",
+      "sourceUrl": "https://paleologu.com/lectori/armand-gosu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Bogdan Tătaru-Cazaban",
+      "id": "a6b98457-94dd-4e9f-8b57-0bd55e5b3f4e",
+      "sourceUrl": "https://paleologu.com/lectori/bogdan-tataru-cazaban",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Raluca Rădulescu",
+      "id": "3a409b73-f776-4b56-92d2-25cd1fac1f7e",
+      "sourceUrl": "https://paleologu.com/lectori/raluca-radulescu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Cristian Preda",
+      "id": "0c9f106b-39e7-4bbc-8a0a-16d4e47ac968",
+      "sourceUrl": "https://paleologu.com/lectori/cristian-preda",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Cristian Manolachi",
+      "id": "bcde394c-438a-456f-93c5-b98e1201cd95",
+      "sourceUrl": "https://paleologu.com/lectori/cristian-manolachi",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Andrei Dălălău",
+      "id": "c44cd080-49dc-4554-a971-43111ff51858",
+      "sourceUrl": "https://paleologu.com/lectori/andrei-dalalau",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Ioana Constantin-Bercean",
+      "id": "6e5fc593-d08a-4544-8384-a82c85662668",
+      "sourceUrl": "https://paleologu.com/lectori/ioana-constantin-bercean",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Adriana Onețiu",
+      "id": "a74e7242-e113-4995-a4df-a8821789c7e7",
+      "sourceUrl": "https://paleologu.com/lectori/adriana-onetiu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Mihnea Măruță",
+      "id": "a0b57a9e-2b8f-4bdb-93a9-b4b96d4c47f7",
+      "sourceUrl": "https://paleologu.com/lectori/mihnea-maruta",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Corneliu Bjola",
+      "id": "426ed659-75c4-4861-97c8-d95738929628",
+      "sourceUrl": "https://paleologu.com/lectori/corneliu-bjola",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Speranța Munteanu",
+      "id": "3585145d-914b-4a92-a100-3a0dc3e5c646",
+      "sourceUrl": "https://paleologu.com/lectori/speranta-munteanu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Alexandra Dolea",
+      "id": "da27974b-ca42-47d4-a1bc-d3a0d06f803b",
+      "sourceUrl": "https://paleologu.com/lectori/alexandra-dolea",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Alec Bălășescu",
+      "id": "dfdfd4a4-29db-4041-b6ef-3f5c8e315d05",
+      "sourceUrl": "https://paleologu.com/lectori/alec-balasescu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Cosmin Popa",
+      "id": "6a95050c-4915-4706-a556-5f0ec2bfac67",
+      "sourceUrl": "https://paleologu.com/lectori/cosmin-popa",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Adrian Papahagi",
+      "id": "995e36d1-57d5-4769-9ce8-cdb147327240",
+      "sourceUrl": "https://paleologu.com/lectori/adrian-papahagi",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Ioana Beldiman",
+      "id": "3f78a315-773d-418f-b0db-61ede7136fae",
+      "sourceUrl": "https://paleologu.com/lectori/ioana-beldiman",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Ioan Stanomir",
+      "id": "de27fb30-ae16-4efb-ad0b-24233021e8a6",
+      "sourceUrl": "https://paleologu.com/lectori/ioan-stanomir",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Cătălina Popescu",
+      "id": "26caca8b-20d2-4039-8779-a19d5f399e5e",
+      "sourceUrl": "https://paleologu.com/lectori/catalina-popescu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Florin Deleanu",
+      "id": "d72ff62b-ae4f-4758-b245-9455a54f2854",
+      "sourceUrl": "https://paleologu.com/lectori/florin-deleanu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Daniel Spânu",
+      "id": "0afbf049-5187-4df8-8b86-26d72f5b1e4f",
+      "sourceUrl": "https://paleologu.com/lectori/daniel-spanu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Andreas Umland",
+      "id": "f5bd7ba8-2ff4-49ad-a8a4-d3ccd42b5626",
+      "sourceUrl": "https://paleologu.com/lectori/andreas-umland",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Dragoș Calma",
+      "id": "e2241e3c-18be-4598-a11a-e2899c50eb3e",
+      "sourceUrl": "https://paleologu.com/lectori/dragos-calma",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Silvia-Alexandra Ștefan",
+      "id": "8f89c454-2109-418a-bb9b-ee97236873a8",
+      "sourceUrl": "https://paleologu.com/lectori/silvia-alexandra-stefan",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Mirel Bănică",
+      "id": "aae49a13-ba9e-4576-801b-1d653244e2b9",
+      "sourceUrl": "https://paleologu.com/lectori/mirel-banica",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Dragoș Radu",
+      "id": "baa46581-d77d-42e4-8a9f-6a84ae190848",
+      "sourceUrl": "https://paleologu.com/lectori/dragos-radu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Mihaela Timuș",
+      "id": "38cd9360-285c-4ee0-ad3f-35a079da813f",
+      "sourceUrl": "https://paleologu.com/lectori/mihaela-timus",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Alin Suciu",
+      "id": "280fb6d3-aac9-4c5f-8438-f6d084489760",
+      "sourceUrl": "https://paleologu.com/lectori/alin-suciu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Benedict Vesa",
+      "id": "e0cbb493-2c5b-4067-bbc3-6284cf4c693d",
+      "sourceUrl": "https://paleologu.com/lectori/benedict-vesa",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Șerban Filip Cioculescu",
+      "id": "35945805-d468-43ca-9ec0-309faec5be6f",
+      "sourceUrl": "https://paleologu.com/lectori/serban-filip-cioculescu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Sever Voinescu",
+      "id": "916c7c6e-d62f-4347-9477-730f5360fd59",
+      "sourceUrl": "https://paleologu.com/lectori/sever-voinescu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Petre Guran",
+      "id": "574ad6db-09bc-47d2-af4e-39bbe3c7340e",
+      "sourceUrl": "https://paleologu.com/lectori/petre-guran",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Anca Dan",
+      "id": "7e7ef0e3-b1c1-4286-9df1-2ac2621dc700",
+      "sourceUrl": "https://paleologu.com/lectori/anca-dan",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Aurelian Crăiuţu",
+      "id": "b2f0c201-18c4-43c7-a5eb-b27a14d852fc",
+      "sourceUrl": "https://paleologu.com/lectori/aurelian-craiutu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Octav Eugen Popa",
+      "id": "a5217b6d-7337-4f1a-9ca5-ecf52bad7894",
+      "sourceUrl": "https://paleologu.com/lectori/octav-eugen-popa",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Sorin Ioniță",
+      "id": "e5fc5337-938a-4b4e-9430-543ba1b8d1d8",
+      "sourceUrl": "https://paleologu.com/lectori/sorin-ionita",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Teodor Baconschi",
+      "id": "b7a2e78f-257a-466f-9364-72e73a9456f8",
+      "sourceUrl": "https://paleologu.com/lectori/teodor-baconschi",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Irina Ioniță",
+      "id": "17e03823-4f55-4230-a8b0-de868c931acf",
+      "sourceUrl": "https://paleologu.com/lectori/irina-ionita",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Cătălin Avramescu",
+      "id": "696aadc9-9485-4670-aff5-02f210eaadef",
+      "sourceUrl": "https://paleologu.com/lectori/catalin-avramescu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Alin Fumurescu (in memoriam)",
+      "id": "3a97de99-0ec1-4152-adca-8f2b7f77735a",
+      "sourceUrl": "https://paleologu.com/lectori/alin-fumurescu-in-memoriam",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Alex Urzicana",
+      "id": "940644eb-de7f-4fe3-9c32-2f11c7bf1fa0",
+      "sourceUrl": "https://paleologu.com/lectori/alex-urzicana",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Ileana Negruțiu",
+      "id": "4385e98d-aaf7-4a63-8889-2881411abb85",
+      "sourceUrl": "https://paleologu.com/lectori/ileana-negrutiu",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Ioana Prândurel",
+      "id": "733bd43b-ef12-4792-9207-5ed7df664d18",
+      "sourceUrl": "https://paleologu.com/lectori/ioana-prandurel",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Radu Bumbăcea",
+      "id": "75218ba9-9459-4e68-82e8-89dc75e869ab",
+      "sourceUrl": "https://paleologu.com/lectori/radu-bumbacea",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Cristian Ilie",
+      "id": "3a6b9cd1-338a-493d-9136-830308152201",
+      "sourceUrl": "https://paleologu.com/lectori/cristi-ilie",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    },
+    {
+      "name": "Radu Preda",
+      "id": "cadcaa09-871d-4982-934f-d070116508f1",
+      "sourceUrl": "https://paleologu.com/lectori/radu-preda",
+      "action": "created",
+      "lastAction": "skipped-existing"
+    }
+  ],
+  "courses": [
+    {
+      "title": "Cum arată lumea pentru Platon? Cosmos, polis și catastrofă",
+      "slug": "cum-arata-lumea-pentru-platon-cosmos-polis-si-catastrofa",
+      "id": "cum-arata-lumea-pentru-platon-cosmos-polis-si-catastrofa",
+      "sourceUrl": "https://paleologu.com/curs/cum-arata-lumea-pentru-platon-cosmos-polis-si-catastrofa-curs-filozofie-casa-paleologu-razvan-ioan-theodor-paleologu-introducere",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "490ce1d4-703f-436a-9db3-17f4c151a11b",
+        "c8fda424-16e5-477d-9245-e848e65b468b"
+      ],
+      "instructors": [
+        "Theodor Paleologu",
+        "Răzvan Ioan"
+      ]
+    },
+    {
+      "title": "Umorul în vremuri de războaie culturale",
+      "slug": "umorul-in-vremuri-de-razboaie-culturale",
+      "id": "umorul-in-vremuri-de-razboaie-culturale",
+      "sourceUrl": "https://paleologu.com/curs/umorul-in-vremuri-de-razboaie-culturale-curs-psihanaliza-casa-paleologu-sinziana-ravini-psihologie-cultura-",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "48eea5a0-5ac6-4695-8716-3f74967bd003"
+      ],
+      "instructors": [
+        "Sînziana Ravini"
+      ]
+    },
+    {
+      "title": "Marcus Aurelius: Keep calm and carry on",
+      "slug": "marcus-aurelius-keep-calm-and-carry-on",
+      "id": "marcus-aurelius-keep-calm-and-carry-on",
+      "sourceUrl": "https://paleologu.com/curs/marcus-aurelius-meditatii-curs-filozofie-casa-paleologu-theodor-paleologu-stoicism",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "490ce1d4-703f-436a-9db3-17f4c151a11b"
+      ],
+      "instructors": [
+        "Theodor Paleologu"
+      ]
+    },
+    {
+      "title": "Lecția de economie: cererea, oferta și piața",
+      "slug": "lectia-de-economie-cererea-oferta-si-piata",
+      "id": "lectia-de-economie-cererea-oferta-si-piata",
+      "sourceUrl": "https://paleologu.com/curs/lectia-de-economie-4-cererea-oferta-si-piata-gabriel-mursa-istoria-economiei",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "dfaff415-4610-47e8-af11-a4da40982007"
+      ],
+      "instructors": [
+        "Gabriel Mursa"
+      ]
+    },
+    {
+      "title": "Retorica la zi",
+      "slug": "retorica-la-zi",
+      "id": "retorica-la-zi",
+      "sourceUrl": "https://paleologu.com/curs/retorica-la-zi-curs-online-casa-paleologu-theodor-paleologu-analiza-discurs-contemporan-public-speaking-comunicare",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "490ce1d4-703f-436a-9db3-17f4c151a11b"
+      ],
+      "instructors": [
+        "Theodor Paleologu"
+      ]
+    },
+    {
+      "title": "Călătorie studioasă în Barcelona",
+      "slug": "calatorie-studioasa-in-barcelona",
+      "id": "calatorie-studioasa-in-barcelona",
+      "sourceUrl": "https://paleologu.com/curs/calatorie-studioasa-in-barcelona-razvan-ioan-theodor-paleologu",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "490ce1d4-703f-436a-9db3-17f4c151a11b",
+        "c8fda424-16e5-477d-9245-e848e65b468b"
+      ],
+      "instructors": [
+        "Theodor Paleologu",
+        "Răzvan Ioan"
+      ]
+    },
+    {
+      "title": "Întruparea Adevărului: Dumnezeu și condiția umană",
+      "slug": "intruparea-adevarului-dumnezeu-si-conditia-umana",
+      "id": "intruparea-adevarului-dumnezeu-si-conditia-umana",
+      "sourceUrl": "https://paleologu.com/curs/ntruparea-adevarului-dumnezeu-si-conditia-umana-curs-casa-paleologu-radu-preda",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "cadcaa09-871d-4982-934f-d070116508f1"
+      ],
+      "instructors": [
+        "Radu Preda"
+      ]
+    },
+    {
+      "title": "Cum se apără democrația?",
+      "slug": "cum-se-apara-democratia",
+      "id": "cum-se-apara-democratia",
+      "sourceUrl": "https://paleologu.com/curs/cum-se-apara-democratia-curs-casa-paleolgou-nicolae-dragusin-studii-politice",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "9dc447c6-aa38-4175-ac98-6dbd925c4786"
+      ],
+      "instructors": [
+        "Nicolae Drăgușin"
+      ]
+    },
+    {
+      "title": "Platon: cum devii filozof?",
+      "slug": "platon-cum-devii-filozof",
+      "id": "platon-cum-devii-filozof",
+      "sourceUrl": "https://paleologu.com/curs/platon-cum-devii-filozof-curs-casa-paleologu-razvan-ioan-theodor-paleologu-filozofie-antichitate",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "490ce1d4-703f-436a-9db3-17f4c151a11b",
+        "c8fda424-16e5-477d-9245-e848e65b468b"
+      ],
+      "instructors": [
+        "Theodor Paleologu",
+        "Răzvan Ioan"
+      ]
+    },
+    {
+      "title": "Spărgătorul de nuci: de la basm la baletul de Crăciun",
+      "slug": "spargatorul-de-nuci-de-la-basm-la-baletul-de-craciun",
+      "id": "spargatorul-de-nuci-de-la-basm-la-baletul-de-craciun",
+      "sourceUrl": "https://paleologu.com/curs/spargatorul-de-nuci-de-la-basm-la-baletul-de-craciun-curs-casa-paleologu-salon-georgiana-iacob-istoria-culturii",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "9f948f27-6300-4d5a-98f0-e8bd1a1b2f18"
+      ],
+      "instructors": [
+        "Georgiana Iacob"
+      ]
+    },
+    {
+      "title": "Crăciunul: de la Mithra la Cristos",
+      "slug": "craciunul-de-la-mithra-la-cristos",
+      "id": "craciunul-de-la-mithra-la-cristos",
+      "sourceUrl": "https://paleologu.com/curs/craciun-mithra-cristos-curs-online-theodor-paleologu-webinar-live-data-nasterii",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "490ce1d4-703f-436a-9db3-17f4c151a11b"
+      ],
+      "instructors": [
+        "Theodor Paleologu"
+      ]
+    },
+    {
+      "title": "Filozofi pe înțelesul tuturor: Augustin",
+      "slug": "filozofi-pe-intelesul-tuturor-augustin",
+      "id": "filozofi-pe-intelesul-tuturor-augustin",
+      "sourceUrl": "https://paleologu.com/curs/filozofi-pe-intelesul-tuturor-augustin-filozofie-antica-introducere",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [],
+      "instructors": []
+    },
+    {
+      "title": "Revelion studios la Napoli și Pompei",
+      "slug": "revelion-studios-la-napoli-si-pompei",
+      "id": "revelion-studios-la-napoli-si-pompei",
+      "sourceUrl": "https://paleologu.com/curs/revelion-studios-la-napoli-si-pompei-2026-2027",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [],
+      "instructors": []
+    },
+    {
+      "title": "Weekend studios la Cincșor: În oglinda Antichității",
+      "slug": "weekend-studios-la-cincsor-in-oglinda-antichitatii",
+      "id": "weekend-studios-la-cincsor-in-oglinda-antichitatii",
+      "sourceUrl": "https://paleologu.com/curs/weekend-studios-la-cincsor-cautam-tema",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [],
+      "instructors": []
+    },
+    {
+      "title": "Călătorie de studiu în Creta",
+      "slug": "calatorie-de-studiu-in-creta",
+      "id": "calatorie-de-studiu-in-creta",
+      "sourceUrl": "https://paleologu.com/curs/calatorie-de-studiu-in-creta",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [],
+      "instructors": []
+    },
+    {
+      "title": "De la artă la desen animat: ce l-a inspirat pe Walt Disney? Curs pentru copii",
+      "slug": "de-la-arta-la-desen-animat-ce-l-a-inspirat-pe-walt-disney-curs-pentru-copii",
+      "id": "de-la-arta-la-desen-animat-ce-l-a-inspirat-pe-walt-disney-curs-pentru-copii",
+      "sourceUrl": "https://paleologu.com/curs/de-la-arta-la-desen-animat-walt-disney-inspiratie-curs-pentru-copii-istoria-artei-alba-ca-zapada-pinocchio-bambi-cenusareasa-cartea-junglei-frumoasa-si-bestia-elena-ciocoiu-casa-paleologu",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "6a29a752-0fcc-4402-a372-c400bbffa061"
+      ],
+      "instructors": [
+        "Elena Ciocoiu"
+      ]
+    },
+    {
+      "title": "Curs pentru copii: ce serbăm de Crăciun?",
+      "slug": "curs-pentru-copii-ce-serbam-de-craciun",
+      "id": "curs-pentru-copii-ce-serbam-de-craciun",
+      "sourceUrl": "https://paleologu.com/curs/curs-pentru-copii-decembrie-religie-ortodox-catolic-protestant-evanghelie-nasterea-domnului-craciun-sarbatoare-casa-paleologu-joshua-pandele-pictura-arta-istoria-artei",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [
+        "75ab11de-5cb4-4891-a66a-e68b176eb915"
+      ],
+      "instructors": [
+        "Joshua Pandele"
+      ]
+    },
+    {
+      "title": "Cum creștem lideri români? Program de leadership pentru adolescenți (sesiunea ianuarie-aprilie 2027)",
+      "slug": "cum-crestem-lideri-romani-program-de-leadership-pentru-adolescenti-sesiunea-ianuarie-aprilie-2027",
+      "id": "cum-crestem-lideri-romani-program-de-leadership-pentru-adolescenti-sesiunea-ianuarie-aprilie-2027",
+      "sourceUrl": "https://paleologu.com/curs/cum-crestem-lider-leadership-adolescenti-mentorare-educatie-paideia-retorica-gandire-critica-ianuarie-aprilie",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [],
+      "instructors": []
+    },
+    {
+      "title": "Călătorie de studiu în Roma fascistă și imperială",
+      "slug": "calatorie-de-studiu-in-roma-fascista-si-imperiala",
+      "id": "calatorie-de-studiu-in-roma-fascista-si-imperiala",
+      "sourceUrl": "https://paleologu.com/curs/calatorie-de-studiu-in-roma-fascista",
+      "action": "created",
+      "lastAction": "skipped-existing",
+      "instructorIds": [],
+      "instructors": []
+    }
+  ]
+}

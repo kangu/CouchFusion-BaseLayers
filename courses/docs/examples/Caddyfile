@@ -1,0 +1,28 @@
+# Example only. Run the Nuxt server on loopback; do not expose its port.
+# Set NUXT_COURSES_ALLOWED_ORIGINS to both exact HTTPS origins.
+courses.example.com {
+    @admin path /admin /admin/* /api/admin /api/admin/*
+    handle @admin {
+        respond 404
+    }
+    # Inherited layers include administrative APIs outside /api/admin.
+    # Explicitly allow only the course and authentication interfaces publicly.
+    @privateApi {
+        path /api /api/*
+        not path /api/courses/v1/* /api/login /api/login-with-password /api/login-verify /api/logout /api/proof-of-work/challenge /api/auth/nostr/challenge /api/auth/nostr/verify
+    }
+    handle @privateApi {
+        respond 404
+    }
+    handle {
+        reverse_proxy 127.0.0.1:4130
+    }
+}
+
+# Cloudflare Tunnel targets this loopback-only listener.
+# Protect the ENTIRE admin hostname with Cloudflare Access, including login/assets.
+# Cloudflare Tunnel alone does not supply user access control.
+http://:8081 {
+    bind 127.0.0.1
+    reverse_proxy 127.0.0.1:4130
+}

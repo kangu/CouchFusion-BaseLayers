@@ -1,0 +1,25 @@
+# Example only: replace domains/ports for the consuming project.
+shop.example.com {
+	@admin path /admin /admin/* /api/admin /api/admin/*
+	handle @admin {
+		respond 404
+	}
+
+	# Optional ImageKit dependency is outside the admin namespace today.
+	@uploads path /api/imagekit/upload /api/imagekit/upload/*
+	handle @uploads {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
+
+# cloudflared on this machine targets http://127.0.0.1:8081.
+# Apply Cloudflare Access to the ENTIRE admin hostname, including login and assets.
+# Never publish this listener or the Nuxt upstream through a public port mapping.
+http://:8081 {
+	bind 127.0.0.1
+	reverse_proxy 127.0.0.1:3001
+}

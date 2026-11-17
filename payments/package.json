@@ -1,0 +1,1 @@
+{"name":"@couchfusion/payments","private":true,"exports":{".":"./nuxt.config.ts"},"peerDependencies":{"nuxt":"^3.12.0 || ^4.0.0"}}
