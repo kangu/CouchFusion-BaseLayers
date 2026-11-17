@@ -1,4 +1,8 @@
 import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
+import {
+  normalizeRemoteHost,
+  REMOTE_HOST_ERROR,
+} from "#database/utils/remote-host";
 
 interface DbInfoPayload {
   host: string;
@@ -17,23 +21,6 @@ interface DbInfoResponse {
   };
   doc_count?: number;
 }
-
-const normalizeHost = (value: string): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return "";
-  }
-
-  if (trimmed.startsWith("http://")) {
-    return "";
-  }
-
-  if (trimmed.startsWith("https://")) {
-    return trimmed.replace(/\/+$/, "");
-  }
-
-  return `https://${trimmed}`.replace(/\/+$/, "");
-};
 
 const fetchDbInfo = async (
   baseUrl: string,
@@ -86,12 +73,12 @@ export default defineEventHandler(async (event) => {
   const username = typeof body.username === "string" ? body.username : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  const normalizedHost = normalizeHost(host);
+  const normalizedHost = normalizeRemoteHost(host);
 
   if (!normalizedHost) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Remote host must use https://",
+      statusMessage: REMOTE_HOST_ERROR,
     });
   }
 

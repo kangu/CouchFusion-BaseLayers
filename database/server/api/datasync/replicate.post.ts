@@ -1,4 +1,8 @@
 import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
+import {
+  normalizeRemoteHost,
+  REMOTE_HOST_ERROR,
+} from "#database/utils/remote-host";
 
 interface ReplicatePayload {
   host: string;
@@ -9,23 +13,6 @@ interface ReplicatePayload {
 }
 
 type ReplicationDirection = "down" | "up";
-
-const normalizeHost = (value: string): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return "";
-  }
-
-  if (trimmed.startsWith("http://")) {
-    return "";
-  }
-
-  if (trimmed.startsWith("https://")) {
-    return trimmed.replace(/\/+$/, "");
-  }
-
-  return `https://${trimmed}`.replace(/\/+$/, "");
-};
 
 const buildReplicatorId = (
   dbName: string,
@@ -56,12 +43,12 @@ export default defineEventHandler(async (event) => {
   const dbName = typeof body.dbName === "string" ? body.dbName : "";
   const direction: ReplicationDirection = body.direction === "up" ? "up" : "down";
 
-  const normalizedHost = normalizeHost(host);
+  const normalizedHost = normalizeRemoteHost(host);
 
   if (!normalizedHost) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Remote host must use https://",
+      statusMessage: REMOTE_HOST_ERROR,
     });
   }
 
@@ -169,6 +156,7 @@ export default defineEventHandler(async (event) => {
     return {
       id: replicatorId,
       updated: true,
+      requestedAt: new Date().toISOString(),
     };
   }
 
@@ -200,5 +188,6 @@ export default defineEventHandler(async (event) => {
   return {
     id: replicatorId,
     created: true,
+    requestedAt: new Date().toISOString(),
   };
 });

@@ -1,5 +1,15 @@
 <script setup lang="ts">
 import { useLocalStorage } from "@vueuse/core";
+import { normalizeRemoteHost } from "#database/utils/remote-host";
+import ReplicationConsole from "#database/components/datasync/ReplicationConsole.vue";
+import type { ReplicationPreviewResponse } from "#database/utils/replication-preview";
+import {
+    advanceTelemetry,
+    buildLiveView,
+    createTelemetry,
+    type ReplicationStats,
+    type ReplicationTelemetry,
+} from "#database/utils/replication-progress";
 
 interface RemoteDbsResponse {
     databases: string[];
@@ -40,6 +50,9 @@ interface ReplicationStatus {
         changes_done?: number;
         total_changes?: number;
     } | null;
+    /** Live counters (scheduler / active task), added for the replication console. */
+    stats?: ReplicationStats | null;
+    startTime?: string | null;
 }
 
 type ReplicationDirection = "down" | "up";
@@ -141,6 +154,20 @@ const compareStatusFilters = ref<CompareStatus[]>([
     "both-same-rev",
     "both-different-rev",
 ]);
+// Replication console: preflight + live view of one database/direction at a time.
+const replicationConsole = reactive({
+    open: false,
+    dbName: "",
+    direction: "down" as ReplicationDirection,
+    mode: "preflight" as "preflight" | "live",
+    previewLoading: false,
+    previewError: null as string | null,
+    preview: null as ReplicationPreviewResponse | null,
+    starting: false,
+    startError: null as string | null,
+});
+/** Live telemetry per "db:direction", kept after the console closes so it can be reopened. */
+const telemetryMap = ref<Record<string, ReplicationTelemetry>>({});
 const syncStatusMap = ref<
     Record<string, { status?: string; error?: string | null }>
 >({});
@@ -167,15 +194,8 @@ const checkedAt = computed(() =>
         : "",
 );
 const sortedDatabases = computed(() => [...databases.value].sort());
-const compareEntries = computed(() => {
-    const entries = compareResult.value?.entries ?? [];
-    const filters = compareStatusFilters.value;
-    if (!filters.length) {
-        return entries;
-    }
-
-    return entries.filter((entry) => filters.includes(entry.status));
-});
+// The server already filters by status before paginating.
+const compareEntries = computed(() => compareResult.value?.entries ?? []);
 
 // == lifecycle ==
 onMounted(() => {
@@ -213,6 +233,12 @@ watch(
     { flush: "sync" },
 );
 watch(compareSearch, () => {
+    comparePage.value = 1;
+    if (compareDialogOpen.value) {
+        void fetchCompareDocs();
+    }
+});
+watch(() => [...compareStatusFilters.value].sort().join(","), () => {
     comparePage.value = 1;
     if (compareDialogOpen.value) {
         void fetchCompareDocs();
@@ -327,9 +353,16 @@ const fetchReplicationStatus = async (
             },
         );
         replicationStatusMap.value[key] = status;
-        if (status?.state === "completed") {
+        const telemetry = telemetryMap.value[key];
+        if (telemetry) {
+            telemetryMap.value[key] = advanceTelemetry(telemetry, status, Date.now());
+        }
+        if (status?.state === "completed" && (!telemetry || telemetryMap.value[key]?.stage === "complete")) {
             stopReplicationPolling(dbName, direction);
             await refreshDbInfoForDb(dbName);
+        } else if (status?.state === "failed" && telemetryMap.value[key]?.stage === "failed") {
+            // A failed job does not recover by itself; the console offers "Run checks again".
+            stopReplicationPolling(dbName, direction);
         }
     } catch (error) {
         const message =
@@ -356,7 +389,7 @@ const startReplicationPolling = (
     fetchReplicationStatus(dbName, direction);
     replicationPollers.value[key] = setInterval(() => {
         fetchReplicationStatus(dbName, direction);
-    }, 4000);
+    }, 2500);
 };
 
 const stopReplicationPolling = (
@@ -413,21 +446,23 @@ const canReplicateUp = (dbName: string): boolean => {
     return Boolean(dbState.info.local);
 };
 
+/** Starts the replication; only called after the console's preflight was confirmed. */
 const triggerReplication = async (
     dbName: string,
     direction: ReplicationDirection,
-) => {
+    expectedWrites: number | null = null,
+): Promise<boolean> => {
     const key = buildReplicationKey(dbName, direction);
     if (!isReady.value || replicationLoadingMap.value[key]) {
-        return;
+        return false;
     }
 
     if (direction === "down" && !canReplicateDown(dbName)) {
-        return;
+        return false;
     }
 
     if (direction === "up" && !canReplicateUp(dbName)) {
-        return;
+        return false;
     }
 
     replicationLoadingMap.value[key] = true;
@@ -436,8 +471,11 @@ const triggerReplication = async (
         state: "starting",
     };
 
+    // A fresh poller for this run (an older one may still be polling a finished job).
+    stopReplicationPolling(dbName, direction);
+
     try {
-        await $fetch("/api/datasync/replicate", {
+        const started = await $fetch<{ requestedAt?: string }>("/api/datasync/replicate", {
             method: "POST",
             body: {
                 host: trimmedHost.value,
@@ -448,21 +486,111 @@ const triggerReplication = async (
             },
         });
 
+        const requestedAt = started?.requestedAt ? Date.parse(started.requestedAt) : Date.now();
+        telemetryMap.value[key] = createTelemetry({
+            dbName,
+            direction,
+            requestedAt: Number.isFinite(requestedAt) ? requestedAt : Date.now(),
+            expectedWrites,
+        });
         startReplicationPolling(dbName, direction);
+        return true;
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to start replication.";
+        const message = readConnectionError(error) || "Failed to start replication.";
         replicationStatusMap.value[key] = {
             direction,
             state: "error",
             error: message,
         };
+        replicationConsole.startError = message;
+        return false;
     } finally {
         replicationLoadingMap.value[key] = false;
     }
 };
+
+let previewRequestId = 0;
+/** Read-only analysis of what the replication would do (blockers, conflicts, counts). */
+const runReplicationPreview = async () => {
+    const requestId = ++previewRequestId;
+    replicationConsole.mode = "preflight";
+    replicationConsole.previewLoading = true;
+    replicationConsole.previewError = null;
+    replicationConsole.preview = null;
+    replicationConsole.startError = null;
+    try {
+        const preview = await $fetch<ReplicationPreviewResponse>("/api/datasync/replicate-preview", {
+            method: "POST",
+            body: {
+                host: trimmedHost.value,
+                username: username.value,
+                password: password.value,
+                dbName: replicationConsole.dbName,
+                direction: replicationConsole.direction,
+            },
+        });
+        if (requestId !== previewRequestId) return;
+        replicationConsole.preview = preview;
+    } catch (error) {
+        if (requestId !== previewRequestId) return;
+        replicationConsole.previewError = readConnectionError(error);
+    } finally {
+        if (requestId === previewRequestId) replicationConsole.previewLoading = false;
+    }
+};
+
+/**
+ * Replicate down / up: opens the console. A run that is still going shows its live view;
+ * otherwise the preflight runs first and nothing starts until the user confirms.
+ */
+const openReplicationConsole = (dbName: string, direction: ReplicationDirection) => {
+    const key = buildReplicationKey(dbName, direction);
+    replicationConsole.dbName = dbName;
+    replicationConsole.direction = direction;
+    replicationConsole.startError = null;
+    replicationConsole.open = true;
+    if (telemetryMap.value[key] && isReplicationActive(replicationStatusMap.value[key])) {
+        replicationConsole.mode = "live";
+        return;
+    }
+    void runReplicationPreview();
+};
+
+/** Reopens the live view of a run (from the table row). */
+const openLiveView = (dbName: string, direction: ReplicationDirection) => {
+    replicationConsole.dbName = dbName;
+    replicationConsole.direction = direction;
+    replicationConsole.mode = "live";
+    replicationConsole.startError = null;
+    replicationConsole.open = true;
+};
+
+const confirmReplication = async () => {
+    const { dbName, direction, preview } = replicationConsole;
+    if (!preview || preview.verdict.level === "blocked" || replicationConsole.starting) return;
+    replicationConsole.starting = true;
+    replicationConsole.startError = null;
+    const started = await triggerReplication(dbName, direction, preview.complete ? preview.counts.expectedWrites : null);
+    replicationConsole.starting = false;
+    if (started) {
+        replicationConsole.mode = "live";
+    } else if (!replicationConsole.startError) {
+        replicationConsole.startError = "The replication could not be started. Refresh the table and try again.";
+    }
+};
+
+/** Closing never stops a running replication; the table keeps showing its status. */
+const closeReplicationConsole = () => {
+    previewRequestId++;
+    replicationConsole.open = false;
+    replicationConsole.previewLoading = false;
+};
+
+const consoleTelemetry = computed(() =>
+    replicationConsole.mode === "live"
+        ? telemetryMap.value[buildReplicationKey(replicationConsole.dbName, replicationConsole.direction)] ?? null
+        : null,
+);
 
 const getReplicationProgressLabel = (
     dbName: string,
@@ -483,6 +611,15 @@ const getReplicationProgressLabel = (
         return "Not started";
     }
 
+    const telemetry = telemetryMap.value[key];
+    if (telemetry && !status.error) {
+        const view = buildLiveView(telemetry, Date.now());
+        if (view.stage === "complete") return "completed";
+        if (view.progress != null && view.stage !== "preparing") {
+            return `${Math.round(view.progress * 100)}%${view.stalled ? " (stalled)" : ""}`;
+        }
+    }
+
     if (status.task?.progress != null) {
         return `${status.task.progress}%`;
     }
@@ -497,11 +634,14 @@ const getReplicationProgressLabel = (
     return status.state || "Idle";
 };
 
+let compareRequestId = 0;
 const fetchCompareDocs = async () => {
     if (!compareDbName.value) {
         return;
     }
 
+    // Search, filter and page changes can overlap; only the latest request may update the list.
+    const requestId = ++compareRequestId;
     compareLoading.value = true;
     compareError.value = null;
 
@@ -518,19 +658,24 @@ const fetchCompareDocs = async () => {
                     page: comparePage.value,
                     pageSize: comparePageSize.value,
                     search: compareSearch.value,
+                    statuses: compareStatusFilters.value,
                 },
             },
         );
 
+        if (requestId !== compareRequestId) return;
         compareResult.value = response;
     } catch (error) {
+        if (requestId !== compareRequestId) return;
         const message =
             error instanceof Error
                 ? error.message
                 : "Failed to compare documents.";
         compareError.value = message;
     } finally {
-        compareLoading.value = false;
+        if (requestId === compareRequestId) {
+            compareLoading.value = false;
+        }
     }
 };
 
@@ -554,6 +699,8 @@ const openCompareDialog = async (dbName: string) => {
 };
 
 const closeCompareDialog = () => {
+    compareRequestId++;
+    compareLoading.value = false;
     compareDialogOpen.value = false;
     compareResult.value = null;
     compareError.value = null;
@@ -717,24 +864,20 @@ const readConnectionError = (error: unknown): string => {
 /** Checks the form; returns true when a connection can be tried. */
 const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
-    // Same rules as the server: https only, "db.example.com" means https://db.example.com.
+    // Same rules as the server (see utils/remote-host.ts): https only, except
+    // Tailscale addresses may use http://. "db.example.com" means https://db.example.com.
     let address = form.host.trim();
     if (address && !/^[a-z][a-z0-9+.-]*:\/\//i.test(address)) {
         address = `https://${address}`;
     }
     if (!address) {
         errors.host = "Enter the server address.";
+    } else if (!URL.canParse(address)) {
+        errors.host = "Enter a server address such as https://db.example.com.";
+    } else if (!normalizeRemoteHost(address)) {
+        errors.host = "The server must use https:// (http:// is only allowed for Tailscale addresses).";
     } else {
-        try {
-            const url = new URL(address);
-            if (url.protocol !== "https:") {
-                errors.host = "The server must use https://.";
-            } else {
-                form.host = address;
-            }
-        } catch {
-            errors.host = "Enter a server address such as https://db.example.com.";
-        }
+        form.host = address;
     }
     if (!form.username.trim()) errors.username = "Enter the username.";
     if (!form.password) errors.password = "Enter the password.";
@@ -756,6 +899,8 @@ const connect = async () => {
     }
     stopAllReplicationPolling();
     replicationStatusMap.value = {};
+    telemetryMap.value = {};
+    closeReplicationConsole();
     host.value = form.host.trim().replace(/\/+$/, "");
     username.value = form.username.trim();
     password.value = form.password;
@@ -766,6 +911,7 @@ const connect = async () => {
 /** Back to the form, keeping the current values to edit. */
 const changeConnection = () => {
     stopAllReplicationPolling();
+    closeReplicationConsole();
     form.host = host.value || form.host;
     form.username = username.value || form.username;
     form.password = password.value || form.password;
@@ -776,6 +922,8 @@ const changeConnection = () => {
 /** Removes the saved login from this browser and goes back to the form. */
 const forgetLogin = () => {
     stopAllReplicationPolling();
+    closeReplicationConsole();
+    telemetryMap.value = {};
     savedHost.value = "";
     savedUsername.value = "";
     savedPassword.value = "";
@@ -849,7 +997,7 @@ const getReplicationSummary = (dbName: string): string =>
                         :disabled="isConnecting"
                     />
                     <span v-if="formErrors.host" class="ds-error">{{ formErrors.host }}</span>
-                    <span v-else class="ds-hint">The CouchDB server's address; it must use https://.</span>
+                    <span v-else class="ds-hint">The CouchDB server's address; it must use https:// (http:// works for Tailscale addresses).</span>
                 </label>
 
                 <div class="ds-row">
@@ -973,7 +1121,7 @@ const getReplicationSummary = (dbName: string): string =>
                                         class="ds-btn ds-btn--small"
                                         title="Copy the remote database into this site's database"
                                         :disabled="replicationLoadingMap[buildReplicationKey(db, 'down')] || !canReplicateDown(db)"
-                                        @click="triggerReplication(db, 'down')"
+                                        @click="openReplicationConsole(db, 'down')"
                                     >
                                         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         {{ replicationLoadingMap[buildReplicationKey(db, "down")] ? "Starting…" : "Replicate down" }}
@@ -983,7 +1131,7 @@ const getReplicationSummary = (dbName: string): string =>
                                         class="ds-btn ds-btn--small"
                                         title="Copy this site's database to the remote server"
                                         :disabled="replicationLoadingMap[buildReplicationKey(db, 'up')] || !canReplicateUp(db)"
-                                        @click="triggerReplication(db, 'up')"
+                                        @click="openReplicationConsole(db, 'up')"
                                     >
                                         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5v-10M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         {{ replicationLoadingMap[buildReplicationKey(db, "up")] ? "Starting…" : "Replicate up" }}
@@ -993,6 +1141,24 @@ const getReplicationSummary = (dbName: string): string =>
                                     </button>
                                 </div>
                                 <p v-if="getReplicationSummary(db)" class="ds-muted ds-small">{{ getReplicationSummary(db) }}</p>
+                                <div v-if="telemetryMap[buildReplicationKey(db, 'down')] || telemetryMap[buildReplicationKey(db, 'up')]" class="ds-live-links">
+                                    <template v-for="direction in replicationDirections" :key="direction">
+                                        <button
+                                            v-if="telemetryMap[buildReplicationKey(db, direction)]"
+                                            type="button"
+                                            class="ds-live-link"
+                                            :class="{
+                                                'is-active': isReplicationActive(replicationStatusMap[buildReplicationKey(db, direction)]),
+                                                'is-failed': telemetryMap[buildReplicationKey(db, direction)]?.stage === 'failed',
+                                            }"
+                                            :aria-label="`Open the live view of the ${direction === 'down' ? 'down' : 'up'} replication of ${db}`"
+                                            @click="openLiveView(db, direction)"
+                                        >
+                                            <span class="ds-live-link__dot" aria-hidden="true" />
+                                            Live view {{ direction === "down" ? "↓" : "↑" }}
+                                        </button>
+                                    </template>
+                                </div>
                                 <template v-for="direction in replicationDirections" :key="direction">
                                     <p v-if="replicationStatusMap[buildReplicationKey(db, direction)]?.error" class="ds-error ds-small">
                                         {{ direction === "down" ? "Down" : "Up" }}: {{ replicationStatusMap[buildReplicationKey(db, direction)]?.error }}
@@ -1008,10 +1174,27 @@ const getReplicationSummary = (dbName: string): string =>
             </div>
         </template>
 
+        <ReplicationConsole
+            :open="replicationConsole.open"
+            :db-name="replicationConsole.dbName"
+            :direction="replicationConsole.direction"
+            :remote-label="hostLabel"
+            :mode="replicationConsole.mode"
+            :preview-loading="replicationConsole.previewLoading"
+            :preview-error="replicationConsole.previewError"
+            :preview="replicationConsole.preview"
+            :starting="replicationConsole.starting"
+            :start-error="replicationConsole.startError"
+            :telemetry="consoleTelemetry"
+            @close="closeReplicationConsole"
+            @confirm="confirmReplication"
+            @rerun="runReplicationPreview"
+        />
+
         <dialog
             ref="compareDialogRef"
             v-show="compareDialogOpen"
-            class="backdrop:bg-black/50 m-0 h-screen w-screen max-w-none max-h-none rounded-none p-6"
+            class="backdrop:bg-black/50 m-0 h-dvh w-screen max-w-none max-h-none overflow-hidden rounded-none p-6"
         >
             <div
                 class="flex h-full flex-col bg-white border border-gray-200 shadow-2xl rounded-2xl overflow-hidden"
@@ -1037,7 +1220,7 @@ const getReplicationSummary = (dbName: string): string =>
                         Close
                     </button>
                 </div>
-                <div class="flex-1 overflow-hidden px-6 py-4 space-y-4">
+                <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 py-4">
                     <div class="flex flex-wrap items-center gap-3">
                         <input
                             v-model="compareSearch"
@@ -1117,7 +1300,7 @@ const getReplicationSummary = (dbName: string): string =>
                     </div>
                     <div
                         v-else
-                        class="overflow-auto border border-gray-200 rounded-lg h-full"
+                        class="min-h-0 flex-1 overflow-auto border border-gray-200 rounded-lg"
                     >
                         <table
                             class="min-w-full divide-y divide-gray-200 text-sm"
@@ -1309,7 +1492,7 @@ const getReplicationSummary = (dbName: string): string =>
                         </table>
                     </div>
 
-                    <div class="flex items-center justify-between pb-4">
+                    <div class="flex shrink-0 items-center justify-between">
                         <button
                             type="button"
                             class="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50"
@@ -1471,6 +1654,15 @@ const getReplicationSummary = (dbName: string): string =>
 .ds-badge--warn { background: var(--ds-warn-soft); color: var(--ds-warn); }
 .ds-badge--bad { background: var(--ds-bad-soft); color: var(--ds-bad); }
 .ds-badge--muted { background: var(--ds-sunken); color: var(--ds-muted); }
+.ds-live-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
+.ds-live-link { display: inline-flex; gap: 0.4rem; align-items: center; padding: 0.15rem 0.6rem 0.15rem 0.45rem; border: 1px solid var(--ds-line-strong); border-radius: 999px; background: #070c18; color: #b9c4d8; font-family: var(--aw-font-mono, ui-monospace, monospace); font-size: 0.6875rem; letter-spacing: 0.06em; cursor: pointer; }
+.ds-live-link:hover { color: #edf2fb; border-color: #8be9ff; }
+.ds-live-link:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.ds-live-link__dot { width: 6px; height: 6px; border-radius: 50%; background: #57f2a8; }
+.ds-live-link.is-active .ds-live-link__dot { background: #8be9ff; box-shadow: 0 0 6px #8be9ff; animation: ds-live 1.2s ease-in-out infinite; }
+.ds-live-link.is-failed .ds-live-link__dot { border-radius: 1px; background: #ff5c6c; transform: rotate(45deg); }
+@keyframes ds-live { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .ds-live-link.is-active .ds-live-link__dot { animation: none; } }
 .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 640px) {

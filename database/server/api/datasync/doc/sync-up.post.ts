@@ -1,4 +1,8 @@
 import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
+import {
+  normalizeRemoteHost,
+  REMOTE_HOST_ERROR,
+} from "#database/utils/remote-host";
 
 interface SyncDocPayload {
   host: string;
@@ -8,23 +12,6 @@ interface SyncDocPayload {
   docId: string;
   mode: "safe" | "force";
 }
-
-const normalizeHost = (value: string): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return "";
-  }
-
-  if (trimmed.startsWith("http://")) {
-    return "";
-  }
-
-  if (trimmed.startsWith("https://")) {
-    return trimmed.replace(/\/+$/, "");
-  }
-
-  return `https://${trimmed}`.replace(/\/+$/, "");
-};
 
 const fetchDoc = async (
   baseUrl: string,
@@ -109,12 +96,12 @@ export default defineEventHandler(async (event) => {
   const docId = typeof body.docId === "string" ? body.docId : "";
   const mode = body.mode === "force" ? "force" : "safe";
 
-  const normalizedHost = normalizeHost(host);
+  const normalizedHost = normalizeRemoteHost(host);
 
   if (!normalizedHost) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Remote host must use https://",
+      statusMessage: REMOTE_HOST_ERROR,
     });
   }
 

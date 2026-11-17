@@ -1,4 +1,8 @@
 import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
+import {
+  normalizeRemoteHost,
+  REMOTE_HOST_ERROR,
+} from "#database/utils/remote-host";
 
 interface CompareDocsPayload {
   host: string;
@@ -8,7 +12,16 @@ interface CompareDocsPayload {
   page?: number;
   pageSize?: number;
   search?: string;
+  /** Only these statuses are listed (and paginated). Empty or missing means all. */
+  statuses?: string[];
 }
+
+const COMPARE_STATUSES = [
+  "local-only",
+  "remote-only",
+  "both-same-rev",
+  "both-different-rev",
+] as const;
 
 interface AllDocsRow {
   id: string;
@@ -17,23 +30,6 @@ interface AllDocsRow {
     rev?: string;
   };
 }
-
-const normalizeHost = (value: string): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return "";
-  }
-
-  if (trimmed.startsWith("http://")) {
-    return "";
-  }
-
-  if (trimmed.startsWith("https://")) {
-    return trimmed.replace(/\/+$/, "");
-  }
-
-  return `https://${trimmed}`.replace(/\/+$/, "");
-};
 
 const fetchAllDocs = async (
   baseUrl: string,
@@ -89,12 +85,18 @@ export default defineEventHandler(async (event) => {
   const pageSize = typeof body.pageSize === "number" ? body.pageSize : 50;
   const search = typeof body.search === "string" ? body.search.trim() : "";
 
-  const normalizedHost = normalizeHost(host);
+  const statuses = Array.isArray(body.statuses)
+    ? body.statuses.filter((status): status is (typeof COMPARE_STATUSES)[number] =>
+        (COMPARE_STATUSES as readonly string[]).includes(status),
+      )
+    : [];
+
+  const normalizedHost = normalizeRemoteHost(host);
 
   if (!normalizedHost) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Remote host must use https://",
+      statusMessage: REMOTE_HOST_ERROR,
     });
   }
 
@@ -139,7 +141,8 @@ export default defineEventHandler(async (event) => {
   const allIds = new Set([...remoteMap.keys(), ...localMap.keys()]);
   const searchLower = search ? search.toLowerCase() : "";
 
-  const entries = Array.from(allIds)
+  // Everything that matches the search; the status counts are taken from this set.
+  const searchMatches = Array.from(allIds)
     .filter((id) => (searchLower ? id.toLowerCase().includes(searchLower) : true))
     .map((id) => {
       const remoteRev = remoteMap.get(id) ?? null;
@@ -163,13 +166,7 @@ export default defineEventHandler(async (event) => {
     })
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  const total = entries.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(Math.max(page, 1), totalPages);
-  const start = (safePage - 1) * pageSize;
-  const end = start + pageSize;
-
-  const counts = entries.reduce(
+  const counts = searchMatches.reduce(
     (acc, entry) => {
       acc[entry.status] = (acc[entry.status] || 0) + 1;
       return acc;
@@ -179,8 +176,19 @@ export default defineEventHandler(async (event) => {
       "remote-only": 0,
       "both-same-rev": 0,
       "both-different-rev": 0,
-    },
+    } as Record<string, number>,
   );
+
+  // Filter before paginating, otherwise a page holds mostly rows the filter hides.
+  const entries = statuses.length
+    ? searchMatches.filter((entry) => statuses.includes(entry.status as never))
+    : searchMatches;
+
+  const total = entries.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const start = (safePage - 1) * pageSize;
+  const end = start + pageSize;
 
   return {
     page: safePage,
