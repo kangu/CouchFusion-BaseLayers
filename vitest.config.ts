@@ -43,6 +43,7 @@ export default defineConfig({
       { find: /^#analytics\/(.*)$/, replacement: `${analyticsRoot}/$1` },
       { find: /^#auth\/?$/, replacement: authRoot },
       { find: /^#auth\/(.*)$/, replacement: `${authRoot}/$1` },
+      { find: /^#imagekit\/(.*)$/, replacement: `${resolveLayerPath("imagekit")}/$1` },
     ],
   },
 });

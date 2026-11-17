@@ -24,3 +24,12 @@ export const useNuxtApp = () => {
 
   return {}
 }
+
+export const useRequestURL = () => {
+  const resolver = (globalThis as any).useRequestURL
+  if (typeof resolver === 'function') {
+    return resolver()
+  }
+
+  return new URL('http://localhost/')
+}
