@@ -152,8 +152,6 @@
 
 .aw-shell.aw-theme-ledger .aw-header-profile-trigger > div {
   background: var(--aw-accent-soft);
-  background-image: none;
-  box-shadow: none;
   color: var(--aw-accent-text);
   font-size: 0.8125rem;
 }

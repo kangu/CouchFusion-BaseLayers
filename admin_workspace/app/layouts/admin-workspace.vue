@@ -15,20 +15,31 @@ const themeClass = computed(() =>
     : "",
 );
 const { isLedgerTheme } = useAdminWorkspaceTheme();
+/**
+ * Accent classes per theme. The neutral set is what the shell renders by default, so Ledger never
+ * flashes the classic orange before `ledger.css` applies (Ledger recolours from its own tokens).
+ * Each set is complete, so no two colour utilities compete on one element.
+ */
+const NEUTRAL_ACCENT = {
+  collapseToggle: "hover:border-gray-300 hover:text-gray-700 hover:shadow-[0_16px_34px_-18px_rgba(15,23,42,0.8)]",
+  focusRing: "focus:ring-gray-400",
+  avatar: "bg-gray-100 text-gray-700",
+  menuIcon: "text-gray-500",
+};
+const CLASSIC_ACCENT = {
+  collapseToggle: "hover:border-orange-200 hover:text-orange-600 hover:shadow-[0_16px_34px_-18px_rgba(249,115,22,0.9)]",
+  focusRing: "focus:ring-orange-500",
+  avatar: "bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-sm",
+  menuIcon: "text-orange-500",
+};
+const accent = computed(() => (isLedgerTheme.value ? NEUTRAL_ACCENT : CLASSIC_ACCENT));
 const brandName = computed(() => adminWorkspaceConfig.value.brandName ?? "Admin Workspace");
 const siteName = computed(() => adminWorkspaceConfig.value.siteName ?? brandName.value);
 const footerText = computed(
   () => adminWorkspaceConfig.value.footerText ?? `© ${new Date().getFullYear()} ${brandName.value}`,
 );
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "adminWorkspace.sidebarCollapsed";
-const SIDEBAR_COLLAPSED_COOKIE_KEY = "adminWorkspaceSidebarCollapsed";
 const SIDEBAR_PREPAINT_CLASS = "aw-sidebar-precollapsed";
-const sidebarCollapsedCookie = useCookie<string>(SIDEBAR_COLLAPSED_COOKIE_KEY, {
-  default: () => "false",
-  maxAge: 60 * 60 * 24 * 365,
-  path: "/",
-  sameSite: "lax",
-});
 const hasSiteLogo = computed(() => Boolean(nuxtApp.vueApp.component("SiteLogo")));
 const hasToastNotification = computed(() => Boolean(nuxtApp.vueApp.component("ToastNotification")));
 const userInitial = computed(() => {
@@ -36,29 +47,29 @@ const userInitial = computed(() => {
   return username ? username.charAt(0).toUpperCase() : "U";
 });
 
-const readSidebarCollapsedPreference = () => {
+/**
+ * localStorage is the only source of truth. It is unavailable during SSR, so both server and
+ * client start expanded (keeping hydration in sync) and `onMounted` applies the stored value.
+ * The head script below paints the collapsed shell before hydration to avoid a flash.
+ */
+const readSidebarCollapsedPreference = (): boolean => {
   if (!import.meta.client) {
-    return sidebarCollapsedCookie.value === "true";
+    return false;
   }
 
   try {
-    const storedValue = localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
-    return storedValue === null
-      ? sidebarCollapsedCookie.value === "true"
-      : storedValue === "true";
+    return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
   } catch {
-    return sidebarCollapsedCookie.value === "true";
+    return false;
   }
 };
 
-const sidebarCollapsed = ref(readSidebarCollapsedPreference());
+const sidebarCollapsed = ref(false);
 const sidebarToggleLabel = computed(() => (
   sidebarCollapsed.value ? "Expand sidebar" : "Collapse sidebar"
 ));
 
 const persistSidebarCollapsedPreference = (value: boolean) => {
-  sidebarCollapsedCookie.value = value ? "true" : "false";
-
   if (!import.meta.client) {
     return;
   }
@@ -74,7 +85,9 @@ useHead({
   script: [
     {
       key: "admin-workspace-sidebar-preference",
-      innerHTML: `;(function(){try{var storageKey='${SIDEBAR_COLLAPSED_STORAGE_KEY}';var cookieKey='${SIDEBAR_COLLAPSED_COOKIE_KEY}';var prepaintClass='${SIDEBAR_PREPAINT_CLASS}';var storedValue=localStorage.getItem(storageKey);var cookieCollapsed=document.cookie.indexOf(cookieKey+'=true')!==-1;var collapsed=storedValue===null?cookieCollapsed:storedValue==='true';if(storedValue!==null){document.cookie=cookieKey+'='+(storedValue==='true'?'true':'false')+'; path=/; max-age=31536000; SameSite=Lax';}if(collapsed){document.documentElement.classList.add(prepaintClass);}}catch(error){}})();`,
+      // Runs on the first document parse only: on client-side navigation the document is already
+      // loaded, so re-running would re-add the class after `onMounted` removed it.
+      innerHTML: `;(function(){try{if(document.readyState==='loading'&&localStorage.getItem('${SIDEBAR_COLLAPSED_STORAGE_KEY}')==='true'){document.documentElement.classList.add('${SIDEBAR_PREPAINT_CLASS}');}}catch(error){}})();`,
       tagPosition: "head",
     },
   ],
@@ -238,8 +251,11 @@ onMounted(() => {
 onMounted(async () => {
   sidebarCollapsed.value = readSidebarCollapsedPreference();
   persistSidebarCollapsedPreference(sidebarCollapsed.value);
-  await nextTick();
-  document.documentElement.classList.remove(SIDEBAR_PREPAINT_CLASS);
+  try {
+    await nextTick();
+  } finally {
+    document.documentElement.classList.remove(SIDEBAR_PREPAINT_CLASS);
+  }
 });
 </script>
 
@@ -254,8 +270,9 @@ onMounted(async () => {
     >
       <button
         type="button"
-        class="aw-sidebar-collapse-toggle absolute right-0 top-8 z-50 inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-200/80 bg-white/90 text-gray-500 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.7)] backdrop-blur-xl transition-all duration-200 ease-out hover:border-orange-200 hover:bg-white hover:text-orange-600 hover:shadow-[0_16px_34px_-18px_rgba(249,115,22,0.9)] active:shadow-[0_6px_18px_-14px_rgba(15,23,42,0.8)] focus:outline-none focus-visible:border-gray-300 focus-visible:shadow-[0_12px_30px_-20px_rgba(15,23,42,0.75)]"
-        :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        class="aw-sidebar-collapse-toggle absolute right-0 top-8 z-50 inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-200/80 bg-white/90 text-gray-500 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.7)] backdrop-blur-xl transition-all duration-200 ease-out hover:bg-white active:shadow-[0_6px_18px_-14px_rgba(15,23,42,0.8)] focus:outline-none focus-visible:border-gray-300 focus-visible:shadow-[0_12px_30px_-20px_rgba(15,23,42,0.75)]"
+        :class="accent.collapseToggle"
+        :aria-label="sidebarToggleLabel"
         :title="sidebarToggleLabel"
         :aria-pressed="sidebarCollapsed"
         @click="toggleSidebarCollapsed"
@@ -369,7 +386,8 @@ onMounted(async () => {
                 </span>
               </div>
               <button
-                class="p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                class="p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2"
+                :class="accent.focusRing"
                 aria-label="Close menu"
                 @click="closeMobileMenu"
               >
@@ -458,14 +476,16 @@ onMounted(async () => {
               >
                 <button
                   type="button"
-                  class="aw-header-profile-trigger flex items-center justify-center rounded-full bg-white text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 overflow-hidden h-9 w-9"
+                  class="aw-header-profile-trigger flex items-center justify-center rounded-full bg-white text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 overflow-hidden h-9 w-9"
+                  :class="accent.focusRing"
                   aria-label="User menu"
                   aria-haspopup="true"
                   :aria-expanded="profileMenuOpen"
                   @click="toggleProfileMenu"
                 >
                   <div
-                    class="h-full w-full rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-white flex items-center justify-center font-semibold shadow-sm"
+                    class="h-full w-full rounded-full flex items-center justify-center font-semibold"
+                    :class="accent.avatar"
                   >
                     {{ userInitial }}
                   </div>
@@ -493,7 +513,8 @@ onMounted(async () => {
                       >
                         <Icon
                           name="mdi:account-edit"
-                          class="mr-3 h-4 w-4 text-orange-500"
+                          class="mr-3 h-4 w-4"
+                          :class="accent.menuIcon"
                         />
                         Edit Profile
                       </button>

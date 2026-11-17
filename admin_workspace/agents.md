@@ -28,6 +28,7 @@ Consuming apps (extend this layer in `nuxt.config.ts`):
 - Section options `group` and `fold` (both optional, see `docs/implementation_results/2026-11-10T16-00-00Z_sidebar-groups.md`): sections with the same `group` are listed together under that name in the sidebar (e.g. products layer: "Shop" → Products, Orders); `fold: true` shows a section as one sidebar link with its pages as tabs (ledger theme) whatever its size, otherwise sections fold from 4 items. An item with `tab: "action"` shows in the ledger tab bar as a coloured button at the right end (e.g. "Add order"); on its own page it turns soft. A folded link is highlighted only when its routes match the current path more closely than any other folded link's.
 - Products layer pages (`.pa`) are restyled in `ledger.css`: full content width on the header/tab edges, and the title row of pages marked `titleInShell` hidden (the header shows it).
 - Theme: `appConfig.adminWorkspace.theme` (`"ledger" | "classic"`). Ledger is the default unless the app sets a `themeClass`. Styles live in `app/assets/css/ledger.css`, scoped under `.aw-shell.aw-theme-ledger`; restyle other layers' admin pages there, never in the pages themselves, so apps without this shell (bitvocation) stay unchanged. See `docs/2026-10-11T00-00-00Z_ledger-admin-theme.md`.
+- Neutral base: the shell markup (layout, `SidebarNavigation`) carries only structural utilities and neutral greys. Classic-only accent colours (orange) are applied through the `accent` class sets in `admin-workspace.vue` / `mobileActiveClass` in `SidebarNavigation.vue` when `isLedgerTheme` is false, so Ledger never shows orange before `ledger.css` applies. Add new accent colours to those sets, never as fixed utilities in the markup. See `docs/implementation_results/2026-11-17T09-00-00Z_neutral-shell-base.md`.
 - Optional host-app components probed at runtime: global `SiteLogo` and `ToastNotification` Vue components.
 
 ## Conventions
@@ -59,6 +60,7 @@ No standalone build/test setup. The layer has no `package.json`, no vitest confi
 - Legacy `appConfig.uiNavigation.sections` is still merged — keep new config under `adminWorkspace` to avoid dupes.
 - `Icon.vue` expects Iconify JSON to be bundle-resolvable; missing icon data renders nothing (no error).
 - No role = no sections; a logged-out user sees an empty sidebar. Always pair with the `auth` middleware on admin routes.
+- Sidebar collapse state lives in `localStorage` (`adminWorkspace.sidebarCollapsed`). SSR cannot read it, so the layout always renders expanded and applies the stored value on mount; the `aw-sidebar-precollapsed` head script only prevents the first-paint flash. Do not reintroduce a cookie into the render path — `useCookie` decodes `"true"` to boolean `true`, which caused a server/client hydration mismatch (expanded shell with no labels).
 
 ## Cross-references
 

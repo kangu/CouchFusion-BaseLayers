@@ -16,6 +16,14 @@ const emit = defineEmits<{
   (event: "navigate"): void;
 }>();
 
+const { isLedgerTheme } = useAdminWorkspaceTheme();
+/** Neutral by default; the classic theme adds its orange accent (Ledger colours the link from ledger.css). */
+const mobileActiveClass = computed(() =>
+  isLedgerTheme.value
+    ? "aw-nav-link-active bg-gray-100 text-gray-900"
+    : "aw-nav-link-active bg-orange-50 text-orange-600 border-r-2 border-orange-600",
+);
+
 const isMobile = computed(() => props.variant === "mobile");
 const isCollapsed = computed(() => !isMobile.value && props.collapsed);
 const activeTooltip = ref<{
@@ -107,7 +115,7 @@ const hideTooltip = () => {
               @click="handleNavigate"
               class="aw-nav-link aw-nav-link-mobile group flex items-center px-3 py-3 text-base font-medium rounded-lg text-gray-700 hover:bg-gray-50 hover:text-gray-900 active:bg-gray-100 transition-colors min-h-[44px]"
               :class="{ 'aw-nav-link-active': isFoldedActive(item) }"
-              active-class="aw-nav-link-active bg-orange-50 text-orange-600 border-r-2 border-orange-600"
+              :active-class="mobileActiveClass"
             >
               <Icon
                 :name="item.icon"
