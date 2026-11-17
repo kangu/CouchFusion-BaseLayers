@@ -16,6 +16,7 @@ import {
     clonePlain,
     minimalToContentDocument,
     normalizeSeoImage,
+    normalizeSeoVideoFields,
     normalizePublicationState
 } from '#content/utils/page-documents'
 import {
@@ -107,7 +108,7 @@ const normalizeDocument = (
             title: seoTitle,
             description: seoDescription,
             image: seoImage,
-            video: normalizeSeoImage(raw.seo?.video)
+            ...normalizeSeoVideoFields(raw.seo)
         },
         stem: raw.stem ?? deriveStem(normalizedPath),
         meta: raw.meta && typeof raw.meta === 'object' ? clonePlain(raw.meta) : (raw.metadata && typeof raw.metadata === 'object' ? clonePlain(raw.metadata) : {}),
@@ -402,7 +403,7 @@ export const useContentPagesStore = defineStore('content-pages', {
                     title: document.seo?.title ?? document.title ?? 'Page title',
                     description: document.seo?.description ?? 'SEO description.',
                     image: normalizeSeoImage(document.seo?.image),
-                    video: normalizeSeoImage(document.seo?.video)
+                    ...normalizeSeoVideoFields(document.seo)
                 },
                 stem: document.stem ?? deriveStem(normalizedPath),
                 meta: document.meta ? clonePlain(document.meta) : {},

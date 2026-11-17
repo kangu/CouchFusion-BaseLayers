@@ -26,3 +26,9 @@ While the modules load, the page shows only its server-rendered HTML. The previe
 - no overlay on site pages, the inline preview, or once the editor is ready
 
 The existing `tests/server/dev-module-preload.spec.ts` (9 tests) still passes.
+
+## Shipped (2026-11-06)
+
+- Layers `fdba760`, pushed to git2 together with the earlier unpushed `fd36c62` (opt-in lazy hydration; radustanciu does not opt in). Pulled on hydra1 through the control plane (fetch + fast-forward pull).
+- hydra1 dev was restarted through the control plane (ready after 30 s). The served HTML includes the overlay script. Production was untouched (active since 2026-11-03 11:22, HTTP 200).
+- Not yet seen in a browser: the builder needs a signed-in session (it answers 404 when signed out), and Canary was not connected for remote debugging.

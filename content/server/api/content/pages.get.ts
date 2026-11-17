@@ -16,7 +16,7 @@ import {
     setBodyValue,
     toPageDocumentRecord,
 } from '../../utils/content-i18n'
-import { normalizePublicationState, normalizeSeoImage } from '#content/utils/page-documents'
+import { normalizePublicationState, normalizeSeoImage, normalizeSeoVideo, normalizeSeoVideoFields } from '#content/utils/page-documents'
 import { getEffectiveContentI18nConfig } from '../../utils/content-i18n-settings'
 import { resolveContentEditorSession } from '../../utils/auth'
 
@@ -237,6 +237,17 @@ export default defineEventHandler(async (event) => {
                         responseDocument.seo = {
                             ...localizedSeo,
                             image: masterImage,
+                        }
+                    }
+                }
+
+                // Same for the og:video asset: a translation without its own video shares the master's.
+                if (!normalizeSeoVideo(responseDocument.seo?.video)) {
+                    const masterVideo = normalizeSeoVideoFields(masterDocument.seo)
+                    if (masterVideo.video) {
+                        responseDocument.seo = {
+                            ...(responseDocument.seo ?? {}),
+                            ...masterVideo,
                         }
                     }
                 }

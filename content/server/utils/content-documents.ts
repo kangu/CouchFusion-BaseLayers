@@ -8,7 +8,8 @@ import {
     ensureLayout,
     ensureMinimalBody,
     normalizePublicationState,
-    normalizeSeoImage
+    normalizeSeoImage,
+    normalizeSeoVideoFields
 } from '#content/utils/page-documents'
 
 export { contentIdFromPath } from '#content/utils/page-documents'
@@ -57,7 +58,9 @@ export const sanitiseIncomingDocument = (
         ? {
             title: raw.seo.title ?? existing.seo?.title ?? raw.title ?? existing.title ?? 'Page title',
             description: raw.seo.description ?? existing.seo?.description ?? 'SEO description.',
-            image: normalizeSeoImage(raw.seo.image ?? existing.seo?.image)
+            image: normalizeSeoImage(raw.seo.image ?? existing.seo?.image),
+            // A save that sends `video` (even null, to clear it) owns the video fields; one that omits it keeps them.
+            ...normalizeSeoVideoFields('video' in raw.seo ? raw.seo : existing.seo)
         }
         : existing.seo || {
             title: raw.title ?? existing.title ?? 'Page title',

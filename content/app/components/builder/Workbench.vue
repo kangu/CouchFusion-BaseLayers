@@ -47,6 +47,7 @@ import {
     type SpacingPresetId,
 } from "../../utils/contentBuilder";
 import type { ComponentPropSchema } from "~/types/builder";
+import type { ContentVideoAsset } from "../admin/ContentVideoField.vue";
 import {
     CONTENT_META_I18N_KEY,
     resolveContentI18nConfig,
@@ -74,6 +75,9 @@ import {
 
 const ContentImageField = defineAsyncComponent(
     () => import("../admin/ContentImageField.vue"),
+);
+const ContentVideoField = defineAsyncComponent(
+    () => import("../admin/ContentVideoField.vue"),
 );
 const BUILDER_SECTION_ID_PROP = "__builderSectionId";
 
@@ -393,6 +397,9 @@ const pageConfig = reactive<PageConfigInput>({
     seoDescription: "SEO description.",
     seoImage: "",
     seoVideo: "",
+    seoVideoWidth: null,
+    seoVideoHeight: null,
+    seoVideoType: null,
     navigation: true,
     extension: "md",
     meta: {},
@@ -561,7 +568,12 @@ const seoDraft = reactive({
     seoTitle: pageConfig.seoTitle,
     seoDescription: pageConfig.seoDescription,
     seoImage: pageConfig.seoImage,
-    seoVideo: pageConfig.seoVideo,
+    seoVideo: {
+        url: pageConfig.seoVideo ?? "",
+        width: pageConfig.seoVideoWidth ?? null,
+        height: pageConfig.seoVideoHeight ?? null,
+        type: pageConfig.seoVideoType ?? null,
+    } as ContentVideoAsset,
     assistiveSectionSnap: getAssistiveSectionSnap(),
     routeAccess: createRouteAccessDraft(pageConfig.meta, pageConfig.path),
 });
@@ -576,13 +588,32 @@ const routeAccessValidation = computed(() =>
     validateRouteAccessDraft(seoDraft.routeAccess, seoDraft.path || "/"),
 );
 
+/** The page's og:video fields as the video field's v-model value. */
+const videoAssetFromPageConfig = (): ContentVideoAsset => ({
+    url: pageConfig.seoVideo ?? "",
+    width: pageConfig.seoVideoWidth ?? null,
+    height: pageConfig.seoVideoHeight ?? null,
+    type: pageConfig.seoVideoType ?? null,
+});
+
+const hasSeoVideoDraftChanges = computed(() => {
+    const persisted = videoAssetFromPageConfig();
+    const draft = seoDraft.seoVideo;
+    return (
+        draft.url !== persisted.url ||
+        draft.width !== persisted.width ||
+        draft.height !== persisted.height ||
+        draft.type !== persisted.type
+    );
+});
+
 const syncSeoDraftFromPageConfig = () => {
     seoDraft.path = pageConfig.path;
     seoDraft.title = pageConfig.title;
     seoDraft.seoTitle = pageConfig.seoTitle;
     seoDraft.seoDescription = pageConfig.seoDescription;
     seoDraft.seoImage = pageConfig.seoImage;
-    seoDraft.seoVideo = pageConfig.seoVideo;
+    seoDraft.seoVideo = videoAssetFromPageConfig();
     seoDraft.assistiveSectionSnap = getAssistiveSectionSnap();
     seoDraft.routeAccess = createRouteAccessDraft(
         pageConfig.meta,
@@ -606,7 +637,7 @@ const hasSeoDraftChanges = computed(
         seoDraft.seoTitle !== pageConfig.seoTitle ||
         seoDraft.seoDescription !== pageConfig.seoDescription ||
         seoDraft.seoImage !== pageConfig.seoImage ||
-        seoDraft.seoVideo !== pageConfig.seoVideo ||
+        hasSeoVideoDraftChanges.value ||
         hasRouteAccessDraftChanges.value ||
         (isAssistiveSectionSnapToggleEnabled.value &&
             seoDraft.assistiveSectionSnap !== getAssistiveSectionSnap()),
@@ -635,7 +666,10 @@ const applySeoDraft = () => {
     pageConfig.seoTitle = seoDraft.seoTitle;
     pageConfig.seoDescription = seoDraft.seoDescription;
     pageConfig.seoImage = seoDraft.seoImage;
-    pageConfig.seoVideo = seoDraft.seoVideo;
+    pageConfig.seoVideo = seoDraft.seoVideo.url;
+    pageConfig.seoVideoWidth = seoDraft.seoVideo.url ? seoDraft.seoVideo.width : null;
+    pageConfig.seoVideoHeight = seoDraft.seoVideo.url ? seoDraft.seoVideo.height : null;
+    pageConfig.seoVideoType = seoDraft.seoVideo.url ? seoDraft.seoVideo.type : null;
     if (isAssistiveSectionSnapToggleEnabled.value) {
         setAssistiveSectionSnap(seoDraft.assistiveSectionSnap);
     }
@@ -967,6 +1001,9 @@ const applyDocument = (doc: MinimalContentDocument | null) => {
         pageConfig.seoDescription = "SEO description.";
         pageConfig.seoImage = "";
         pageConfig.seoVideo = "";
+        pageConfig.seoVideoWidth = null;
+        pageConfig.seoVideoHeight = null;
+        pageConfig.seoVideoType = null;
         pageConfig.navigation = true;
         pageConfig.extension = "md";
         pageConfig.meta = {};
@@ -987,6 +1024,9 @@ const applyDocument = (doc: MinimalContentDocument | null) => {
     pageConfig.seoDescription = doc.seo?.description ?? "";
     pageConfig.seoImage = doc.seo?.image ?? "";
     pageConfig.seoVideo = doc.seo?.video ?? "";
+    pageConfig.seoVideoWidth = doc.seo?.videoWidth ?? null;
+    pageConfig.seoVideoHeight = doc.seo?.videoHeight ?? null;
+    pageConfig.seoVideoType = doc.seo?.videoType ?? null;
     pageConfig.navigation = doc.navigation ?? true;
     pageConfig.extension = doc.extension ?? "md";
     pageConfig.meta = isPlainObject(doc.meta) ? { ...doc.meta } : {};
@@ -3421,7 +3461,7 @@ const handleSaveDebugClick = () => {
                     </div>
                     <div class="builder-seo-card__preview">
                         <div class="builder-seo-card__preview-label">
-                            Social preview
+                            Social preview{{ pageConfig.seoVideo ? " · with video" : "" }}
                         </div>
                         <img
                             v-if="pageConfig.seoImage"
@@ -3533,11 +3573,16 @@ const handleSaveDebugClick = () => {
                         "
                     />
                 </div>
-                <label class="builder-config__full">
-                    <span>Social preview video</span>
-                    <small>Absolute HTTPS MP4 URL for og:video</small>
-                    <input v-model="seoDraft.seoVideo" type="url" placeholder="https://…/social-preview.mp4" />
-                </label>
+                <div class="builder-config__image">
+                    <div class="builder-config__image-label">
+                        <span>Social preview video</span>
+                        <small>Optional og:video (short MP4 loop). Size and type are detected for the page head.</small>
+                    </div>
+                    <ContentVideoField
+                        :model-value="seoDraft.seoVideo"
+                        @update:model-value="(value) => (seoDraft.seoVideo = value)"
+                    />
+                </div>
                 <fieldset class="builder-config__route-access builder-config__full">
                     <legend>Route access</legend>
                     <p class="builder-config__hint">

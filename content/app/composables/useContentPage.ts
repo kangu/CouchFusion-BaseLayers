@@ -3,6 +3,7 @@ import { useHead } from '#imports'
 import { normalizePagePath } from '#content/utils/page'
 import { useContentPagesStore } from '#content/app/stores/pages'
 import { normalizeSeoImage } from '#content/utils/page-documents'
+import { useSocialVideoMeta } from '#content/app/composables/useSocialVideoMeta'
 
 interface UseContentPageOptions {
     immediate?: boolean
@@ -44,13 +45,16 @@ export function useContentPage(path: MaybeRef<string>, options: UseContentPageOp
     }
 
     if (enableHead) {
+        const { socialVideoMeta } = useSocialVideoMeta({
+            seo: computed(() => page.value?.document?.seo ?? null),
+        })
         useHead(() => {
             const current = page.value
             const image = normalizeSeoImage(
                 current?.document?.seo?.image ?? current?.seoImage ?? null
             )
 
-            const meta = []
+            const meta: Array<Record<string, string>> = [...socialVideoMeta.value]
             if (image) {
                 meta.push(
                     { property: 'og:image', content: image },

@@ -23,6 +23,9 @@ export interface PageConfigInput {
   seoDescription: string
   seoImage?: string | null
   seoVideo?: string | null
+  seoVideoWidth?: number | null
+  seoVideoHeight?: number | null
+  seoVideoType?: string | null
   navigation: boolean
   extension: string
   meta?: Record<string, any>
@@ -50,6 +53,9 @@ export interface MinimalContentDocument {
     description: string
     image?: string | null
     video?: string | null
+    videoWidth?: number | null
+    videoHeight?: number | null
+    videoType?: string | null
   }
   stem: string
 }
@@ -642,7 +648,10 @@ export const createDocumentFromTree = (
       title: config.seoTitle,
       description: config.seoDescription,
       image: config.seoImage ?? null,
-      video: config.seoVideo ?? null
+      video: config.seoVideo ?? null,
+      videoWidth: config.seoVideoWidth ?? null,
+      videoHeight: config.seoVideoHeight ?? null,
+      videoType: config.seoVideoType ?? null
     },
     stem: pathToStem(normalizedPath)
   }

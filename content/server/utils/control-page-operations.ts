@@ -6,7 +6,7 @@ import { getAllDocs } from '#database/utils/couchdb'
 import type { ContentI18nConfig } from '#content/utils/i18n'
 import { normalizeLocaleCode, resolveContentLocalePath } from '#content/utils/i18n'
 import { normalizePagePath } from '#content/utils/page'
-import { clonePlain, normalizePublicationState, normalizeSeoImage } from '#content/utils/page-documents'
+import { clonePlain, normalizePublicationState, normalizeSeoImage, normalizeSeoVideo, normalizeSeoVideoDimension, normalizeSeoVideoFields, normalizeSeoVideoType, type SeoVideoFields } from '#content/utils/page-documents'
 import { parseContentPageRedirect } from '#content/utils/page-redirect'
 import { canResolveContentRouteAccessForPath, normalizeContentRoutePath } from '#content/utils/route-access'
 import { HTML_TAGS } from '#content/app/components/runtime/content/utils/htmlTags'
@@ -91,7 +91,15 @@ interface SeoPatch {
   title?: string
   description?: string
   image?: string | null
+  /** og:video asset; `videoWidth`/`videoHeight`/`videoType` are only accepted next to it. */
+  video?: string | null
+  videoWidth?: number | null
+  videoHeight?: number | null
+  videoType?: string | null
 }
+
+const SEO_PATCH_KEYS = ['title', 'description', 'image', 'video', 'videoWidth', 'videoHeight', 'videoType']
+const SEO_VIDEO_META_KEYS = ['videoWidth', 'videoHeight', 'videoType'] as const
 
 type NormalizedOperation =
   | { op: 'page.create'; path: string; title: string; seo?: SeoPatch; body: unknown[]; layout?: Doc; publicationState: 'published' | 'draft' }
@@ -118,7 +126,7 @@ interface SimDoc {
   id: string
   locale: string
   title: string | null
-  seo: { title: string | null; description: string | null; image: string | null }
+  seo: { title: string | null; description: string | null; image: string | null } & Partial<SeoVideoFields>
   layout: Doc
   body: unknown[]
   isNew: boolean
@@ -320,6 +328,8 @@ export const getControlPageDocuments = async (input: { paths: string[]; all: boo
               title: typeof doc.seo?.title === 'string' ? doc.seo.title : null,
               description: typeof doc.seo?.description === 'string' ? doc.seo.description : null,
               image: normalizeSeoImage(doc.seo?.image),
+              // Video fields appear only on pages that have an og:video, so other listings are unchanged.
+              ...(normalizeSeoVideo(doc.seo?.video) ? normalizeSeoVideoFields(doc.seo) : {}),
             },
             publicationState,
             layout: isPlainObject(doc.layout) ? clonePlain(doc.layout) : { spacing: 'none' },
@@ -540,6 +550,7 @@ const toSimPage = (page: LoadedPage, config: ContentI18nConfig): SimPage => {
         title: typeof doc.seo?.title === 'string' ? doc.seo.title : null,
         description: typeof doc.seo?.description === 'string' ? doc.seo.description : null,
         image: normalizeSeoImage(doc.seo?.image),
+        ...normalizeSeoVideoFields(doc.seo),
       },
       layout: isPlainObject(doc.layout) ? clonePlain(doc.layout) : { spacing: 'none' },
       body: clonePlain(readLocaleBody(page, locale, config)),
@@ -605,7 +616,7 @@ const parseContentFields = (
     } else {
       const seo: SeoPatch = {}
       for (const key of Object.keys(raw.seo)) {
-        if (!['title', 'description', 'image'].includes(key)) {
+        if (!SEO_PATCH_KEYS.includes(key)) {
           errors.push(`Unknown seo field "${key}"`)
         }
       }
@@ -630,6 +641,36 @@ const parseContentFields = (
           errors.push('seo.image must be an absolute http(s) URL or null')
         } else {
           seo.image = normalizeSeoImage(image)
+        }
+      }
+      if ('video' in raw.seo) {
+        const video = raw.seo.video
+        if (video === null || video === '') {
+          seo.video = null
+        } else if (typeof video !== 'string' || !normalizeSeoVideo(video)) {
+          errors.push('seo.video must be an absolute http(s) URL, a root-relative path, or null')
+        } else {
+          seo.video = normalizeSeoVideo(video)
+        }
+      }
+      for (const key of SEO_VIDEO_META_KEYS) {
+        if (!(key in raw.seo)) {
+          continue
+        }
+        if (!('video' in raw.seo)) {
+          errors.push(`seo.${key} needs seo.video in the same patch`)
+          continue
+        }
+        const value = raw.seo[key]
+        if (value === null || value === '') {
+          seo[key] = null
+          continue
+        }
+        const normalized = key === 'videoType' ? normalizeSeoVideoType(value) : normalizeSeoVideoDimension(value)
+        if (normalized === null) {
+          errors.push(key === 'videoType' ? 'seo.videoType must be a video/* MIME type or null' : `seo.${key} must be a positive integer (pixels) or null`)
+        } else {
+          ;(seo as Record<string, unknown>)[key] = normalized
         }
       }
       op.seo = seo
@@ -883,6 +924,7 @@ const runCheck = async (request: PageOperationsRequest): Promise<CheckRun> => {
         title: op.seo?.title ?? op.title,
         description: op.seo?.description ?? 'SEO description.',
         image: op.seo?.image ?? null,
+        ...normalizeSeoVideoFields(op.seo),
       }
       const layout = op.layout ? clonePlain(op.layout) : { spacing: 'none' }
       const doc: SimDoc = {
@@ -900,6 +942,7 @@ const runCheck = async (request: PageOperationsRequest): Promise<CheckRun> => {
         { field: 'seo.title', before: null, after: shortText(seo.title) },
         { field: 'seo.description', before: null, after: shortText(seo.description) },
         { field: 'seo.image', before: null, after: shortText(seo.image) },
+        ...(seo.video ? [{ field: 'seo.video', before: null, after: shortText(seo.video) }] : []),
         { field: 'publicationState', before: null, after: op.publicationState },
         { field: 'body', before: null, after: describeBodyOutline(op.body) },
       ]
@@ -956,6 +999,7 @@ const runCheck = async (request: PageOperationsRequest): Promise<CheckRun> => {
         if (op.seo.title !== undefined) next.seo.title = op.seo.title
         if (op.seo.description !== undefined) next.seo.description = op.seo.description
         if ('image' in op.seo) next.seo.image = op.seo.image ?? null
+        if ('video' in op.seo) Object.assign(next.seo, normalizeSeoVideoFields(op.seo))
       }
       if (op.body) next.body = clonePlain(op.body)
       if (op.layout) next.layout = clonePlain(op.layout)
@@ -968,6 +1012,7 @@ const runCheck = async (request: PageOperationsRequest): Promise<CheckRun> => {
       changes.push(...textChange('seo.title', current.seo.title, next.seo.title))
       changes.push(...textChange('seo.description', current.seo.description, next.seo.description))
       changes.push(...textChange('seo.image', current.seo.image, next.seo.image))
+      changes.push(...textChange('seo.video', current.seo.video ?? null, next.seo.video ?? null))
       changes.push(...bodyChanges(current.body, next.body))
       if (!valuesDeepEqual(current.layout, next.layout)) {
         changes.push({ field: 'layout', before: shortJson(current.layout), after: shortJson(next.layout) })
@@ -1169,6 +1214,8 @@ const seoPayload = (seo: SeoPatch): Doc => {
   if (seo.description !== undefined) payload.description = seo.description
   // `sanitiseIncomingDocument` merges with `??`, so an empty string clears the image.
   if ('image' in seo) payload.image = seo.image ?? ''
+  // The save normaliser treats a present `video` key (null clears) as owning all four video fields.
+  if ('video' in seo) Object.assign(payload, normalizeSeoVideoFields(seo))
   return payload
 }
 

@@ -1,18 +1,21 @@
 <template>
     <div class="rich-text-field" @click.stop.prevent="absorbPointerEvent">
-        <div class="rich-text-field__toolbar">
-            <button
-                v-for="action in toolbarActions"
-                :key="action.key"
-                class="rich-text-field__button"
-                :class="{ 'is-active': action.isActive?.() }"
-                type="button"
-                :title="action.label"
-                :disabled="!editorInstance"
-                @click="action.command"
-            >
-                {{ action.label }}
-            </button>
+        <div class="rich-text-field__frame">
+        <div ref="toolbarRef" class="rich-text-field__toolbar" role="toolbar" aria-label="Text formatting" focusgroup="toolbar wrap" @keydown="onToolbarKeydown" @focusin="onToolbarFocus">
+            <template v-for="(group, groupIndex) in toolbarGroups" :key="group.label">
+                <span v-if="groupIndex" class="rich-text-field__separator" role="separator" aria-orientation="vertical" />
+                <div class="rich-text-field__group" role="group" :aria-label="group.label">
+                    <button v-for="action in group.actions" :key="action.key"
+                        class="rich-text-field__button" :data-command="action.key"
+                        :aria-pressed="action.key === 'link' ? undefined : Boolean(action.isActive?.())"
+                        :aria-label="actionNames[action.key]" :title="actionNames[action.key]"
+                        :aria-disabled="!editorInstance || disabled"
+                        :tabindex="nativeFocusgroup ? undefined : (activeTool === action.key ? 0 : -1)"
+                        type="button" @click="!disabled && editorInstance && action.command()">
+                        <span aria-hidden="true">{{ action.label }}</span>
+                    </button>
+                </div>
+            </template>
         </div>
 
         <div
@@ -26,6 +29,8 @@
                 class="rich-text-field__content"
                 :editor="editorInstance"
             />
+        </div>
+
         </div>
 
         <p v-if="description" class="rich-text-field__description">
@@ -138,6 +143,9 @@ const props = defineProps<{
     modelValue?: string;
     propDefinition?: ComponentPropSchema;
     fieldContext?: Record<string, unknown>;
+    debounceMs?: number;
+    disabled?: boolean;
+    ariaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -265,9 +273,13 @@ const emitSanitizedChange = (value: string) => {
     if (updateTimer) {
         clearTimeout(updateTimer);
     }
+    if (props.debounceMs === 0) {
+        emit("update:modelValue", sanitized);
+        return;
+    }
     updateTimer = setTimeout(() => {
         emit("update:modelValue", sanitized);
-    }, UPDATE_DEBOUNCE_MS);
+    }, props.debounceMs ?? UPDATE_DEBOUNCE_MS);
 };
 
 const syncExternalValue = (value: string | undefined) => {
@@ -317,6 +329,35 @@ const runEditorCommand = (
     fn(editorInstance.value);
     emitSanitizedChange(editorInstance.value.getHTML());
 };
+
+const toolbarRef = ref<HTMLElement | null>(null);
+const nativeFocusgroup = ref(false);
+const activeTool = ref("bold");
+const actionNames: Record<string, string> = { bold: "Bold", italic: "Italic", strike: "Strikethrough", heading2: "Heading 2", bullet: "Bullet list", ordered: "Numbered list", quote: "Blockquote", code: "Code block", link: "Edit link" };
+const onToolbarFocus = (event: FocusEvent) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-command]');
+    if (button) activeTool.value = button.dataset.command!;
+};
+const onToolbarKeydown = (event: KeyboardEvent) => {
+    if (nativeFocusgroup.value || !toolbarRef.value) return;
+    const buttons = Array.from(toolbarRef.value.querySelectorAll<HTMLButtonElement>('button[data-command]'));
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    const rtl = getComputedStyle(toolbarRef.value).direction === 'rtl';
+    let next: number;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = buttons.length - 1;
+    else if (event.key === 'ArrowRight') next = (index + (rtl ? -1 : 1) + buttons.length) % buttons.length;
+    else if (event.key === 'ArrowLeft') next = (index + (rtl ? 1 : -1) + buttons.length) % buttons.length;
+    else return;
+    event.preventDefault();
+    buttons[next]?.focus();
+};
+const toolbarGroups = computed(() => [
+    { label: 'Text style', actions: toolbarActions.value.slice(0, 4) },
+    { label: 'Lists and quotation', actions: toolbarActions.value.slice(4, 7) },
+    { label: 'Code and links', actions: toolbarActions.value.slice(7) },
+]);
 
 const toolbarActions = computed(() => [
     {
@@ -446,6 +487,7 @@ const createEditor = () => {
 
     editor.value = new mods.Editor({
         content: lastEmitted.value || "<p></p>",
+        editable: !props.disabled,
         extensions: [
             mods.StarterKit.configure({
                 heading: {
@@ -464,6 +506,9 @@ const createEditor = () => {
             attributes: {
                 class: "ProseMirror-focused-target",
                 spellcheck: "true",
+                role: "textbox",
+                "aria-multiline": "true",
+                "aria-label": props.ariaLabel ?? "Rich text",
             },
         },
         onUpdate: ({ editor }) => {
@@ -513,6 +558,7 @@ const closeLinkPopover = () => {
 };
 
 onMounted(async () => {
+    nativeFocusgroup.value = "focusGroup" in HTMLElement.prototype;
     if (editorModules.value) {
         createEditor();
         return;
@@ -528,6 +574,8 @@ onMounted(async () => {
     EditorContentComponent.value = EditorContent;
     createEditor();
 });
+
+watch(() => props.disabled, value => editor.value?.setEditable(!value));
 
 onBeforeUnmount(() => {
     if (updateTimer) {
@@ -742,4 +790,24 @@ onBeforeUnmount(() => {
     border-color: #111827;
     color: #fff;
 }
+</style>
+
+<style scoped>
+.rich-text-field__frame { border: 1px solid var(--aw-line-strong, #cbd3cc); border-radius: 8px; background: var(--aw-surface, #fff); }
+.rich-text-field__frame:focus-within { border-color: var(--aw-accent, #255b45); box-shadow: 0 0 0 2px color-mix(in srgb, var(--aw-accent, #255b45) 12%, transparent); }
+.rich-text-field__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; background: var(--aw-sunken, #f5f6f3); border-bottom: 1px solid var(--aw-line, #dfe5de); border-radius: 7px 7px 0 0; }
+.rich-text-field__group { display: inline-flex; gap: 2px; align-items: center; }
+.rich-text-field__separator { block-size: 20px; border-inline-start: 1px solid var(--aw-line-strong, #cbd3cc); margin-inline: 4px; }
+.rich-text-field__button { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 32px; min-block-size: 32px; padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: .875rem; font-weight: 500; color: var(--aw-ink-2, #404c43); }
+.rich-text-field__button[data-command=bold] { font-weight: 750; }
+.rich-text-field__button[data-command=italic] { font-family: Georgia, serif; font-style: italic; }
+.rich-text-field__button[data-command=strike] { text-decoration: line-through; }
+.rich-text-field__button[aria-pressed=true] { background: var(--aw-accent-soft, #e5efe8); border-color: var(--aw-accent, #255b45); color: var(--aw-accent-text, #214d3b); }
+.rich-text-field__button[aria-disabled=true] { opacity: .45; cursor: default; }
+.rich-text-field__button:focus-visible { outline: 2px solid var(--aw-accent, #255b45); outline-offset: 1px; }
+.rich-text-field__surface { border: 0; border-radius: 0 0 7px 7px; box-shadow: none; padding: 12px 16px; }
+.rich-text-field__surface:focus-within { box-shadow: none; }
+@media (hover:hover) { .rich-text-field__button:hover:not([aria-disabled=true]) { background: var(--aw-hover, #e9ede7); } }
+@media (pointer:coarse) { .rich-text-field__button { min-inline-size: 44px; min-block-size: 44px; } }
+@media (forced-colors:active) { .rich-text-field__button[aria-pressed=true] { border-color: Highlight; color: Highlight; } }
 </style>

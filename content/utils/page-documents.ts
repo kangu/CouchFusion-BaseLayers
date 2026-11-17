@@ -41,6 +41,63 @@ export const normalizeSeoImage = (value: any): string | null => {
     return isAbsoluteUrl(trimmed) ? trimmed : null
 }
 
+/** Same-origin path such as `/videos/clip.mp4` (not protocol-relative `//host/...`). */
+const isRootRelativePath = (value: string): boolean => /^\/(?!\/)/.test(value)
+
+/**
+ * og:video URL: an absolute http(s) URL, or a root-relative path (local uploads), which the head composable
+ * resolves against the site origin. Anything else is dropped.
+ */
+export const normalizeSeoVideo = (value: any): string | null => {
+    if (typeof value !== 'string') {
+        return null
+    }
+    const trimmed = value.trim()
+    if (!trimmed) {
+        return null
+    }
+    return isAbsoluteUrl(trimmed) || isRootRelativePath(trimmed) ? trimmed : null
+}
+
+/** A positive pixel dimension (number or numeric string) up to 16384, else null. */
+export const normalizeSeoVideoDimension = (value: any): number | null => {
+    const numeric = typeof value === 'string' && value.trim() ? Number(value) : value
+    return typeof numeric === 'number' && Number.isInteger(numeric) && numeric > 0 && numeric <= 16384 ? numeric : null
+}
+
+/** A `video/*` MIME type, lower-cased, else null. */
+export const normalizeSeoVideoType = (value: any): string | null => {
+    if (typeof value !== 'string') {
+        return null
+    }
+    const trimmed = value.trim().toLowerCase()
+    return /^video\/[a-z0-9.+-]+$/.test(trimmed) ? trimmed : null
+}
+
+export interface SeoVideoFields {
+    video: string | null
+    videoWidth: number | null
+    videoHeight: number | null
+    videoType: string | null
+}
+
+/**
+ * The og:video fields of a stored `seo` object. Size and type only survive next to a valid video URL, so
+ * clearing the video clears its metadata too.
+ */
+export const normalizeSeoVideoFields = (seo: any): SeoVideoFields => {
+    const video = normalizeSeoVideo(seo?.video)
+    if (!video) {
+        return { video: null, videoWidth: null, videoHeight: null, videoType: null }
+    }
+    return {
+        video,
+        videoWidth: normalizeSeoVideoDimension(seo?.videoWidth),
+        videoHeight: normalizeSeoVideoDimension(seo?.videoHeight),
+        videoType: normalizeSeoVideoType(seo?.videoType)
+    }
+}
+
 export const normalizePublicationState = (value: unknown): ContentPagePublicationState => {
     return value === 'draft' ? 'draft' : 'published'
 }
@@ -84,7 +141,7 @@ export const minimalToContentDocument = (doc: MinimalContentDocument): ContentPa
             title: doc.seo?.title ?? doc.title ?? 'Page title',
             description: doc.seo?.description ?? 'SEO description.',
             image: normalizeSeoImage(doc.seo?.image),
-            video: normalizeSeoImage(doc.seo?.video)
+            ...normalizeSeoVideoFields(doc.seo)
         },
         stem: doc.stem ?? deriveStem(normalizedPath),
         meta: doc.meta ? clonePlain(doc.meta) : {},
@@ -114,7 +171,7 @@ export const contentToMinimalDocument = (doc: ContentPageDocument): MinimalConte
             title: doc.seo?.title ?? doc.title ?? 'Page title',
             description: doc.seo?.description ?? 'SEO description.',
             image: normalizeSeoImage(doc.seo?.image),
-            video: normalizeSeoImage(doc.seo?.video)
+            ...normalizeSeoVideoFields(doc.seo)
         },
         stem: doc.stem ?? deriveStem(doc.path)
     }

@@ -23,7 +23,12 @@ export interface ContentPageDocument {
         title: string | null
         description: string | null
         image?: string | null
-    video?: string | null
+        /** og:video asset: absolute http(s) URL or a root-relative path (e.g. a local upload). */
+        video?: string | null
+        /** Pixel size and MIME type of `video`, emitted as og:video:width/height/type. */
+        videoWidth?: number | null
+        videoHeight?: number | null
+        videoType?: string | null
     }
     stem: string | null
     _rev?: string

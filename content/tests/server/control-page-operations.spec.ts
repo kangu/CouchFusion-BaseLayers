@@ -799,6 +799,45 @@ describe("apply", () => {
   });
 });
 
+describe("og:video seo fields", () => {
+  const video = { video: "https://cdn.test/og.mp4", videoWidth: 1200, videoHeight: 630, videoType: "video/mp4" };
+
+  it("validates the video fields", async () => {
+    const { checkPageOperations } = await ops();
+    const result = await checkPageOperations({
+      operations: [
+        { op: "page.update", path: "/about", seo: { videoWidth: 1200 } },
+        { op: "page.update", path: "/about", seo: { video: "//cdn.test/a.mp4" } },
+        { op: "page.update", path: "/about", seo: { video: "/videos/a.mp4", videoWidth: 0, videoType: "image/png" } },
+      ],
+      baseRevs: {},
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems).toEqual([
+      { index: 0, message: "seo.videoWidth needs seo.video in the same patch" },
+      { index: 1, message: "seo.video must be an absolute http(s) URL, a root-relative path, or null" },
+      { index: 2, message: "seo.videoWidth must be a positive integer (pixels) or null" },
+      { index: 2, message: "seo.videoType must be a video/* MIME type or null" },
+    ]);
+  });
+
+  it("previews and writes a video, and lists it on the page", async () => {
+    const { checkPageOperations, applyPageOperations, getControlPageDocuments } = await ops();
+    const checked = await checkPageOperations({ operations: [{ op: "page.update", path: "/about", seo: video }], baseRevs: {} });
+    expect(checked.ok).toBe(true);
+    expect(checked.preview[0].changes).toEqual([{ field: "seo.video", before: "(none)", after: video.video }]);
+
+    const applied = await applyPageOperations({ operations: [{ op: "page.update", path: "/about", seo: video }], baseRevs: { "page-/about": revOf("page-/about") } });
+    expect(applied.status).toBe(200);
+    expect(saveLocalizedPageDocument.mock.calls[0][0]).toEqual({ document: { path: "/about", seo: video }, locale: "en" });
+
+    putDoc({ ...store.get("page-/about")!, seo: { ...store.get("page-/about")!.seo, ...video } });
+    const listed = await getControlPageDocuments({ paths: ["/about", "/pricing"], all: false });
+    expect(listed.pages[0].documents[0].seo).toMatchObject(video);
+    expect(listed.pages[1].documents[0].seo).toEqual({ title: "SEO /pricing", description: "Desc /pricing", image: null });
+  });
+});
+
 describe("helpers", () => {
   it("knows registry ids, Pascal and camel aliases, HTML tags and enabled globals", async () => {
     const { isKnownComponentTag } = await ops();
