@@ -1,6 +1,6 @@
 # Analytics Layer
 
-Privacy-friendly, self-hosted web analytics for CouchFusion apps. Each app tracks one website: its own. The layer collects pageviews and events from your Nuxt app (or any website), stores them in CouchDB, and gives you an admin dashboard with realtime, reports, sessions, sharing and an API. No cookies, no third-party service, no stored IP addresses.
+Privacy-friendly, self-hosted web analytics for CouchFusion apps. Each app tracks one website: its own. The layer collects pageviews and events from your Nuxt app (or any website), stores them in CouchDB, and gives you an admin dashboard with realtime, reports, sessions, sharing and an API. Standard collection is cookieless and keeps traffic data, excluding IP addresses, in your own database.
 
 > A browsable version of this guide with diagrams is in [`README.html`](README.html).
 
@@ -207,6 +207,8 @@ In page scripts: `cfa.track("event", { key: "value" })` and `cfa.identify("user-
 
 **Filters.** Click a row in any table to filter by it. Filters combine, live in the URL, and can be saved as segments.
 
+When Content experiments are configured, select a named scenario and A, B or both in the overview. The comparison counts exposed browsers once per arm and shows the share reaching the scenario’s saved goal. Scenarios appear as soon as they are configured and remain available after they stop.
+
 **Theme.** The dashboard follows the admin workspace and is light by default. It turns dark only when a parent element has a `dark` class or `data-theme="dark"`.
 
 ## Configuration reference
@@ -258,7 +260,7 @@ Cloudflare's ranges are built into `server/engine/net.ts`. Check them against ht
 
 ## Privacy model
 
-- **No cookies and no local storage** by default.
+- Standard traffic collection is cookieless. Opt-in Content experiments use a signed, first-party HttpOnly cookie for each run.
 - **Visitor id** = `sha256(daily salt | site | IP | user agent)`, shortened to 64 bits. The salt is random, changes every day in the site's timezone, and is deleted after two days. After that the hash can't be linked back to anyone.
 - **Never stored:** IP address, full user agent, query strings (except UTM parameters, unless you enable "Keep query strings").
 - **Stored per hit:** path, title, host, referrer domain and path, channel, UTM values, browser, OS, device type, screen size, language, country, region and city when the CDN provides them, event name and properties.

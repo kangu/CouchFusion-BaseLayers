@@ -39,8 +39,10 @@ const exportUrl = computed(() =>
 );
 
 // local page api
+let requestSequence = 0;
 const load = async () => {
   if (!props.state.siteId.value) return;
+  const request = ++requestSequence;
   loading.value = true;
   error.value = null;
   try {
@@ -50,14 +52,16 @@ const load = async () => {
       limit: expanded.value ? 100 : props.limit ?? 8,
       search: expanded.value ? search.value : undefined,
     });
+    if (request !== requestSequence) return;
     rows.value = result.rows;
     total.value = result.total;
     totals.value = result.totals;
   } catch (err) {
+    if (request !== requestSequence) return;
     error.value = errorMessage(err);
     rows.value = [];
   } finally {
-    loading.value = false;
+    if (request === requestSequence) loading.value = false;
   }
 };
 

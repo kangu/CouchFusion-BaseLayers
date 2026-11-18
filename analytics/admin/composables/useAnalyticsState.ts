@@ -30,7 +30,7 @@ export const RANGE_OPTIONS = [
  * Each app has exactly one website, loaded from `GET site`.
  * @param api analytics API client (admin or read-only share)
  */
-export const useAnalyticsState = (api: AnalyticsApi) => {
+export const useAnalyticsState = (api: AnalyticsApi, withExperiments = false) => {
   // composables
   const route = useRoute();
   const router = useRouter();
@@ -60,6 +60,14 @@ export const useAnalyticsState = (api: AnalyticsApi) => {
     get: () => route.query.compare === "1",
     set: (value) => setQuery({ compare: value ? "1" : undefined }),
   });
+  const experiment = computed<string>({
+    get: () => withExperiments ? String(route.query.experiment || "") : "",
+    set: (value) => setQuery({ experiment: value || undefined, arm: undefined }),
+  });
+  const arm = computed<string>({
+    get: () => experiment.value && ["A", "B"].includes(String(route.query.arm)) ? String(route.query.arm) : "",
+    set: (value) => setQuery({ arm: value || undefined }),
+  });
   const filters = computed<UiFilter[]>({
     get: () => {
       try {
@@ -77,6 +85,8 @@ export const useAnalyticsState = (api: AnalyticsApi) => {
     range: range.value === "custom" && !from.value ? "7d" : range.value,
     from: range.value === "custom" ? from.value : undefined,
     to: range.value === "custom" ? to.value || from.value : undefined,
+    experiment: experiment.value || undefined,
+    arm: arm.value || undefined,
     filters: filters.value.length ? JSON.stringify(filters.value) : undefined,
   }));
 
@@ -120,6 +130,8 @@ export const useAnalyticsState = (api: AnalyticsApi) => {
     to,
     compare,
     filters,
+    experiment,
+    arm,
     params,
     loadingSites,
     siteError,

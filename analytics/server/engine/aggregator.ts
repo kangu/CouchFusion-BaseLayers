@@ -100,7 +100,7 @@ export const computeDayFromRaw = async (config: EngineConfig, site: SiteDoc, day
 };
 
 /** UTC month index (year * 12 + month) of a timestamp, matching raw shard names. */
-const monthIndex = (ts: number): number => {
+export const monthIndex = (ts: number): number => {
   const date = new Date(ts);
   return date.getUTCFullYear() * 12 + date.getUTCMonth();
 };

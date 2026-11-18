@@ -6,13 +6,14 @@ import { readConfigSection, resetEngineConfigCache, resolveEngineConfig, type En
 import { canReadSite, requireUser, notFound, type AnalyticsUser } from "./access";
 import { rebuildRange, resetSiteData } from "./aggregator";
 import { toCsv } from "./csv";
-import { getMetrics, getOverview, getRealtime, resolveRange } from "./query";
+import { getExperimentComparison, getMetrics, getOverview, getRealtime, resolveRange } from "./query";
 import { geoStats, outcomeStats } from "./collector";
 import { pendingRawEvents, queueStats, rawWritesFailing } from "./queue";
 import { ensureAppSite, sanitizeSite, saveSite, setShareToken } from "./sites";
 import { mainDb } from "./storage";
 import type { Route, RouteContext } from "./router";
-import type { SiteDoc } from "./types";
+import type { ExperimentSelection } from "./experiment-report";
+import type { SiteDoc, SiteGoal } from "./types";
 import { isValidTimeZone, normalizeDayInput } from "./time";
 import { writeCouchConfigValue } from "#database/utils/couch-config";
 import { GEO_SOURCES } from "./geo";
@@ -39,6 +40,46 @@ const publicSite = (site: SiteDoc, user: AnalyticsUser) => {
   const { _rev, ...rest } = site;
   return user.isAdmin ? rest : { ...rest, shareToken: null, allowedRoles: [] };
 };
+
+function selectedExperiment(query: Record<string, unknown>): ExperimentSelection | undefined {
+  if (!query.experiment) return;
+  if (typeof query.experiment !== "string" || !/^[0-9a-f-]{36}$/i.test(query.experiment)) {
+    throw createError({ statusCode: 400, statusMessage: "Invalid experiment" });
+  }
+  if (query.arm && query.arm !== "A" && query.arm !== "B") {
+    throw createError({ statusCode: 400, statusMessage: "Invalid experiment arm" });
+  }
+  return { id: query.experiment, arm: query.arm as "A" | "B" | undefined };
+}
+
+async function adminOverview(ctx: AdminContext & RouteContext) {
+  const site = requireSite(ctx);
+  const experiment = selectedExperiment(ctx.query);
+  if (experiment) {
+    // Forward the authenticated request to the optional Content layer only for scenario queries.
+    const registry = await ctx.event.$fetch<{ experiments: { id: string; siteId?: string; goal?: SiteGoal; goalId?: string }[] }>(
+      "/api/content/experiment-registry",
+    );
+    const scenario = registry.experiments?.find(item => item.id === experiment.id && (!item.siteId || item.siteId === site.id));
+    if (!scenario) throw notFound();
+    experiment.goal = scenario.goal ?? site.goals.find(goal => goal.id === scenario.goalId);
+  }
+  return getOverview(ctx.config, site, ctx.query, experiment);
+}
+
+/** Resolve every requested run against the same authenticated registry as the overview. */
+async function adminExperimentComparison(ctx: AdminContext & RouteContext) {
+  const site = requireSite(ctx);
+  const ids = typeof ctx.query.runs === "string" ? ctx.query.runs.split(",") : [];
+  if (ids.length < 2 || ids.length > 3 || new Set(ids).size !== ids.length || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) {
+    throw createError({ statusCode: 400, statusMessage: "Choose two or three different scenarios." });
+  }
+  const goal = site.goals.find(item => item.id === ctx.query.goal);
+  if (ctx.query.goal && !goal) throw createError({ statusCode: 400, statusMessage: "Choose an available conversion goal." });
+  const { experiments } = await ctx.event.$fetch<{ experiments: { id: string; siteId?: string }[] }>("/api/content/experiment-registry");
+  if (!ids.every(id => experiments.some(item => item.id === id && (!item.siteId || item.siteId === site.id)))) throw notFound();
+  return getExperimentComparison(ctx.config, site, ctx.query, ids, goal);
+}
 
 /** `_config` keys editable from the admin UI (flat strings). */
 export const EDITABLE_SETTINGS = [
@@ -68,6 +109,7 @@ const validateSetting = (key: string, value: string) => {
 };
 
 export const coreAdminRoutes: AdminRoute[] = [
+  { method: "GET", path: "site/experiment-comparison", handler: adminExperimentComparison },
   {
     method: "GET",
     path: "status",
@@ -161,12 +203,12 @@ export const coreAdminRoutes: AdminRoute[] = [
   {
     method: "GET",
     path: "site/overview",
-    handler: (ctx) => getOverview(ctx.config, requireSite(ctx), ctx.query),
+    handler: adminOverview,
   },
   {
     method: "GET",
     path: "site/metrics/:dim",
-    handler: (ctx) => getMetrics(ctx.config, requireSite(ctx), ctx.params.dim, ctx.query),
+    handler: (ctx) => getMetrics(ctx.config, requireSite(ctx), ctx.params.dim, ctx.query, selectedExperiment(ctx.query)),
   },
   {
     method: "GET",
@@ -202,7 +244,7 @@ export const coreAdminRoutes: AdminRoute[] = [
     handler: async (ctx) => {
       const site = requireSite(ctx);
       const dim = String(ctx.query.dim ?? "page");
-      const result = await getMetrics(ctx.config, site, dim, { ...ctx.query, limit: 500, offset: 0 });
+      const result = await getMetrics(ctx.config, site, dim, { ...ctx.query, limit: 500, offset: 0 }, selectedExperiment(ctx.query));
       const range = resolveRange(ctx.query, site.timezone);
       setResponseHeaders(ctx.event, {
         "Content-Type": "text/csv; charset=utf-8",

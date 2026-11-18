@@ -85,7 +85,7 @@
 <p class="lead">Privacy-friendly, self-hosted web analytics for CouchFusion apps. Each app tracks one website: its own. It collects pageviews and events, stores them in CouchDB, and gives you a dashboard with realtime, reports, sessions, sharing and an API.</p>
 <p>Analytics is on as soon as an app extends the layer. No CouchDB <code>_config</code> keys are required: every engine setting has a default.</p>
 <div class="cards">
-  <div class="card"><strong>No cookies</strong><span>Visitors are counted with a hash that resets every day.</span></div>
+  <div class="card"><strong>Cookieless by default</strong><span>Visitors are counted with a hash that resets every day.</span></div>
   <div class="card"><strong>No third party</strong><span>Everything runs in your app and your CouchDB.</span></div>
   <div class="card"><strong>No stored IPs</strong><span>Only coarse details like browser and country are kept.</span></div>
 </div>
@@ -273,6 +273,7 @@ const onSignup = () =&gt; analytics.trackEvent("signup", { plan: "pro" });
 </table></div>
 <p><strong>Roles.</strong> Users with the CouchDB role <code>admin</code> see and manage everything. For read-only access, give a user the <code>analytics_viewer</code> role and add that role under <em>Settings → Viewer roles</em>.</p>
 <p><strong>Filters.</strong> Click a row in any table to filter by it. Filters combine, live in the URL, and can be saved as segments.</p>
+<p>When Content experiments are configured, select a named scenario and A, B or both in the overview. The comparison counts exposed browsers once per arm and shows the share reaching the scenario’s saved goal. Scenarios appear as soon as they are configured and remain available after they stop.</p>
 <p><strong>Theme.</strong> The dashboard follows the admin workspace and is light by default. It turns dark only when a parent element has a <code>dark</code> class or <code>data-theme="dark"</code>.</p>
 
 <h2 id="config">Configuration reference</h2>
@@ -316,7 +317,7 @@ const onSignup = () =&gt; analytics.trackEvent("signup", { plan: "pro" });
 
 <h2 id="privacy">Privacy model</h2>
 <ul>
-  <li><strong>No cookies and no local storage</strong> by default.</li>
+  <li>Standard traffic collection is cookieless. Opt-in Content experiments use a signed, first-party HttpOnly cookie for each run.</li>
   <li><strong>Visitor id</strong> = <code>sha256(daily salt | site | IP | user agent)</code>, shortened to 64 bits. The salt is random, changes every day in the site's timezone, and is deleted after two days. After that the hash can't be linked back to anyone.</li>
   <li><strong>Never stored:</strong> IP address, full user agent, and query strings other than UTM parameters (unless you enable "Keep query strings").</li>
   <li><strong>Stored per hit:</strong> path, title, host, referrer domain and path, channel, UTM values, browser, OS, device type, screen size, language, country (plus region and city when the CDN provides them), event name and properties.</li>

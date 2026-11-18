@@ -11,6 +11,7 @@ import {
 } from "vue";
 import { normalizePagePath, resolveContentPreviewPath } from "#content/utils/page";
 import type ContentAdminWorkbenchComponent from "#content/app/components/admin/ContentAdminWorkbench.vue";
+import type { ContentExperiment } from "#content/types/content-experiment";
 import type { ContentPageSummary } from "#content/types/content-page";
 import type { MinimalContentDocument } from "#content/app/utils/contentBuilder";
 import type { InlinePreviewPropHint } from "#content/app/utils/inline-preview-prop-path";
@@ -414,8 +415,51 @@ const getClonedDocument = (
     return JSON.parse(JSON.stringify(document)) as MinimalContentDocument;
 };
 
+type PreviewArm = "A" | "B";
+type ExperimentPreview = { experiment: ContentExperiment; bodies: Record<PreviewArm, MinimalContentDocument["body"]> };
+const previewRun = ref<ExperimentPreview | null>(null);
+const previewMode = ref<PreviewArm | "Draft">("Draft");
+const experimentPreviewError = ref("");
+let experimentRequest = 0;
+let previewTarget = "";
+
+/** Read the frozen versions through the editor session, independently of public visitor assignment. */
+async function loadExperimentPreview(target: { path: string; locale: string } | null) {
+    const request = ++experimentRequest;
+    const key = JSON.stringify(target ? [target.path, target.locale] : null);
+    experimentPreviewError.value = "";
+    if (key !== previewTarget) {
+        previewRun.value = null;
+        previewMode.value = "Draft";
+        previewTarget = key;
+    }
+    if (!target) return;
+    try {
+        const { run } = await $fetch<{ run: ExperimentPreview | null }>("/api/content/experiment", {
+            query: { path: target.path, locale: target.locale, view: "preview" },
+        });
+        if (request !== experimentRequest) return;
+        const activeRun = run?.experiment.active ? run : null;
+        if (!activeRun || activeRun.experiment.id !== previewRun.value?.experiment.id) previewMode.value = "Draft";
+        previewRun.value = activeRun;
+        sendLiveUpdate();
+    } catch {
+        if (request !== experimentRequest) return;
+        previewRun.value = null;
+        previewMode.value = "Draft";
+        experimentPreviewError.value = "Could not load the A/B preview.";
+        sendLiveUpdate();
+    }
+}
+function switchPreview(mode: PreviewArm | "Draft") {
+    previewMode.value = mode;
+    sendLiveUpdate();
+}
+
 const getPreviewPayload = (): MinimalContentDocument | null => {
-    return latestPreviewDocument.value ?? latestDocument.value;
+    const draft = latestPreviewDocument.value ?? latestDocument.value;
+    const mode = previewMode.value;
+    return draft && previewRun.value && mode !== "Draft" ? { ...draft, body: previewRun.value.bodies[mode] } : draft;
 };
 
 const canPostToPreview = (): boolean => {
@@ -890,6 +934,7 @@ const isInlinePreviewPropClickMessage = (
 };
 
 const handlePreviewPropClick = (payload: InlinePreviewPropClickPayload) => {
+    if (previewMode.value !== "Draft") return;
     const normalizedPath = normalizePagePath(payload.path || activePath.value || "/");
     const previewTargetPath = resolveContentPreviewPath(normalizedPath);
     if (activePath.value !== normalizedPath) {
@@ -1167,6 +1212,7 @@ onBeforeRouteLeave(() => {
                 :initial-path="initialPath"
                 :auto-select-first="false"
                 :hide-preview="true"
+                @experiment-context="loadExperimentPreview"
                 @page-selected="handlePageSelected"
                 @document-change="handleDocumentChange"
                 @document-preview-change="handlePreviewDocumentChange"
@@ -1189,6 +1235,15 @@ onBeforeRouteLeave(() => {
         ></div>
 
         <section class="inline-live-editor__preview">
+            <div v-if="previewRun" class="experiment-switch">
+                <div><strong>{{ previewRun.experiment.name }}</strong><span>Running A/B test</span></div>
+                <div role="group" aria-label="Version to preview">
+                    <button v-for="mode in (['Draft', 'A', 'B'] as const)" :key="mode" type="button" :aria-pressed="previewMode === mode" @click="switchPreview(mode)">
+                        {{ mode === "Draft" ? "Page editor" : "Preview " + mode }}
+                    </button>
+                </div>
+            </div>
+            <p v-if="experimentPreviewError" role="status">{{ experimentPreviewError }}</p>
             <div
                 ref="previewFrameRef"
                 class="inline-live-editor__preview-frame"
@@ -1213,6 +1268,11 @@ onBeforeRouteLeave(() => {
 </template>
 
 <style scoped>
+.experiment-switch { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; padding:.6rem 1rem; background:#f8fafc; color:#15233e; }
+.experiment-switch span { display:block; font-size:.8rem; }
+.experiment-switch button { border:1px solid #a9b8cb; background:white; color:#223048; padding:.38rem .65rem; border-radius:.35rem; margin-right:.2rem; cursor:pointer; }
+.experiment-switch button[aria-pressed="true"] { background:#204dbe; color:white; border-color:#204dbe; }
+
 .inline-live-editor {
     --inline-sidebar-width: 630px;
     display: grid;

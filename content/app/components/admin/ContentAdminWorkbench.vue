@@ -12,6 +12,7 @@ import {
     type CSSProperties,
 } from "vue";
 import { storeToRefs } from "pinia";
+import { diffExperimentBodies } from "#content/utils/experiment-body-diff";
 import { normalizePagePath } from "#content/utils/page";
 import {
     buildLocalizedPath,
@@ -32,6 +33,7 @@ import {
     minimalToContentDocument,
     normalizeSeoImage,
 } from "#content/utils/page-documents";
+import type { ContentExperiment } from "#content/types/content-experiment";
 import type {
     ContentPageSummary,
     ContentPageHistoryEntry,
@@ -53,6 +55,9 @@ import {
     type SaveBarPositionBounds,
 } from "#content/app/utils/save-bar-position";
 import RichTooltip from "../ui/RichTooltip.vue";
+const ContentExperimentDialog = defineAsyncComponent(
+    () => import("./ContentExperimentDialog.vue"),
+);
 const BuilderWorkbench = defineAsyncComponent(
     () => import("../builder/Workbench.vue"),
 );
@@ -120,6 +125,8 @@ const collectDocumentLeafValues = (
     path = "",
     target = new Map<string, string>(),
 ): Map<string, string> => {
+    // Component bodies use a structural diff; the builder derives fixed paths from that body.
+    if (path === "body" || path === "meta.contentI18n.fixedBodyPaths") return target;
     if (Array.isArray(value)) {
         if (value.length === 0) {
             target.set(path, "[]");
@@ -185,6 +192,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+    (e: "experiment-context", value: { path: string; locale: string; revision: number } | null): void;
     (e: "page-selected", page: ContentPageSummary | null): void;
     (e: "create-success", page: ContentPageSummary): void;
     (e: "create-error", error: Error): void;
@@ -342,6 +350,14 @@ const lastSavedAt = ref<string | null>(null);
 const selectedHistoryId = ref<string | null>(null);
 const latestDocument = ref<MinimalContentDocument | null>(null);
 const hasUnsavedChanges = ref(false);
+const savedSourceBody = ref<MinimalContentDocument["body"] | null>(null);
+const lastSavedExperiment = ref<ContentExperiment | null>(null);
+const experimentReview = ref<{
+    reviewBaseBody: MinimalContentDocument["body"];
+    baseBody: MinimalContentDocument["body"];
+    editedBody: MinimalContentDocument["body"];
+    changes: ReturnType<typeof diffExperimentBodies>;
+}>();
 const lastSavedSnapshot = ref<string | null>(null);
 const forcePreviewMotion = ref(false);
 const stagedDocumentsByLocale = ref<Record<string, MinimalContentDocument>>({});
@@ -374,18 +390,27 @@ const translationNotice = ref<{
     type: "success" | "error";
     message: string;
 } | null>(null);
+const savedEditorDocument = computed<MinimalContentDocument | null>(() =>
+    lastSavedSnapshot.value ? JSON.parse(lastSavedSnapshot.value) : null,
+);
+const pendingBodyChanges = computed(() => {
+    const original = savedEditorDocument.value;
+    return original && latestDocument.value
+        ? diffExperimentBodies(original.body, latestDocument.value.body)
+        : [];
+});
 const pendingDocumentChanges = computed<PendingDocumentChange[]>(() => {
     if (!latestDocument.value || !lastSavedSnapshot.value) {
         return [];
     }
 
     try {
-        const savedDocument = JSON.parse(lastSavedSnapshot.value) as unknown;
+        const savedDocument = savedEditorDocument.value;
         const savedValues = collectDocumentLeafValues(savedDocument);
         const currentValues = collectDocumentLeafValues(latestDocument.value);
         const paths = new Set([...savedValues.keys(), ...currentValues.keys()]);
 
-        return [...paths]
+        const metadata = [...paths]
             .filter(
                 (path) => {
                     const [rootKey] = path.split(".");
@@ -403,7 +428,7 @@ const pendingDocumentChanges = computed<PendingDocumentChange[]>(() => {
                     );
                 },
             )
-            .map((path) => ({
+            .map((path): PendingDocumentChange => ({
                 path,
                 label: formatDocumentChangeLabel(
                     path,
@@ -417,6 +442,11 @@ const pendingDocumentChanges = computed<PendingDocumentChange[]>(() => {
                     : "added",
             }))
             .sort((left, right) => left.label.localeCompare(right.label));
+        return [...metadata, ...pendingBodyChanges.value.map(change => ({
+            path: "body",
+            label: change.label,
+            kind: "changed" as const,
+        }))];
     } catch {
         return [];
     }
@@ -513,6 +543,7 @@ const duplicateSourceDocument = ref<MinimalContentDocument | null>(null);
 const hasLoadedInitialDocument = ref(false);
 const isHistoryMenuOpen = ref(false);
 const isActionsMenuOpen = ref(false);
+const isExperimentDialogOpen = ref(false);
 const isTranslationMenuOpen = ref(false);
 const isInlineTranslationEnabled = ref(false);
 const isFocusedEditActive = ref(false);
@@ -572,6 +603,28 @@ const canRenameSelectedUrl = computed(
 );
 const toBasePath = (path: string): string =>
     resolveContentLocalePath(path, contentI18nConfig.value).basePath;
+const runningExperiments = ref<ContentExperiment[]>([]);
+const runningError = ref("");
+const experimentRevision = ref(0);
+let inventoryRequest = 0;
+async function refreshExperiments() {
+    if (!runtimeConfig.public.content?.experiments?.enabled) return;
+    const request = ++inventoryRequest;
+    try {
+        const result = await $fetch<{ experiments: ContentExperiment[] }>("/api/content/experiment", { query: { view: "running" } });
+        if (request !== inventoryRequest) return;
+        runningExperiments.value = result.experiments;
+        runningError.value = "";
+        experimentRevision.value++;
+    } catch {
+        if (request === inventoryRequest) runningError.value = "Could not load running tests.";
+    }
+}
+watch(() => [selectedSummary.value?.path, activeLocale.value, selectedHistoryId.value, experimentRevision.value], () => {
+    const path = selectedSummary.value?.path;
+    emit("experiment-context", path && !selectedHistoryId.value && runtimeConfig.public.content?.experiments?.enabled
+        ? { path: toBasePath(path), locale: activeLocale.value, revision: experimentRevision.value } : null);
+}, { immediate: true });
 const currentEditedPath = computed(
     () => {
         const rawPath =
@@ -1345,6 +1398,8 @@ onMounted(() => {
         return;
     }
 
+    void refreshExperiments();
+    window.addEventListener("focus", refreshExperiments);
     window.addEventListener("pointerdown", handleHistoryMenuOutsidePointerDown);
     window.addEventListener("keydown", handleHistoryMenuEscape);
     window.addEventListener("resize", syncSaveBarPosition);
@@ -1372,6 +1427,8 @@ onBeforeUnmount(() => {
     saveBarResizeObserver = null;
 
     if (typeof window !== "undefined") {
+        window.removeEventListener("focus", refreshExperiments);
+        inventoryRequest++;
         window.removeEventListener("pointermove", handleSaveBarDragMove);
         window.removeEventListener("pointerup", handleSaveBarDragEnd);
         window.removeEventListener("pointercancel", handleSaveBarDragEnd);
@@ -2063,6 +2120,7 @@ function handleDocumentChange(document: MinimalContentDocument): void {
     hasLoadedInitialDocument.value = true;
 
     if (!wasBootstrapped || lastSavedSnapshot.value === null) {
+        savedSourceBody.value = clonePlain(selectedSummary.value?.document?.body ?? document.body);
         lastSavedSnapshot.value = serialized;
         updateUnsavedState(hasActiveLocaleStagedDocument.value);
     } else {
@@ -3096,6 +3154,53 @@ const openTranslatedLocale = async (locale: string): Promise<void> => {
     activeLocale.value = locale;
 };
 
+/** Capture exactly the component edits being reviewed before opening the modal. */
+function openEditedExperiment(): void {
+    const builder = builderRef.value;
+    if (!builder || !lastSavedSnapshot.value || !savedSourceBody.value) return;
+    if (!builder.commitPendingMetadata()) {
+        saveError.value = "Review the page metadata validation errors first.";
+        return;
+    }
+    const baseline = JSON.parse(lastSavedSnapshot.value) as MinimalContentDocument;
+    const editedBody = builder.getSerializedDocument().body;
+    const changes = diffExperimentBodies(baseline.body, editedBody);
+    if (!changes.length) {
+        saveError.value = "Edit a component or its content to create variant B.";
+        return;
+    }
+    saveError.value = null;
+    experimentReview.value = {
+        baseBody: clonePlain(savedSourceBody.value),
+        reviewBaseBody: baseline.body,
+        editedBody,
+        changes,
+    };
+    isExperimentDialogOpen.value = true;
+}
+
+/** Return the editor to A after B is persisted, retaining separate pending metadata. */
+function finishEditedExperiment(run: ContentExperiment): void {
+    const builder = builderRef.value;
+    const review = experimentReview.value;
+    if (!builder || !review || !lastSavedSnapshot.value) return;
+    const current = builder.getSerializedDocument();
+    if (JSON.stringify(current.body) === JSON.stringify(review.editedBody)) {
+        const baseline = JSON.parse(lastSavedSnapshot.value) as MinimalContentDocument;
+        builder.discardFocusedEditForReload();
+        isFocusedEditActive.value = false;
+        builder.loadDocument({ ...current, body: baseline.body });
+    }
+    void refreshExperiments();
+    lastSavedExperiment.value = run;
+    isExperimentDialogOpen.value = false;
+    experimentReview.value = undefined;
+    feedback.value.success?.("Variant B saved.", {
+        label: "View results",
+        href: "/admin/analytics?experiment=" + encodeURIComponent(run.id),
+    });
+}
+
 async function handleSaveDocument(): Promise<void> {
     if (isSavePending.value || !selectedSummary.value) {
         return;
@@ -3111,6 +3216,7 @@ async function handleSaveDocument(): Promise<void> {
 
     try {
         isSavePending.value = true;
+        lastSavedExperiment.value = null;
         saveError.value = null;
 
         if (!builder.commitPendingMetadata()) {
@@ -3145,6 +3251,7 @@ async function handleSaveDocument(): Promise<void> {
         const savedSnapshot = JSON.stringify(savedMinimalDocument);
         const currentSnapshot = JSON.stringify(serialized);
         latestDocument.value = clonePlain(savedMinimalDocument);
+        savedSourceBody.value = clonePlain(savedMinimalDocument.body);
         lastSavedSnapshot.value = savedSnapshot;
         if (savedSnapshot !== currentSnapshot) {
             builder.loadDocument(clonePlain(savedMinimalDocument));
@@ -3306,6 +3413,15 @@ const handleSiteTypographyFromActionsMenu = () => {
 const handleSiteThemeFromActionsMenu = () => {
     closeActionsMenu();
     builderRef.value?.openSiteThemePanel();
+};
+
+/** Opens experiment settings for the currently selected page and locale. */
+const openExperimentDialog = () => {
+    void refreshExperiments();
+    experimentReview.value = undefined;
+    closeActionsMenu();
+    actionsMenuRef.value?.querySelector("button")?.focus();
+    isExperimentDialogOpen.value = true;
 };
 
 const handleDuplicateFromActionsMenu = () => {
@@ -3714,6 +3830,16 @@ defineExpose({
                                 Site Theme
                             </button>
                             <button
+                                v-if="runtimeConfig.public.content?.experiments?.enabled === true"
+                                type="button"
+                                role="menuitem"
+                                class="content-admin-workbench__actions-item"
+                                :disabled="!selectedSummary || !!selectedHistoryId"
+                                @click="openExperimentDialog"
+                            >
+                                A/B testing <span v-if="!runningError">· {{ runningExperiments.length }} running</span>
+                            </button>
+                            <button
                                 type="button"
                                 role="menuitem"
                                 class="content-admin-workbench__actions-item"
@@ -4027,7 +4153,7 @@ defineExpose({
                                 :show-translate-section="
                                     isInlineTranslationEnabled
                                 "
-                                :on-save-focused-edit="handleFocusedEditorSave"
+                                :on-save-focused-edit="runtimeConfig.public.content?.experiments?.enabled ? undefined : handleFocusedEditorSave"
                                 :selected-translation-pointers="
                                     selectedTranslationPointers
                                 "
@@ -4100,7 +4226,11 @@ defineExpose({
                                                     }"
                                                     aria-hidden="true"
                                                 />
-                                                {{ pendingChangeStatus }}
+                                                <template v-if="lastSavedExperiment && !pendingChangeCount && lastSavedExperiment.path === selectedPath && lastSavedExperiment.locale === activeLocale">
+                                                    Variant B saved ·
+                                                    <NuxtLink :to="{ path: '/admin/analytics', query: { experiment: lastSavedExperiment.id } }">View results</NuxtLink>
+                                                </template>
+                                                <template v-else>{{ pendingChangeStatus }}</template>
                                             </span>
                                         </template>
                                     </RichTooltip>
@@ -4140,6 +4270,13 @@ defineExpose({
                                         </div>
                                     </div>
                                 <button
+                                    v-if="runtimeConfig.public.content?.experiments?.enabled && !selectedHistoryId && selectedSummary?.publicationState === 'published'"
+                                    type="button"
+                                    class="content-admin-workbench__button"
+                                    :disabled="isSavePending || isSelectingPage || !pendingBodyChanges.length"
+                                    @click="openEditedExperiment"
+                                >Save A/B</button>
+                                <button
                                     type="button"
                                     class="content-admin-workbench__button content-admin-workbench__button--primary"
                                     :class="[
@@ -4177,6 +4314,21 @@ defineExpose({
                 </div>
             </div>
         </div>
+
+        <ContentExperimentDialog
+            v-if="isExperimentDialogOpen && selectedSummary"
+            :key="currentEditedPath"
+            :path="toBasePath(selectedSummary.path)"
+            :locale="activeLocale"
+            :i18n="contentI18nConfig"
+            :pages="availablePages"
+            :running="runningExperiments"
+            :running-error="runningError"
+            @changed="refreshExperiments"
+            :review="experimentReview"
+            @variant-saved="finishEditedExperiment"
+            @close="isExperimentDialogOpen = false; experimentReview = undefined"
+        />
 
         <Teleport to="body">
             <Transition name="fade">

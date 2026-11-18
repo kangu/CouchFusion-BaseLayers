@@ -2203,9 +2203,14 @@ const confirmFocusedEditSession = async () => {
         return;
     }
 
+    if (!props.onSaveFocusedEdit) {
+        closeFocusedEditSession();
+        return;
+    }
+
     isFocusedEditSaving.value = true;
     try {
-        await props.onSaveFocusedEdit?.();
+        await props.onSaveFocusedEdit();
         closeFocusedEditSession();
     } finally {
         isFocusedEditSaving.value = false;

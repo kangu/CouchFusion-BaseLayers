@@ -21,12 +21,12 @@ describe("builder focused editor mode", () => {
         expect(workbench).toContain("waitForFocusedTreeSettle");
         expect(workbench).toContain("focusedEditSnapshot");
         expect(workbench).toContain("loadDocument(focusedEditSession.value.snapshot)");
-        expect(workbench).toContain("void restoreTreeFocusAfterFocusedEdit(session)");
+        expect(workbench).toContain("Object.assign(expandedRootNodes, session.expandedRootNodes)");
         expect(workbench).toContain("builder-focused-editor");
         expect(workbench).toContain('name="builder-focused-editor"');
     });
 
-    it("uses the app save path from the focused editor save bar", () => {
+    it("keeps focused edits pending in experiment-enabled workbenches and preserves the legacy save callback elsewhere", () => {
         const workbench = readLayerFile(
             "content/app/components/builder/Workbench.vue",
         );
@@ -35,8 +35,9 @@ describe("builder focused editor mode", () => {
         );
 
         expect(workbench).toContain("onSaveFocusedEdit?: () => Promise<void> | void");
-        expect(workbench).toContain("await props.onSaveFocusedEdit?.()");
-        expect(admin).toContain(":on-save-focused-edit=\"handleFocusedEditorSave\"");
+        expect(workbench).toContain("if (!props.onSaveFocusedEdit)");
+        expect(workbench).toContain("await props.onSaveFocusedEdit()");
+        expect(admin).toContain(":on-save-focused-edit=\"runtimeConfig.public.content?.experiments?.enabled ? undefined : handleFocusedEditorSave\"");
         expect(admin).toContain("async function handleFocusedEditorSave()");
         expect(workbench).toContain('"focused-edit-change"');
         expect(admin).toContain("const isFocusedEditActive = ref(false)");

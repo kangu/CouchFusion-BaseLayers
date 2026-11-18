@@ -32,19 +32,23 @@ const PANELS = [
 ];
 
 // local page api
+let loadSequence = 0;
 const load = async () => {
   if (!props.state.siteId.value) return;
+  const sequence = ++loadSequence;
   loading.value = true;
+  overview.value = null;
   error.value = null;
   try {
-    overview.value = await props.api.get(`site/overview`, {
+    const result = await props.api.get(`site/overview`, {
       ...props.state.params.value,
       compare: props.state.compare.value ? "1" : undefined,
     });
+    if (sequence === loadSequence) overview.value = result;
   } catch (err) {
-    error.value = errorMessage(err);
+    if (sequence === loadSequence) error.value = errorMessage(err);
   } finally {
-    loading.value = false;
+    if (sequence === loadSequence) loading.value = false;
   }
 };
 
@@ -59,6 +63,33 @@ watch(
 <template>
   <div>
     <p v-if="error" class="cfa-error">{{ error }}</p>
+    <section v-if="state.experiment.value" class="cfa-card" style="margin-bottom: 16px">
+      <div class="experiment-heading">
+        <h2>Variant comparison</h2>
+        <button class="cfa-btn" type="button" @click="state.experiment.value = ''">Show all traffic</button>
+      </div>
+      <template v-if="overview?.experiment">
+        <p v-if="overview.experiment.goal">Goal · {{ overview.experiment.goal.name }}</p>
+        <table class="cfa-table">
+          <thead>
+            <tr>
+              <th>Variant</th><th class="cfa-num">Exposed browsers</th>
+              <template v-if="overview.experiment.goal"><th class="cfa-num">Converted browsers</th><th class="cfa-num">Conversion rate</th></template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in overview.experiment.arms" :key="row.arm">
+              <th scope="row">{{ row.arm }}</th><td class="cfa-num">{{ row.exposed.toLocaleString() }}</td>
+              <template v-if="overview.experiment.goal">
+                <td class="cfa-num">{{ row.converted.toLocaleString() }}</td>
+                <td class="cfa-num">{{ row.exposed ? ((row.converted / row.exposed) * 100).toFixed(1) + "%" : "—" }}</td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+        <p class="cfa-small cfa-muted">Each browser counts once per variant. Counts include exposures in this period and subsequent activity through the earlier of period end or seven days after assignment.</p>
+      </template>
+    </section>
     <KpiCards :totals="overview?.totals ?? null" :previous="overview?.previous?.totals ?? null" :revenue="overview?.revenue" />
     <section class="cfa-card" style="margin-bottom: 16px" :style="{ opacity: loading ? 0.6 : 1 }">
       <TimeChart
@@ -67,7 +98,7 @@ watch(
         :previous="overview.previous?.series ?? null"
         :grain="overview.range.grain"
       />
-      <div v-else class="cfa-empty">Loading…</div>
+      <div v-else-if="loading" class="cfa-empty">Loading…</div>
     </section>
     <WorldMap :api="api" :state="state" />
     <div class="cfa-grid cfa-grid-2">
@@ -75,3 +106,7 @@ watch(
     </div>
   </div>
 </template>
+
+<style scoped>
+.experiment-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+</style>

@@ -3,6 +3,7 @@
  * aggregator (unfiltered, stored) and by filtered queries (on the fly).
  */
 import { localDay, localHour } from "./time";
+import { EXPOSURE_EVENT } from "./types";
 import type { DayRollup, DimEntry, Filter, HourBucket, RawEvent, Totals } from "./types";
 
 export const VISIT_GAP_MS = 30 * 60 * 1000;
@@ -203,9 +204,11 @@ const VISIT_DIMS = [
   "region", "city", "tag", "entry", "exit",
 ];
 
-/** True when a whole visit counts as a bounce: one pageview, no custom events. */
+/** A passive experiment exposure does not turn a one-page visit into an engaged visit. */
 export const isBounce = (visit: Visit): boolean =>
-  visit.pageviews.length <= 1 && visit.customs.length === 0;
+  visit.pageviews.length <= 1 && visit.customs.every(event =>
+    event.n === EXPOSURE_EVENT && event.experiments?.some(run =>
+      run.id === event.d?.experimentId && run.variant === event.d?.variant));
 
 /** Visit duration in whole seconds. */
 export const visitDuration = (visit: Visit): number => Math.round((visit.end - visit.start) / 1000);

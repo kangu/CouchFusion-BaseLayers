@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { getRequestHeader, type H3Event } from "h3";
 import type { EngineConfig } from "./config";
+import { attachExperimentAssignments } from "./experiment-ingestion";
 import { buildRawEvent } from "./hit";
 import { resolveGeo } from "./geo";
 import { ipMatchesCidrs, resolveClient } from "./net";
@@ -12,7 +13,7 @@ import { getDailySalt, visitorHash } from "./identity";
 import { enqueueRawEvent } from "./queue";
 import { ensureAppSite } from "./sites";
 import { localDay } from "./time";
-import type { SiteDoc } from "./types";
+import { EXPOSURE_EVENT, type SiteDoc } from "./types";
 import { isBot, parseUserAgent } from "./ua";
 
 export type CollectOutcome =
@@ -100,6 +101,15 @@ const runPipeline = async (
     random: randomBytes(4).toString("hex"),
   });
   if (!result.ok) return result.reason;
+  try {
+    await attachExperimentAssignments(event, result.doc, (body as { sentAt?: unknown }).sentAt);
+  } catch {
+    // Ordinary analytics must still work if the site's experiment signing key is unavailable.
+  }
+  const hit = result.doc;
+  if (hit.n === EXPOSURE_EVENT && !hit.experiments?.some(a => a.id === hit.d?.experimentId && a.variant === hit.d?.variant)) {
+    return "invalid";
+  }
   if (!enqueueRawEvent(config, result.doc)) return "queue_full";
   geoStats.stored += 1;
   if (result.doc.cc) geoStats.withCountry += 1;

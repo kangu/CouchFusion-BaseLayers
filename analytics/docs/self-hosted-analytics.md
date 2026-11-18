@@ -34,11 +34,25 @@ Most of these can be edited under Settings → Engine (not the db prefix or the 
 
 ## Privacy model
 
-- No cookies. Visitor = `sha256(dailySalt | site | ip | ua)`, truncated to 64 bits. Salts are random per site-local day and deleted after 2 days.
+- Standard collection is cookieless. Visitor = `sha256(dailySalt | site | ip | ua)`, truncated to 64 bits. Salts are random per site-local day and deleted after 2 days.
 - IP and raw user agent are never stored. Only browser/OS/device buckets, CDN country/region/city, screen and language are kept.
 - Visitors are unique per day. Range totals are the sum of daily uniques (Fathom/Plausible model).
 - Cross-day features (retention, multi-day attribution) work only with `identify(id)` or the opt-in persistent id.
 - Bots (crawler, preview, headless and script UAs) are dropped server-side.
+
+## Content experiment results
+
+The A/B testing panel appears when this site has a running test. Direct report links also work after a test stops. Choose **Show all traffic** on the variant comparison to clear the experiment and variant filters while keeping your date range. Open **Analytics → Overview** and choose the named traffic tab under **A/B testing**. The variant control narrows the dashboard cards, chart, map, dimension tables and CSV exports. The comparison always shows both arms. Active and stopped scenarios come from the authenticated Content registry, including runs with zero traffic. Removing a scenario filter restores ordinary traffic totals.
+
+The denominator is the number of distinct browser assignments with a verified exposure in the selected period. A qualifying pageview or named event must carry the same signed run and browser unit. It must occur at or after exposure, within seven days of assignment and before the end of the selected period. Repeated goals count once per browser. New runs have a frozen goal definition. Recent results can change as more browsers complete the goal. Dimension filters restrict the eligible visits. Results require retained raw hits and are bounded by `analytics_max_scan_days`.
+
+### Comparing scenarios across pages
+
+In **Admin → Analytics → Overview**, expand **Compare scenarios** and choose two or three runs. The table shows all four or eight combinations, including those with zero visitors. Its columns follow selection order. Choose a shared conversion goal to see the number and percentage of browsers that converted in each row. The table uses the overview's dates and dimension filters. Its scenario selections are independent of the single-scenario dashboard filter.
+
+A browser enters a row after verified exposures to every selected run within the period. Signed assignments on a common hit connect the per-run browser identifiers. A goal counts once per combination of browser assignments, after the final exposure and within every run's seven-day window. Previously collected raw events carrying those assignments are eligible. Use the single-scenario report to include visitors who only reached one tested page. A combined rate describes visitors who reached every selected test.
+
+Ordinary traffic uses the daily visitor hash. The optional Content integration also issues an independent 90-day HttpOnly assignment cookie for each run. The collector records the browser unit only within its seven-day measurement window. It ignores experiment cookies on cross-origin requests, identification hits and requests carrying DNT or GPC. A signing-key lookup failure leaves ordinary traffic collection available.
 
 ## Data model (CouchDB, all admin-only `_security`)
 

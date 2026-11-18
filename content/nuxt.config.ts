@@ -70,6 +70,7 @@ export default defineNuxtConfig({
     },
     public: {
       content: {
+        experiments: { enabled: false },
         runtimeStyling: {
           enabled: true,
           fonts: {

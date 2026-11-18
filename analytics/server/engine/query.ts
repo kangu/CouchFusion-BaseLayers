@@ -4,12 +4,13 @@
  * raw events (bounded by `analytics_max_scan_days`).
  */
 import type { EngineConfig } from "./config";
+import { compareExperimentCohorts, experimentCohort, type ExperimentBreakdown, type ExperimentSelection } from "./experiment-report";
 import { couch } from "./couch";
-import { importId, rollupId, SCAN_MARGIN_MS } from "./aggregator";
+import { firstCompleteRawMonth, importId, monthIndex, rollupId, SCAN_MARGIN_MS } from "./aggregator";
 import { buildVisits, computeRollups, mergeRollups, type MergedRollup } from "./rollup";
 import { mainDb, readRawEvents } from "./storage";
 import { addDays, dayEnd, dayStart, daysInRange, formatDay, localDay, localParts, normalizeDayInput } from "./time";
-import { ALL_DIMENSIONS, type DayRollup, type DimEntry, type Dimension, type Filter, type SiteDoc, type Totals } from "./types";
+import { ALL_DIMENSIONS, EXPERIMENT_CLOCK_SKEW_MS, type DayRollup, type DimEntry, type Dimension, type Filter, type SiteDoc, type Totals } from "./types";
 
 export type Grain = "hour" | "day" | "month";
 
@@ -189,6 +190,40 @@ export const rollupsForRange = async (
   return readStoredRollups(config, site, daysInRange(range.from, range.to, 5000));
 };
 
+/** Coalesce concurrent dashboard panels that scan the same site's raw shards. */
+const pendingExperimentReads = new Map<string, ReturnType<typeof readRawEvents>>();
+
+async function readExperimentPeriod(config: EngineConfig, site: SiteDoc, range: ResolvedRange) {
+  const days = daysInRange(range.from, range.to, 5000);
+  if (days.length > config.maxScanDays) throw new QueryError(400, `Experiment queries are limited to ${config.maxScanDays} days`);
+  const key = JSON.stringify([config.dbPrefix, site.id, range.fromTs, range.toTs]);
+  let pending = pendingExperimentReads.get(key);
+  if (!pending) {
+    const scanStart = range.fromTs - EXPERIMENT_CLOCK_SKEW_MS;
+    pending = firstCompleteRawMonth(config).then(firstMonth => {
+      if (monthIndex(scanStart) < firstMonth) {
+        throw new QueryError(400, "The selected period includes expired raw events. Select a more recent period.");
+      }
+      return readRawEvents(config, site.id, scanStart, range.toTs + EXPERIMENT_CLOCK_SKEW_MS);
+    }).finally(() => pendingExperimentReads.delete(key));
+    pendingExperimentReads.set(key, pending);
+  }
+  return pending;
+}
+
+export async function getExperimentComparison(config: EngineConfig, site: SiteDoc, query: Record<string, any>, ids: string[], goal?: SiteDoc["goals"][number]) {
+  const range = resolveRange(query, site.timezone);
+  const filters = parseFilters(query.filters);
+  const rows = await readExperimentPeriod(config, site, range);
+  return compareExperimentCohorts(rows, ids, range.fromTs, range.toTs, filters, goal);
+}
+
+async function experimentPeriod(config: EngineConfig, site: SiteDoc, range: ResolvedRange, filters: Filter[], experiment: ExperimentSelection) {
+  const { events, breakdown } = experimentCohort(await readExperimentPeriod(config, site, range), experiment, range.fromTs, range.toTs, filters);
+  const rollups = [...computeRollups(events, { timeZone: site.timezone, filters }).values()];
+  return { rollups, breakdown };
+}
+
 export interface SeriesPoint {
   t: string;
   pageviews: number;
@@ -250,6 +285,7 @@ export interface OverviewResult {
   totals: Totals & { bounceRate: number; avgDuration: number; viewsPerVisit: number };
   series: SeriesPoint[];
   revenue: Record<string, number>;
+  experiment?: ExperimentBreakdown;
   previous?: { totals: OverviewResult["totals"]; series: SeriesPoint[] };
 }
 
@@ -265,20 +301,25 @@ export const getOverview = async (
   config: EngineConfig,
   site: SiteDoc,
   query: Record<string, any>,
+  experiment?: ExperimentSelection,
 ): Promise<OverviewResult> => {
   const range = resolveRange(query, site.timezone);
   const filters = parseFilters(query.filters);
-  const rollups = await rollupsForRange(config, site, range, filters);
+  const current = experiment ? await experimentPeriod(config, site, range, filters, experiment) : undefined;
+  const rollups = current?.rollups ?? await rollupsForRange(config, site, range, filters);
   const merged = mergeRollups(rollups, new Set());
   const result: OverviewResult = {
     range: { preset: range.preset, from: formatDay(range.from), to: formatDay(range.to), grain: range.grain },
     totals: decorateTotals(merged.totals),
     series: buildSeries(rollups, range, site.timezone),
     revenue: merged.revenue,
+    ...(current ? { experiment: current.breakdown } : {}),
   };
   if (query.compare === "1" || query.compare === "true" || query.compare === true) {
     const prev = previousRange(range, site.timezone);
-    const prevRollups = await rollupsForRange(config, site, prev, filters);
+    const prevRollups = experiment
+      ? (await experimentPeriod(config, site, prev, filters, experiment)).rollups
+      : await rollupsForRange(config, site, prev, filters);
     result.previous = {
       totals: decorateTotals(mergeRollups(prevRollups, new Set()).totals),
       series: buildSeries(prevRollups, prev, site.timezone),
@@ -315,11 +356,15 @@ export const getMetrics = async (
   site: SiteDoc,
   dim: string,
   query: Record<string, any>,
+  experiment?: ExperimentSelection,
 ) => {
   if (!ALL_DIMENSIONS.includes(dim as Dimension)) throw new QueryError(400, `Unknown dimension: ${dim}`);
   const range = resolveRange(query, site.timezone);
   const filters = parseFilters(query.filters);
-  const merged: MergedRollup = mergeRollups(await rollupsForRange(config, site, range, filters), new Set([dim]));
+  const rollups = experiment
+    ? (await experimentPeriod(config, site, range, filters, experiment)).rollups
+    : await rollupsForRange(config, site, range, filters);
+  const merged: MergedRollup = mergeRollups(rollups, new Set([dim]));
   let rows = toRows(merged.dims[dim], typeof query.search === "string" ? query.search : undefined);
   if (dim === "prop" && typeof query.event === "string") {
     rows = rows.filter((row) => row.value.startsWith(`${query.event}\u001f`));

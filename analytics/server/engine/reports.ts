@@ -5,7 +5,8 @@
  */
 import type { EngineConfig } from "./config";
 import { SCAN_MARGIN_MS } from "./aggregator";
-import { createExclusionMatcher } from "./exclusions";
+import { stepMatches, type Step } from "./step";
+export { stepMatches, type Step } from "./step";
 import { parseFilters, QueryError, resolveRange, type ResolvedRange } from "./query";
 import { buildVisits, filterVisit, isBounce, visitAttribute, visitDuration, type Visit } from "./rollup";
 import { readRawEvents } from "./storage";
@@ -38,11 +39,6 @@ export const loadVisits = async (config: EngineConfig, site: SiteDoc, query: Rec
   return { range, filters, visits, timeZone: site.timezone };
 };
 
-export interface Step {
-  type: "path" | "event";
-  value: string;
-}
-
 export const parseSteps = (raw: unknown, min = 1, max = 10): Step[] => {
   const steps = (Array.isArray(raw) ? raw : [])
     .filter((s) => s && typeof s.value === "string" && s.value.trim())
@@ -50,12 +46,6 @@ export const parseSteps = (raw: unknown, min = 1, max = 10): Step[] => {
     .map((s) => ({ type: s.type === "event" ? "event" : "path", value: String(s.value).trim().slice(0, 200) }) as Step);
   if (steps.length < min) throw new QueryError(400, `At least ${min} step(s) required`);
   return steps;
-};
-
-/** True when an event satisfies a step (paths accept a trailing `*`). */
-export const stepMatches = (event: RawEvent, step: Step): boolean => {
-  if (step.type === "event") return event.t === "ev" && event.n === step.value;
-  return event.t === "pv" && createExclusionMatcher([step.value])(event.p);
 };
 
 const distinct = (visits: Visit[]) => new Set(visits.map((v) => v.visitor)).size;

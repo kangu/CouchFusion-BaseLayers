@@ -104,18 +104,24 @@ const summary = computed(() => {
 });
 
 // local page api
+let requestSequence = 0;
 const load = async () => {
   if (!props.state.siteId.value) return;
+  const request = ++requestSequence;
   loading.value = true;
   error.value = null;
   try {
-    rows.value = (await props.api.get("site/metrics/country", { ...props.state.params.value, limit: 300 })).rows;
+    const result = await props.api.get("site/metrics/country", { ...props.state.params.value, limit: 300 });
+    if (request === requestSequence) rows.value = result.rows;
   } catch (err) {
+    if (request !== requestSequence) return;
     error.value = errorMessage(err);
     rows.value = [];
   } finally {
-    loading.value = false;
-    draw(1);
+    if (request === requestSequence) {
+      loading.value = false;
+      draw(1);
+    }
   }
 };
 

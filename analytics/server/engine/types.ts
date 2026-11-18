@@ -2,6 +2,17 @@
  * Shared engine document shapes.
  */
 
+export const EXPOSURE_EVENT = "experiment_exposure";
+export const EXPERIMENT_OUTCOME_WINDOW_MS = 7 * 86400_000;
+export const EXPERIMENT_CLOCK_SKEW_MS = 5 * 60_000;
+
+export interface ExperimentAssignment {
+  id: string;
+  variant: "A" | "B";
+  unit: string;
+  issuedAt: number;
+}
+
 /** Raw hit stored in `<prefix>_raw_<yyyy>_<mm>`. Short keys keep docs small. */
 export interface RawEvent {
   _id: string;
@@ -33,6 +44,10 @@ export interface RawEvent {
   tg?: string | null;
   uid?: string | null;
   pid?: string | null;
+  /** Verified first-party experiment cookies. Never populated from event properties. */
+  experiments?: ExperimentAssignment[];
+  /** Bounded client occurrence time for ordering experiment hits across network retries. */
+  experimentTs?: number;
   /** Imported rows keep their origin. */
   src?: string;
 }

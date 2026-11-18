@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useLocalStorage } from "@vueuse/core";
 import { normalizeRemoteHost } from "#database/utils/remote-host";
+import ConflictResolver from "#database/components/datasync/ConflictResolver.vue";
 import ReplicationConsole from "#database/components/datasync/ReplicationConsole.vue";
 import type { ReplicationPreviewResponse } from "#database/utils/replication-preview";
 import {
@@ -138,6 +139,8 @@ const replicationPollers = ref<Record<string, ReturnType<typeof setInterval>>>(
     {},
 );
 
+const conflictDocId = ref<string | null>(null);
+const conflictDatabase = ref<string | null>(null);
 const compareDialogOpen = ref(false);
 const compareDbName = ref<string | null>(null);
 const compareSearch = ref("");
@@ -967,7 +970,9 @@ const getReplicationSummary = (dbName: string): string =>
 </script>
 
 <template>
+
     <section class="ds-root ds">
+        <ConflictResolver v-if="conflictDatabase" :db-name="conflictDatabase" :doc-id="conflictDocId ?? undefined" :host="trimmedHost" :username="username" :password="password" @close="conflictDatabase = null; conflictDocId = null" @resolved="fetchCompareDocs" />
         <!-- Not connected: step 1 of a small wizard. The databases table only exists once connected. -->
         <div v-if="connection !== 'connected'" class="ds-wizard">
             <ol class="ds-steps" aria-label="Data sync steps">
@@ -1139,6 +1144,7 @@ const getReplicationSummary = (dbName: string): string =>
                                     <button type="button" class="ds-btn ds-btn--small" :disabled="compareLoading" @click="openCompareDialog(db)">
                                         Compare docs
                                     </button>
+                                    <button type="button" class="ds-btn ds-btn--small" @click="conflictDocId = null; conflictDatabase = db">Resolve conflicts</button>
                                 </div>
                                 <p v-if="getReplicationSummary(db)" class="ds-muted ds-small">{{ getReplicationSummary(db) }}</p>
                                 <div v-if="telemetryMap[buildReplicationKey(db, 'down')] || telemetryMap[buildReplicationKey(db, 'up')]" class="ds-live-links">
@@ -1189,6 +1195,7 @@ const getReplicationSummary = (dbName: string): string =>
             @close="closeReplicationConsole"
             @confirm="confirmReplication"
             @rerun="runReplicationPreview"
+            @resolve="conflictDocId = $event; conflictDatabase = replicationConsole.dbName"
         />
 
         <dialog
@@ -1363,6 +1370,7 @@ const getReplicationSummary = (dbName: string): string =>
                                         <div
                                             class="flex flex-wrap items-center gap-2"
                                         >
+                                            <button type="button" class="ds-btn ds-btn--small" @click="conflictDocId = entry.id; conflictDatabase = compareDbName">Compare / resolve revisions</button>
                                             <button
                                                 type="button"
                                                 class="inline-flex items-center rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
