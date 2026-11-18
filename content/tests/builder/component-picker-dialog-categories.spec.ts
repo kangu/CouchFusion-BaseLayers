@@ -138,13 +138,11 @@ describe("ComponentPickerDialog category management", () => {
     expect(wrapper.find(".component-picker-manage-button").text()).toBe("Categories");
     expect(wrapper.find('[aria-label="Desktop preview"]').exists()).toBe(true);
     expect(wrapper.find('[aria-label="Mobile preview"]').exists()).toBe(true);
-    expect(wrapper.find('[aria-label="Sort by updated"]').exists()).toBe(true);
-    expect(wrapper.find('[aria-label="Sort by name"]').exists()).toBe(true);
-    expect(wrapper.findAll(".rich-tooltip")).toHaveLength(4);
+    expect(wrapper.find('[aria-label="Sort by updated"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Sort by name"]').exists()).toBe(false);
+    expect(wrapper.findAll(".rich-tooltip")).toHaveLength(2);
     expect(wrapper.find('[aria-label="Desktop preview"]').attributes("title")).toBeUndefined();
     expect(wrapper.find('[aria-label="Mobile preview"]').attributes("title")).toBeUndefined();
-    expect(wrapper.find('[aria-label="Sort by updated"]').attributes("title")).toBeUndefined();
-    expect(wrapper.find('[aria-label="Sort by name"]').attributes("title")).toBeUndefined();
     expect(wrapper.find(".component-picker-density-control__label").text()).toBe(
       "Thumbs",
     );

@@ -43,7 +43,7 @@
                         {{ manageCategoriesOpen ? "Picker" : "Categories" }}
                     </button>
                     <PreviewDeviceToggle v-model="previewDevice" />
-                    <div class="component-picker-sort-control" aria-label="Sort components">
+                    <div v-if="hasUpdatedDates" class="component-picker-sort-control" aria-label="Sort components">
                         <div class="component-picker-view-toggle" aria-label="Sort components">
                             <RichTooltip
                                 title="Sort by updated"
@@ -634,11 +634,15 @@ const getComponentUpdatedTime = (definition: ComponentDefinition): number | null
     return Number.isFinite(timestamp) ? timestamp : null;
 };
 
+const hasUpdatedDates = computed(() =>
+    props.componentOptions.some((definition) => getComponentUpdatedTime(definition) !== null),
+);
+
 const sortComponentDefinitions = (
     definitions: ComponentDefinition[],
 ): ComponentDefinition[] => {
     const sorted = [...definitions];
-    if (sortMode.value === "name") {
+    if (!hasUpdatedDates.value || sortMode.value === "name") {
         return sorted.sort(compareComponentNames);
     }
 

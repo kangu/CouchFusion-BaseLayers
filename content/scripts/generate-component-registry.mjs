@@ -1505,7 +1505,7 @@ const generateRecords = async (vueFiles, helpers) => {
       console.warn(`[registry] skipped ${path.relative(process.cwd(), file)}: file no longer exists`)
       continue
     }
-    const { source, stats: sourceStats } = loaded
+    const { source } = loaded
     const { descriptor } = helpers.compiler.parse(source, { filename: file })
     const componentName = path.basename(file, '.vue')
 
@@ -1526,8 +1526,7 @@ const generateRecords = async (vueFiles, helpers) => {
       id: toKebabCase(componentName),
       label: toTitleCase(componentName),
       category: 'default',
-      description: `Auto-generated registry entry for ${componentName}.`,
-      lastUpdatedAt: sourceStats.mtime.toISOString()
+      description: `Auto-generated registry entry for ${componentName}.`
     }
 
     if (props.length > 0) {
