@@ -1,4 +1,4 @@
-import { manualInvoiceDocument, manualSmartBillPayload } from './products-manual-invoice';
+import { manualInvoiceDocument, manualSmartBillPayload, orderInvoiceId } from './products-manual-invoice';
 import { PaymentsError, type PaymentDocument } from '../../../payments/server/utils/payments-model';
 import type { CheckoutStore, ProductsCheckout } from './products-checkout';
 import { smartBillPayload, smartBillReadiness, type SmartBillConfig, type SmartBillInvoice, type SmartBillPayload } from './products-smartbill';
@@ -13,7 +13,7 @@ export function productsInvoiceSummary(o:InvoicedCheckout,admin=false){
  return {checkoutId:o.id,state:j.state,mode:j.result?j.result.isDraft?'draft':'invoice':j.payload?j.payload.isDraft?'draft':'invoice':null,series:j.result?.series??'',number:j.result?.number??'',issuedAt:j.issuedAt??null,
   // Drafts and SmartBill edit links never go to customers; the view link is a private bearer URL.
   ...(j.state==='issued'&&j.result&&!j.result.isDraft?{viewUrl:j.result.documentViewUrl}:{}),
-  ...(admin?{_rev:o._rev,title:o.title,buyer:`${o.billing.firstName} ${o.billing.lastName}`,email:o.billing.email,amountMinor:o.amountMinor,currency:o.currency,source:(o as any).type==='products_manual_invoice'?'manual':'checkout',queuedAt:j.queuedAt,reason:j.reason??'',attemptedAt:j.attemptedAt??null,documentId:j.result?.documentId??null,editUrl:j.result?.documentUrl??'',paymentEnvironment:j.paymentEnvironment,checkoutState:o.state}:{}),
+  ...(admin?{_rev:o._rev,title:o.title,buyer:`${o.billing.firstName} ${o.billing.lastName}`,email:o.billing.email,amountMinor:o.amountMinor,currency:o.currency,source:(o as any).source?.kind==='order'?'order':(o as any).type==='products_manual_invoice'?'manual':'checkout',orderNumber:(o as any).source?.number??null,queuedAt:j.queuedAt,reason:j.reason??'',attemptedAt:j.attemptedAt??null,documentId:j.result?.documentId??null,editUrl:j.result?.documentUrl??'',paymentEnvironment:j.paymentEnvironment,checkoutState:o.state}:{}),
  };
 }
 export function createProductsInvoiceService(deps:{store:ProductsInvoiceStore;config:()=>SmartBillConfig;issue:(payload:SmartBillPayload)=>Promise<SmartBillInvoice>;clock?:()=>Date}){
@@ -36,9 +36,19 @@ export function createProductsInvoiceService(deps:{store:ProductsInvoiceStore;co
     if(old.invoice.state!=='local-draft')throw new PaymentsError(409,'Submitted invoices cannot be edited locally.');
     if(!body._rev){if(JSON.stringify(old.lines)===JSON.stringify(candidate.lines)&&JSON.stringify(old.billing)===JSON.stringify(candidate.billing)&&old.notes===candidate.notes)return old;throw new PaymentsError(409,'Reload the saved draft before editing.');}
     if(body._rev!==old._rev)throw new PaymentsError(409,'Draft changed. Reload before saving.');
+    if(old.source?.kind==='order'&&old.payment&&candidate.amountMinor!==old.amountMinor){
+     throw new PaymentsError(422,'The invoice total must match the amount paid for the order.');
+    }
    }
-   return deps.store.save({...candidate,updatedBy:actor,updatedAt:clock().toISOString(),...(old?{_rev:old._rev,createdBy:old.createdBy,createdAt:old.createdAt,invoice:old.invoice}:{})} as any);
+   return deps.store.save({...candidate,updatedBy:actor,updatedAt:clock().toISOString(),...(old?{_rev:old._rev,createdBy:old.createdBy,createdAt:old.createdAt,invoice:old.invoice,...(old.source?{source:old.source,payment:old.payment??null,title:`Comanda #${old.source.number} · ${candidate.title}`}:{})}:{})} as any);
   },
+  /** Saves the draft built by orderInvoiceDocument once; later calls return the stored invoice. */
+  async orderInvoiceSave(doc:any){
+   if(doc?.source?.kind!=='order'||doc.id!==orderInvoiceId(doc.source.number))throw new PaymentsError(422,'Invalid order invoice.');
+   const old=await deps.store.get<any>(doc._id);if(old)return old;
+   try{return await deps.store.save(doc);}catch(e){if(e instanceof PaymentsError&&e.statusCode===409){const won=await deps.store.get<any>(doc._id);if(won)return won;}throw e;}
+  },
+  async orderInvoiceGet(number:number){const d=await deps.store.get<InvoicedCheckout>(`checkout:${orderInvoiceId(number)}`);return d?productsInvoiceSummary(d,true):null;},
   async manualGet(id:string){const d=await deps.store.get<any>(`checkout:${id}`);if(!d||d.type!=='products_manual_invoice')throw new PaymentsError(404,'Manual invoice not found.');return d;},
   async manualSubmit(id:string,body:any){
    const c=deps.config(),ready=smartBillReadiness(c);
@@ -91,7 +101,7 @@ export function createProductsInvoiceService(deps:{store:ProductsInvoiceStore;co
   async list(limit:number,page=1,search='',status=''){
    const all=await deps.store.invoiceList(10001);if(all.length>10000)throw new PaymentsError(503,'Invoice search limit reached. Use a dedicated index for a larger ledger.');
    const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const q=normalize(search);
-   const rows=all.map(o=>productsInvoiceSummary(o,true)!).filter(r=>(!status||r.state===status)&&(!q||normalize(`${r.buyer} ${r.email} ${r.title} ${r.series} ${r.number} ${r.checkoutId}`).includes(q))).sort((a,b)=>String(b.queuedAt).localeCompare(String(a.queuedAt))||a.checkoutId.localeCompare(b.checkoutId));
+   const rows=all.map(o=>productsInvoiceSummary(o,true)!).filter(r=>(!status||r.state===status)&&(!q||normalize(`${r.buyer} ${r.email} ${r.title} ${r.series} ${r.number} ${r.checkoutId}${r.orderNumber?` comanda ${r.orderNumber} order ${r.orderNumber}`:""}`).includes(q))).sort((a,b)=>String(b.queuedAt).localeCompare(String(a.queuedAt))||a.checkoutId.localeCompare(b.checkoutId));
    const pages=Math.max(1,Math.ceil(rows.length/limit)),current=Math.min(page,pages);return {items:rows.slice((current-1)*limit,current*limit),total:rows.length,page:current,pages};
   },
  };

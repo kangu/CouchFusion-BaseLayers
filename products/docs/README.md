@@ -54,7 +54,7 @@ title and button.
 | Edit order | `/admin/products/orders/:number` | Edit order |
 
 - **All products**: status tabs All / Published / Drafts / Trash with counts, category filter,
-  search by name or SKU; columns image, name (Edit, Trash or Restore, Delete permanently),
+  search by name, SKU or GTIN/ISBN; columns image, name (Edit, Trash or Restore, Delete permanently),
   status (Published / Draft / Trash badge), SKU,
   stock, price (sale price with the regular one struck through, a range for variable products),
   categories, date.
@@ -109,6 +109,8 @@ product changes or is deleted.
 - **Linked both ways**: order lines link to their product; the product screen has an *Orders*
   box with the orders that contain it, and the Orders list filters by product
   (`?product=<id>`). The Orders list searches order number, customer, email and product.
+- Admin searches (products, orders, the order's product picker) ignore case and diacritics
+  (`matchesSearch` in `utils/product.ts`): "prosti" finds "proști".
 - Orders are numbered 1, 2, 3, … The currency is the store currency at the time the order was
   created.
 - When an order moves stock, the product's revision changes: a product screen opened before
@@ -155,9 +157,12 @@ Field names follow WooCommerce's REST API, in camelCase:
 | `name`, `slug`, `status` (`published` / `draft` / `trash`) | `name`, `slug`, `status` (`publish` / `draft` / `trash`) |
 | `productType` (`simple` / `variable`) | `type` |
 | `featured` | `featured` |
+| `virtual` (not shipped; invoiced as a service) | `virtual` |
+| `taxClass` (`""` Standard / `reduced-rate` / `zero-rate`) | `tax_class` |
 | `description`, `shortDescription` (HTML) | `description`, `short_description` |
 | `regularPrice`, `salePrice` (numbers, store currency) | `regular_price`, `sale_price` (strings) |
 | `sku`, `manageStock`, `stockQuantity`, `stockStatus` (`instock` / `outofstock` / `onbackorder`) | `sku`, `manage_stock`, `stock_quantity`, `stock_status` |
+| `globalUniqueId` (GTIN / UPC / EAN / ISBN) | `global_unique_id` |
 | `weight`, `dimensions.{length,width,height}` | `weight`, `dimensions` |
 | `image`, `gallery` (URLs) | `images[0]`, `images[1…]` |
 | `categoryIds`, `tags` (strings) | `categories`, `tags` |
@@ -238,3 +243,29 @@ for the shared invoice ledger). They represent independent financial drafts, not
 no payment, stock or enrollment is fabricated. Admin creation/editing uses revisions; explicit
 submission freezes the request and the normal CAS issuance worker sends it once. This separate
 kind is necessary for invoices without a checkout. The customer checkout APIs cannot access them.
+
+## Invoices for orders (mixed categories)
+
+Books, course editions and trips are all products here (an edition's price is its
+`productId`), so one order — and one invoice — can mix them.
+
+- Products carry WooCommerce's **Tax class** (`taxClass`: Standard / Reduced rate / Zero rate)
+  and **Virtual** (`virtual`: not shipped, invoiced as a service). Books: Reduced rate, not
+  virtual. Courses and trips: Standard, virtual.
+- `orderInvoiceDocument(order, products, actor)` (`server/utils/products-manual-invoice.ts`)
+  builds a local invoice draft from an order: billing from the order, one line per item with
+  `taxClass` / `isService` from the product, shipping as a "Transport" line (Standard, service),
+  `source: {kind:'order', number}` and, for processing/completed orders, `payment: {method, paidAt}`.
+  Its id comes from the order number (`orderInvoiceId`), so an order has one invoice;
+  `orderInvoiceSave` stores it once and returns the stored one afterwards.
+- `manualSmartBillPayload` sends each line with its own VAT (`taxName`/`taxPercentage`, or the
+  `reducedTax*` / `zeroTax*` settings) and unit (`measuringUnitName` for services,
+  `goodsMeasuringUnitName`, default `buc`, for goods). A final invoice for a paid order records
+  the payment (`smartBillPaymentType`: bank transfer → Ordin plata, cash on delivery → Ramburs,
+  card → Card, otherwise Alta incasare); drafts carry no payment.
+- The order screen shows an invoice button when the app sets `orderInvoicePath` and
+  `orderInvoiceApi` in `runtimeConfig.public.products`.
+- Tests: `layers/payments/tests/order-invoices.spec.ts`.
+
+Order invoices require an individual billing address in Romania. Editing a paid order's invoice
+can correct its details or line descriptions while preserving the total collected.

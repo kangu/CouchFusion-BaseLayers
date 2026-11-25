@@ -20,6 +20,29 @@ const [{ data, error: loadError }, { data: productData, refresh: refreshProducts
   }),
 ]);
 
+// Optional invoicing (set by the app): the editor page that opens an order's invoice and the API
+// that says whether the order already has one. Without them the order screen has no invoice link.
+const settings = useRuntimeConfig().public.products ?? {};
+const invoicePath = String(settings.orderInvoicePath ?? "");
+const invoiceApi = String(settings.orderInvoiceApi ?? "");
+const invoiceData = invoicePath && invoiceApi ? (await useFetch<{ invoice: { state: string; series: string; number: string } | null }>(
+  () => `${invoiceApi}/${number.value}`,
+  { getCachedData: freshProductsData, key: `products-admin-order-invoice-${number.value}` },
+)).data : ref(null);
+const INVOICE_STATES: Record<string, string> = {
+  "local-draft": "Invoice draft",
+  queued: "Invoice queued",
+  issuing: "Invoice being issued",
+  issued: "Invoice issued",
+  review: "Invoice needs review",
+};
+const invoiceLabel = computed(() => {
+  const invoice = invoiceData.value?.invoice;
+  if (!invoice) return "Create invoice";
+  const label = INVOICE_STATES[invoice.state] ?? "Invoice issued";
+  return invoice.number ? [label, invoice.series, invoice.number].join(" ") : label;
+});
+
 // The screen works on a copy; the stored order stays in `data` until a save succeeds.
 const order = ref<OrderDocument | null>(null);
 watch(data, (value) => (order.value = value ? JSON.parse(JSON.stringify(value.order)) : null), { immediate: true });
@@ -90,6 +113,7 @@ const remove = async () => {
 <template>
   <ProductsAdminPage title="Edit order" :notice="notice" @dismiss="notice = null">
     <template #actions>
+      <NuxtLink v-if="invoicePath && invoiceApi && order" :to="`${invoicePath}?order=${number}`" class="pa-btn">{{ invoiceLabel }}</NuxtLink>
       <NuxtLink to="/admin/products/orders/new" class="pa-btn">Add order</NuxtLink>
     </template>
     <p v-if="loadError" class="pa-notice pa-notice--error">

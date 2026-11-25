@@ -63,6 +63,9 @@ Consumed by: `apps/paleologu-prosti` (test app).
 - Admin routes and pages stay under `/api/admin/products` and `/admin/products`, so the
   separate `orders` layer (`/admin/orders`, `/api/orders`) never clashes with them.
 - Store settings live in `runtimeConfig.public.products` (flat keys, `NUXT_PUBLIC_PRODUCTS_*`).
+  `orderInvoicePath` + `orderInvoiceApi` (optional) turn on the order screen's invoice button;
+  the invoice documents themselves are built by `orderInvoiceDocument` in
+  `server/utils/products-manual-invoice.ts` and stored by the app's invoice service.
 
 ## Dependencies
 

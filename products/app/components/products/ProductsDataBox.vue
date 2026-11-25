@@ -2,7 +2,7 @@
 // WooCommerce's "Product data" box: Simple / Variable dropdown, then the tabs General,
 // Inventory, Shipping, Attributes and Variations.
 import { computed, ref, watch } from "vue";
-import { STOCK_STATUS_LABELS, type Product, type ProductErrors, type StockStatus } from "#products/utils/product";
+import { STOCK_STATUS_LABELS, TAX_CLASS_LABELS, type Product, type TaxClass, type ProductErrors, type StockStatus } from "#products/utils/product";
 import ProductsVariations from "./ProductsVariations.vue";
 
 const product = defineModel<Product>({ required: true });
@@ -99,6 +99,9 @@ const removeAttribute = (index: number) => {
         <option value="simple">Simple product</option>
         <option value="variable">Variable product</option>
       </select>
+      <label class="pa-check pdb__virtual" title="Not shipped: a course, a trip or another service. Invoiced as a service.">
+        <input v-model="product.virtual" type="checkbox" /> Virtual
+      </label>
     </header>
 
     <div class="pdb__layout">
@@ -130,6 +133,13 @@ const removeAttribute = (index: number) => {
             <span v-if="err('salePrice')" class="pa-error">{{ err("salePrice") }}</span>
             <span v-else class="pa-hint">Leave empty when the product is not on sale.</span>
           </label>
+          <label class="pa-field">
+            <span>Tax class</span>
+            <select v-model="product.taxClass">
+              <option v-for="(label, value) in TAX_CLASS_LABELS" :key="value" :value="value as TaxClass">{{ label }}</option>
+            </select>
+            <span class="pa-hint">The VAT rate used on invoices, e.g. Reduced rate for books.</span>
+          </label>
         </div>
 
         <!-- Inventory -->
@@ -139,6 +149,12 @@ const removeAttribute = (index: number) => {
             <input v-model.trim="product.sku" type="text" :class="{ 'pa-invalid': err('sku') }" />
             <span v-if="err('sku')" class="pa-error">{{ err("sku") }}</span>
             <span v-else class="pa-hint">Stock keeping unit: a unique code for this product.</span>
+          </label>
+          <label v-if="!isVariable" class="pa-field">
+            <span>GTIN, UPC, EAN, or ISBN</span>
+            <input v-model.trim="product.globalUniqueId" type="text" inputmode="numeric" :class="{ 'pa-invalid': err('globalUniqueId') }" />
+            <span v-if="err('globalUniqueId')" class="pa-error">{{ err("globalUniqueId") }}</span>
+            <span v-else class="pa-hint">The product's barcode number, e.g. a book's ISBN.</span>
           </label>
           <template v-if="!isVariable">
             <label class="pa-check">
@@ -216,6 +232,7 @@ const removeAttribute = (index: number) => {
 
 <style scoped>
 .pdb__type { width: auto; font-weight: 600; }
+.pdb__virtual { margin-left: 0.75rem; font-weight: 400; }
 .pdb__layout { display: grid; grid-template-columns: 10rem minmax(0, 1fr); min-height: 16rem; }
 .pdb__tabs { display: grid; align-content: start; border-right: 1px solid var(--pa-line); background: var(--pa-sunken); border-bottom-left-radius: var(--pa-radius); }
 .pdb__tabs button {

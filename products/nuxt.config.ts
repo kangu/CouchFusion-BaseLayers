@@ -19,6 +19,8 @@ export default defineNuxtConfig({
         dimensionUnit: "cm",
         // ImageKit folder for product images (needs the imagekit layer; otherwise paste URLs).
         imageFolder: "products",
+        orderInvoicePath: "",
+        orderInvoiceApi: "",
       },
     },
   },

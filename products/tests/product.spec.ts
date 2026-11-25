@@ -10,6 +10,7 @@ import {
   slugify,
   stockSummary,
   type ProductAttribute,
+  matchesSearch,
 } from "../utils/product";
 
 const NOW = "2026-11-10T10:00:00.000Z";
@@ -104,6 +105,30 @@ describe("normalizeProduct", () => {
     expect(product.attributes).toEqual([{ name: "Material", options: ["in", "bumbac"], visible: true, variation: false }]);
     expect(product.customFields).toEqual([{ key: "care", value: "30°" }]);
     expect(product.tags).toEqual(["vară"]);
+  });
+
+  it("keeps the tax class and the virtual flag, defaulting to Standard and shipped", () => {
+    const book = normalizeProduct({ name: "Carte", taxClass: "reduced-rate" }).product;
+    expect([book.taxClass, book.virtual]).toEqual(["reduced-rate", false]);
+    const course = normalizeProduct({ name: "Curs", taxClass: "luxury", virtual: true }).product;
+    expect([course.taxClass, course.virtual]).toEqual(["", true]);
+  });
+
+  it("keeps a GTIN / ISBN and rejects one that is not a number", () => {
+    expect(normalizeProduct({ name: "Carte", globalUniqueId: " 978-606-40-3196-9 " }).product.globalUniqueId)
+      .toBe("978-606-40-3196-9");
+    expect(normalizeProduct({ name: "Carte" }).product.globalUniqueId).toBe("");
+    expect(normalizeProduct({ name: "Carte", globalUniqueId: "ISBN?" }).errors.globalUniqueId).toBeTruthy();
+  });
+});
+
+describe("matchesSearch", () => {
+  it("ignores case and Romanian diacritics", () => {
+    expect(matchesSearch("prosti", "Ce ne facem cu atîția proști?")).toBe(true);
+    expect(matchesSearch("ATITIA", "Ce ne facem cu atîția proști?")).toBe(true);
+    expect(matchesSearch("3196-9", "Carte", "978-606-40-3196-9")).toBe(true);
+    expect(matchesSearch("tricou", "Ce ne facem", "")).toBe(false);
+    expect(matchesSearch("  ", "orice")).toBe(true);
   });
 });
 

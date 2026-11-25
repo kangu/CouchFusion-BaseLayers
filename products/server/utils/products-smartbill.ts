@@ -1,12 +1,15 @@
 import { PaymentsError } from '../../../payments/server/utils/payments-model';
 import type { ProductsCheckout } from './products-checkout';
-export interface SmartBillConfig {enabled:boolean|string;email:string;token:string;companyVatCode:string;seriesName:string;taxName:string;taxPercentage:string;measuringUnitName:string;mode:'draft'|'invoice'}
+export interface SmartBillConfig {enabled:boolean|string;email:string;token:string;companyVatCode:string;seriesName:string;taxName:string;taxPercentage:string;measuringUnitName:string;mode:'draft'|'invoice';
+ /** Optional: the VAT used by products in the "Reduced rate" / "Zero rate" tax class, and the unit for goods (not virtual). */
+ reducedTaxName?:string;reducedTaxPercentage?:string;zeroTaxName?:string;zeroTaxPercentage?:string;goodsMeasuringUnitName?:string}
 export interface SmartBillInvoice {documentId:number;series:string;number:string;documentUrl:string;documentViewUrl:string;isDraft:boolean}
 export function smartBillReadiness(c:SmartBillConfig){
  const missing=['email','token','companyVatCode','seriesName','taxName','taxPercentage','measuringUnitName'].filter(k=>typeof c[k as keyof SmartBillConfig]!=='string'||!String(c[k as keyof SmartBillConfig]).trim());
  if(c.email&&!/^[^@\s:]+@[^@\s]+\.[^@\s]+$/.test(c.email))missing.push('valid API email');
  if(c.taxPercentage&&(!/^\d+(\.\d{1,2})?$/.test(c.taxPercentage)||Number(c.taxPercentage)>100))missing.push('valid tax percentage');
  if(!['draft','invoice'].includes(c.mode))missing.push('valid mode');
+ for(const k of ['reducedTaxPercentage','zeroTaxPercentage'] as const){const v=c[k];if(v&&(!/^\d+(\.\d{1,2})?$/.test(v)||Number(v)>100))missing.push(`valid ${k}`);}
  return {enabled:String(c.enabled)==='true',ready:missing.length===0,missing,mode:c.mode,provider:'smartbill'};
 }
 export function smartBillPayload(o:ProductsCheckout,c:SmartBillConfig,environment:string,now=new Date()){
