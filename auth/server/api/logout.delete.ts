@@ -2,6 +2,10 @@ import { defineEventHandler, createError, setHeader, getCookie } from "h3"
 import { logout } from '#database/utils/couchdb'
 
 export default defineEventHandler(async (event) => {
+  if (event.context.cloudflareAccess) {
+    setHeader(event, "Set-Cookie", "AuthSession=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0")
+    return { ok: true, cloudflareLogout: true }
+  }
   try {
     // Extract AuthSession cookie from request
     const authSessionCookie = getCookie(event, 'AuthSession')

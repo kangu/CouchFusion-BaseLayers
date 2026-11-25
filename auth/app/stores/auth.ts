@@ -303,9 +303,11 @@ export const useAuthStore = defineStore("auth", {
 
       try {
         // Call server logout endpoint
-        await $fetch("/api/logout", {
+        const result = await $fetch<{ cloudflareLogout?: boolean }>("/api/logout", {
           method: "DELETE",
         });
+
+        if (result?.cloudflareLogout && import.meta.client) window.location.assign("/cdn-cgi/access/logout");
 
         // Clear local state regardless of server response for better UX
         this.user = null;
