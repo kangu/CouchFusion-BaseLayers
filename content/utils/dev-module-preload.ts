@@ -1,5 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -14,8 +13,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
  * This module inlines a small script (`runtime/dev-preload/client.js`) at the top of every
  * page's <head>. The script fetches the module URLs this kind of page (keyed by the first
  * path segment) loaded last time and adds a `<link rel="modulepreload">` for each, then
- * reports what the load actually fetched once the page has settled. The list lives in
- * memory and in `<buildDir>/cache/cf-dev-preload.json`.
+ * reports what the load actually fetched once the page has settled. The list lives in memory for the current Vite server.
  *
  * Nothing about the modules changes: same URLs, source maps, HMR and stack traces. Off in
  * production builds. Opt out with `COUCHFUSION_DEV_PRELOAD=0` or
@@ -75,37 +73,9 @@ export type PreloadStore = {
   set(key: string, urls: string[]): void;
 };
 
-/** Per-key URL lists, most recently written last; optionally persisted to a JSON file. */
-export const createPreloadStore = (file?: string): PreloadStore => {
+/** Keep preload hints within the Vite server that generated their module URLs. */
+export const createPreloadStore = () => {
   const lists = new Map<string, string[]>();
-  if (file) {
-    try {
-      const saved = JSON.parse(readFileSync(file, "utf8"));
-      for (const [key, urls] of Object.entries(saved ?? {})) {
-        if (isValidKey(key) && Array.isArray(urls)) {
-          lists.set(key, urls.filter((u) => typeof u === "string"));
-        }
-      }
-    } catch {
-      // no saved lists yet
-    }
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const persist = () => {
-    if (!file || timer) {
-      return;
-    }
-    timer = setTimeout(() => {
-      timer = undefined;
-      try {
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, JSON.stringify(Object.fromEntries(lists)));
-      } catch {
-        // cache only; ignore write errors
-      }
-    }, 1000);
-    timer.unref?.();
-  };
   return {
     get: (key) => lists.get(key) ?? [],
     set(key, urls) {
@@ -114,7 +84,6 @@ export const createPreloadStore = (file?: string): PreloadStore => {
       while (lists.size > MAX_KEYS) {
         lists.delete(lists.keys().next().value as string);
       }
-      persist();
     },
   };
 };
@@ -229,8 +198,6 @@ export default function devModulePreload(
 
   const base = withSlashes(nuxt.options.app?.baseURL || "/");
   const prefix = withSlashes(base + (nuxt.options.app?.buildAssetsDir || "/_nuxt/"));
-  const store = createPreloadStore(join(nuxt.options.buildDir, "cache", "cf-dev-preload.json"));
-  const middleware = createPreloadMiddleware(store, prefix);
 
   nuxt.options.app.head ||= {};
   nuxt.options.app.head.script ||= [];
@@ -249,7 +216,7 @@ export default function devModulePreload(
       name: "couchfusion:dev-module-preload",
       apply: "serve",
       configureServer(server: { middlewares: { use: (fn: unknown) => void } }) {
-        server.middlewares.use(middleware);
+        server.middlewares.use(createPreloadMiddleware(createPreloadStore(), prefix));
       },
     });
   });

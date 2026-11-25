@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -67,18 +67,13 @@ describe("sanitizeUrls", () => {
 });
 
 describe("store", () => {
-  it("evicts the oldest key and persists to disk", async () => {
-    vi.useFakeTimers();
-    const file = join(mkdtempSync(join(tmpdir(), "cf-preload-")), "cache", "list.json");
-    const store = createPreloadStore(file);
+  it("evicts the oldest key and starts each server with fresh hints", () => {
+    const store = createPreloadStore();
     for (let i = 0; i <= MAX_KEYS; i++) store.set(`k${i}`, [`/_nuxt/${i}.js`]);
     expect(store.get("k0")).toEqual([]);
     expect(store.get(`k${MAX_KEYS}`)).toEqual([`/_nuxt/${MAX_KEYS}.js`]);
-    vi.advanceTimersByTime(1100);
-    vi.useRealTimers();
-    const saved = JSON.parse(readFileSync(file, "utf8"));
-    expect(saved.k1).toEqual(["/_nuxt/1.js"]);
-    expect(createPreloadStore(file).get("k1")).toEqual(["/_nuxt/1.js"]);
+    expect(store.get("k1")).toEqual(["/_nuxt/1.js"]);
+    expect(createPreloadStore().get("k1")).toEqual([]);
   });
 });
 

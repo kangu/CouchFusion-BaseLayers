@@ -28,8 +28,6 @@ import { setContentPagePublicationState } from './content-page-publication'
 import { collectMinimarkTags, componentTagNames } from './component-usage'
 import { validateMinimarkBody } from './minimark-validation'
 
-export { validateMinimarkBody } from './minimark-validation'
-
 /**
  * Page operations proposed by the LLM request job of the CouchFusion control plane
  * (contract: `cli-init/docs/superpowers/specs/2026-11-02-llm-request-contract.md`).
