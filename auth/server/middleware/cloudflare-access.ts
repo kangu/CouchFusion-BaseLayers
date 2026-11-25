@@ -30,6 +30,7 @@ export default defineEventHandler(async event => {
   event.node.req.headers.cookie = [...others, cookie].join('; ')
   event.context.cloudflareAccess = true
   setHeader(event, 'cache-control', 'private, no-store')
-  if (event.method === 'GET' && ['/', '/login'].includes(event.path.split('?')[0]))
+  const path = event.path.split('?')[0]
+  if (event.method === 'GET' && (path === '/login' || (path === '/' && config.cloudflareAccessRedirectHome)))
     return sendRedirect(event, config.public.authDefaultRedirectPath || '/admin', 302)
 })

@@ -35,6 +35,7 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    cloudflareAccessRedirectHome: true,
     cloudflareAccessIssuer: "",
     cloudflareAccessAudience: "",
     cloudflareAccessUsers: "",
