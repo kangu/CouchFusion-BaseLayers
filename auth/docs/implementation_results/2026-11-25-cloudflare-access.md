@@ -19,3 +19,5 @@ The server verifies RS256, issuer, audience, validity times and application iden
 Requests through other ingresses without an assertion retain the site's existing authentication behavior. Only publish the configured admin service through the protected ingress.
 
 [Cloudflare application token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
+
+The mapping page uses the admin workspace's Pages theme for the toolbar, primary action and mappings table. On narrow screens the form fields stack and the table scrolls within its container.
