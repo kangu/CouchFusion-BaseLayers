@@ -108,8 +108,12 @@ export interface HourBucket {
   vi: number;
 }
 
+export const PAGE_OVERFLOW_FILE = "page-paths.json";
+
 /** Rollup for one site-local day: `agg:<site>:<yyyymmdd>`. */
 export interface DayRollup {
+  pageOverflowHash?: string;
+  _attachments?: Record<string, { content_type: string; data?: string; digest?: string }>;
   _id?: string;
   _rev?: string;
   type?: "agg";

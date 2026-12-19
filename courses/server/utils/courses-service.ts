@@ -2,6 +2,7 @@ import { queryCoursesDirectory } from './courses-directory';
 import { coursesCanInvite, newCoursesInvitation, signCoursesInvitation, verifyCoursesInvitation } from './courses-invitations';
 import type { CoursesRosterEdition } from '../../utils/admin-attendees';
 import { buildCoursesAdminTable, type CoursesAdminIndexRow } from "../../utils/admin-catalog";
+import { buildCoursesAdminEditionsTable } from '../../utils/admin-editions';
 import { applyEnrollment, applyFulfillment, coursesId, coursesOwnedEnrollment, coursesRecord, CoursesError, normalizeCourse, normalizeInstructor, normalizeOffering, projectCourse, projectOffering, updateProgress, type CoursesFulfillmentInput } from '../../utils/courses';
 import type { Course, CoursesPage, Instructor, MyEnrollment, Offering, CourseAccess, CourseEnrollment } from '../../utils/types';
 import { mutateCoursesOffering, type CoursesRepository } from './courses-repository';
@@ -67,6 +68,11 @@ export function createCoursesService(repo:CoursesRepository, clock=()=>new Date(
    const rows=await repo.query<CoursesAdminIndexRow>('admin_overview',{limit:10001});
    if(rows.length>10000)throw new CoursesError(503,'Catalog exceeds the overview limit; an indexed search service is required.');
    return buildCoursesAdminTable(rows.map(row=>row.doc),query,clock());
+  },
+  async adminEditionsTable(query:Record<string,unknown>){
+   const rows=await repo.query<CoursesAdminIndexRow>('admin_overview',{limit:10001});
+   if(rows.length>10000)throw new CoursesError(503,'Catalog exceeds the overview limit; an indexed search service is required.');
+   return buildCoursesAdminEditionsTable(rows.map(row=>row.doc),query,clock());
   },
   async rosterEditions(courseId:string,query:Record<string,unknown>){
    await get<Course>('catalog',courseId);

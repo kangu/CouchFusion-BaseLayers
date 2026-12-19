@@ -144,7 +144,9 @@ watch(search, () => {
         </tr>
       </tbody>
     </table>
-    <button v-if="total > rows.length || expanded" type="button" class="cfa-btn cfa-btn-sm cfa-metric-more" @click="expanded = !expanded">
+    <NuxtLink v-if="active === 'page' && !api.readonly" class="cfa-btn cfa-btn-sm cfa-metric-more"
+      :to="{ path: '/admin/analytics/pages', query: $route.query }">View all pages</NuxtLink>
+    <button v-else-if="total > rows.length || expanded" type="button" class="cfa-btn cfa-btn-sm cfa-metric-more" @click="expanded = !expanded">
       {{ expanded ? "Show less" : `Show all (${total})` }}
     </button>
   </section>

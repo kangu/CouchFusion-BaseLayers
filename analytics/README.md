@@ -22,7 +22,7 @@ Analytics is on as soon as an app extends the layer. No CouchDB `_config` keys a
 
 ## What you get
 
-- **Dashboard** at `/admin/analytics`: visitors, visits, pageviews, bounce rate, visit duration, events and revenue, with a time chart and period comparison.
+- **Dashboard** at `/admin/analytics`: visitors, visits, pageviews, bounce rate, visit duration, events and revenue, with a time chart and period comparison. The admin dashboard remembers the selected period, including custom dates, in this browser for each site. A period in the URL takes precedence.
 - **Breakdowns**: pages, entry/exit pages, titles, hosts, referrers, channels, UTM parameters, countries, regions, cities, languages, browsers, OS, devices, screens, events, event properties and tags. Click any row to filter by it.
 - **World map**: a dotted map on the overview with visiting countries highlighted. Hover for numbers, click a continent to zoom in for a more detailed view. When zoomed, click a highlighted country to filter by it, or click elsewhere to zoom out.
 - **Realtime**: who is on the site in the last 30 minutes.
@@ -191,9 +191,12 @@ In page scripts: `cfa.track("event", { key: "value" })` and `cfa.identify("user-
 
 ## The dashboard
 
+Open **Pages** to search visited paths by substring, prefix or exact match. Filter by period and traffic attributes, sort by views, visitors or path, and select a path to see its traffic over time. Visitor counts sum daily unique visitors.
+
 | Page | Path | Who |
 |---|---|---|
 | Overview | `/admin/analytics` | admin, viewers |
+| Pages | `/admin/analytics/pages` | admin, viewers |
 | Realtime | `/admin/analytics/realtime` | admin, viewers |
 | Events | `/admin/analytics/events` | admin, viewers |
 | Sessions | `/admin/analytics/sessions` | admin, viewers |

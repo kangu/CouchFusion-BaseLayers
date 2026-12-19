@@ -93,7 +93,8 @@
 <h2 id="what">What you get</h2>
 <div class="table-wrap"><table>
   <tr><th>Feature</th><th>What it does</th></tr>
-  <tr><td>Dashboard</td><td>Visitors, visits, pageviews, bounce rate, visit duration, events and revenue, with a time chart and comparison to the previous period.</td></tr>
+  <tr><td>Dashboard</td><td>Visitors, visits, pageviews, bounce rate, visit duration, events and revenue, with a time chart and comparison to the previous period. The admin dashboard remembers the selected period, including custom dates, in this browser for each site. A period in the URL takes precedence.</td></tr>
+  <tr><td>Pages report</td><td>Search all visited paths by substring, prefix or exact match. Filter by period and traffic attributes, sort by views, visitors or path, and select a path to see its traffic over time. Visitor counts sum daily unique visitors.</td></tr>
   <tr><td>Breakdowns</td><td>Pages, entry and exit pages, titles, hosts, referrers, channels, UTM parameters, countries, regions, cities, languages, browsers, OS, devices, screens, events, event properties, tags. Click a row to filter by it.</td></tr>
   <tr><td>World map</td><td>A dotted map on the overview with visiting countries highlighted. Hover for numbers, click a continent to zoom in for a more detailed view. When zoomed, click a highlighted country to filter by it, or click elsewhere to zoom out.</td></tr>
   <tr><td>Realtime</td><td>Activity in the last 30 minutes, refreshed every 10 seconds.</td></tr>
@@ -262,6 +263,7 @@ const onSignup = () =&gt; analytics.trackEvent("signup", { plan: "pro" });
 <div class="table-wrap"><table>
   <tr><th>Page</th><th>Path</th><th>Who</th></tr>
   <tr><td>Overview</td><td><code>/admin/analytics</code></td><td>admin, viewers</td></tr>
+  <tr><td>Pages</td><td><code>/admin/analytics/pages</code></td><td>admin, viewers</td></tr>
   <tr><td>Realtime</td><td><code>/admin/analytics/realtime</code></td><td>admin, viewers</td></tr>
   <tr><td>Events</td><td><code>/admin/analytics/events</code></td><td>admin, viewers</td></tr>
   <tr><td>Sessions</td><td><code>/admin/analytics/sessions</code></td><td>admin, viewers</td></tr>

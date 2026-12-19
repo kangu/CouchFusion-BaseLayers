@@ -21,13 +21,11 @@ const { isLedgerTheme } = useAdminWorkspaceTheme();
  * Each set is complete, so no two colour utilities compete on one element.
  */
 const NEUTRAL_ACCENT = {
-  collapseToggle: "hover:border-gray-300 hover:text-gray-700 hover:shadow-[0_16px_34px_-18px_rgba(15,23,42,0.8)]",
   focusRing: "focus:ring-gray-400",
   avatar: "bg-gray-100 text-gray-700",
   menuIcon: "text-gray-500",
 };
 const CLASSIC_ACCENT = {
-  collapseToggle: "hover:border-orange-200 hover:text-orange-600 hover:shadow-[0_16px_34px_-18px_rgba(249,115,22,0.9)]",
   focusRing: "focus:ring-orange-500",
   avatar: "bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-sm",
   menuIcon: "text-orange-500",
@@ -175,6 +173,10 @@ const headerTitle = computed(() => {
   }
   return sectionTabs.value.length ? currentNavigation.value.section.title : currentNavigation.value.item.label;
 });
+/** Page-provided parent; when set, the header reads `← Parent / Title`. */
+const headerParent = computed(() => (
+  headerTitleOverride.value?.path === route.path ? headerTitleOverride.value.parent : null
+));
 const brandInitial = computed(() => brandName.value.trim().charAt(0).toUpperCase());
 
 const profileMenuOpen = ref(false);
@@ -192,6 +194,16 @@ const toggleSidebarCollapsed = () => {
   sidebarCollapsed.value = !sidebarCollapsed.value;
   persistSidebarCollapsedPreference(sidebarCollapsed.value);
 };
+
+/** ⌘\ or Ctrl+\ toggles the sidebar, as in most editors. */
+const handleSidebarShortcut = (event: KeyboardEvent) => {
+  if (event.key === "\\" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    toggleSidebarCollapsed();
+  }
+};
+onMounted(() => window.addEventListener("keydown", handleSidebarShortcut));
+onBeforeUnmount(() => window.removeEventListener("keydown", handleSidebarShortcut));
 
 const handleEditProfile = async () => {
   closeProfileMenu();
@@ -268,20 +280,6 @@ onMounted(async () => {
       class="aw-sidebar relative z-40 hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:flex-col transition-[width] duration-300 ease-out"
       :class="sidebarCollapsed ? 'lg:w-[4.5rem]' : 'lg:w-64'"
     >
-      <button
-        type="button"
-        class="aw-sidebar-collapse-toggle absolute right-0 top-8 z-50 inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-200/80 bg-white/90 text-gray-500 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.7)] backdrop-blur-xl transition-all duration-200 ease-out hover:bg-white active:shadow-[0_6px_18px_-14px_rgba(15,23,42,0.8)] focus:outline-none focus-visible:border-gray-300 focus-visible:shadow-[0_12px_30px_-20px_rgba(15,23,42,0.75)]"
-        :class="accent.collapseToggle"
-        :aria-label="sidebarToggleLabel"
-        :title="sidebarToggleLabel"
-        :aria-pressed="sidebarCollapsed"
-        @click="toggleSidebarCollapsed"
-      >
-        <Icon
-          :name="sidebarCollapsed ? 'mdi:chevron-right' : 'mdi:chevron-left'"
-          class="aw-sidebar-collapse-icon h-4 w-4 transition-transform duration-300 ease-out"
-        />
-      </button>
       <div
         class="aw-sidebar-surface flex flex-col flex-grow bg-white border-r border-gray-200 transition-[border-radius,box-shadow] duration-300 ease-out"
         :class="sidebarCollapsed ? 'overflow-visible shadow-[18px_0_40px_-32px_rgba(15,23,42,0.45)]' : 'overflow-y-auto'"
@@ -319,6 +317,22 @@ onMounted(async () => {
               </span>
             </div>
           </div>
+          <button
+            type="button"
+            class="aw-sidebar-collapse-toggle inline-flex h-8 w-8 flex-none items-center justify-center rounded-md text-gray-500 transition-colors duration-150 hover:bg-gray-100 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400"
+            :aria-label="sidebarToggleLabel"
+            :title="`${sidebarToggleLabel} (⌘\\ / Ctrl+\\)`"
+            :aria-pressed="sidebarCollapsed"
+            @click="toggleSidebarCollapsed"
+          >
+            <!-- A panel icon, not a chevron: it shows/hides the sidebar and must not read as "back". -->
+            <svg class="h-[1.125rem] w-[1.125rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+              <path d="M9.5 4.5v15" />
+              <path v-if="sidebarCollapsed" d="M13.5 10l2 2-2 2" />
+              <path v-else d="M15.5 10l-2 2 2 2" />
+            </svg>
+          </button>
         </div>
 
         <nav
@@ -456,8 +470,30 @@ onMounted(async () => {
 
             <div class="flex-1 flex items-center justify-center px-2 sm:ml-2 lg:justify-start">
               <div class="max-w-[calc(100vw-10rem)] w-full lg:max-w-md">
+                <nav
+                  v-if="headerParent"
+                  class="aw-header-crumb"
+                  aria-label="Breadcrumb"
+                >
+                  <NuxtLink
+                    :to="headerParent.to"
+                    class="aw-header-back"
+                    :aria-label="`Back to ${headerParent.label}`"
+                    :title="`Back to ${headerParent.label}`"
+                  >
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+                  </NuxtLink>
+                  <NuxtLink
+                    :to="headerParent.to"
+                    class="aw-header-parent"
+                  >
+                    {{ headerParent.label }}
+                  </NuxtLink>
+                  <span class="aw-header-sep" aria-hidden="true">/</span>
+                  <h1 class="aw-header-title truncate">{{ headerTitle }}</h1>
+                </nav>
                 <h1
-                  v-if="isLedgerTheme && headerTitle"
+                  v-else-if="isLedgerTheme && headerTitle"
                   class="aw-header-title truncate"
                 >
                   {{ headerTitle }}
@@ -656,26 +692,21 @@ onMounted(async () => {
   }
 }
 
-.aw-sidebar-collapse-toggle {
-  outline: none;
-  transform: translate(50%, -50%);
-}
-
-.aw-sidebar-collapse-toggle:focus,
-.aw-sidebar-collapse-toggle:focus-visible {
-  outline: none;
-}
-
-.aw-sidebar-collapse-toggle:hover {
-  transform: translate(50%, calc(-50% - 1px)) rotate(3deg) scale(1.1);
-}
-
-.aw-sidebar-collapse-toggle:active {
-  transform: translate(50%, -50%) scale(0.9);
-}
 </style>
 
 <style scoped>
+.aw-header-crumb { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.aw-header-back {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; border: 1px solid rgb(229 231 235); border-radius: 0.5rem;
+  color: rgb(55 65 81); background: #fff; transition: border-color 150ms, color 150ms;
+}
+.aw-header-back:hover, .aw-header-back:focus-visible { border-color: rgb(156 163 175); color: rgb(17 24 39); outline: none; }
+.aw-header-parent { flex: none; color: rgb(75 85 99); font-size: 0.9375rem; text-decoration: none; white-space: nowrap; }
+.aw-header-parent:hover { color: rgb(17 24 39); text-decoration: underline; text-underline-offset: 3px; }
+.aw-header-sep { flex: none; color: rgb(209 213 219); }
+.aw-header-crumb .aw-header-title { min-width: 0; }
+@media (max-width: 639px) { .aw-header-parent, .aw-header-sep { display: none; } }
 .aw-header-center { position: absolute; inset-inline-start: 50%; top: 50%; transform: translate(-50%, -50%); }
 .aw-header-center:empty { display: none; }
 @media (max-width: 639px) {

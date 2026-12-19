@@ -6,7 +6,7 @@ import { readConfigSection, resetEngineConfigCache, resolveEngineConfig, type En
 import { canReadSite, requireUser, notFound, type AnalyticsUser } from "./access";
 import { rebuildRange, resetSiteData } from "./aggregator";
 import { toCsv } from "./csv";
-import { getExperimentComparison, getMetrics, getOverview, getRealtime, resolveRange } from "./query";
+import { getExperimentComparison, getMetrics, getOverview, getPages, getRealtime, resolveRange } from "./query";
 import { geoStats, outcomeStats } from "./collector";
 import { pendingRawEvents, queueStats, rawWritesFailing } from "./queue";
 import { ensureAppSite, sanitizeSite, saveSite, setShareToken } from "./sites";
@@ -209,6 +209,11 @@ export const coreAdminRoutes: AdminRoute[] = [
     method: "GET",
     path: "site/metrics/:dim",
     handler: (ctx) => getMetrics(ctx.config, requireSite(ctx), ctx.params.dim, ctx.query, selectedExperiment(ctx.query)),
+  },
+  {
+    method: "GET",
+    path: "site/pages",
+    handler: ctx => getPages(ctx.config, requireSite(ctx), ctx.query, selectedExperiment(ctx.query)),
   },
   {
     method: "GET",

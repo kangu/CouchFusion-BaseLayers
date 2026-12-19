@@ -59,6 +59,7 @@ Ordinary traffic uses the daily visitor hash. The optional Content integration a
 - `<prefix>` (main): `site:<id>`, `agg:<site>:<yyyymmdd>` (day rollups), `imp:<site>:<yyyymmdd>` (imported Fathom rollups), `salt:<day>`, `state:<site>`, `lock:aggregator`, `segment:*`, `report:*`, `apikey:<sha256>`, `pixel:<token>`, `link:<slug>`.
 - `<prefix>_raw_<yyyy>_<mm>`: raw hits with id `<site>:<ts13>:<rand>`. Ids sort by time per site, so every read is an `_all_docs` range and no views are needed.
 - The aggregator is a Nitro plugin that runs every 60 s while holding a CouchDB lease (released on shutdown). It recomputes today's rollup from an in-memory tail of today's events, finalises yesterday after a 3 h margin, backfills missed days (3 per tick), and runs retention and salt purges hourly.
+- The Pages report reads individual paths from daily rollups. For days above the dimension limit, the aggregator stores the remaining paths in a JSON attachment on that same revision. Older compacted days use retained raw events when available. The report identifies views whose original paths have expired. Imported named paths remain available for unfiltered day ranges.
 - Unfiltered dashboards read rollups. Filters, "last 24 hours", reports and sessions scan raw events, bounded by `analytics_max_scan_days`.
 
 ## HTTP surface
