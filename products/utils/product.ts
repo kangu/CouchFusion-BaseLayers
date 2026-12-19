@@ -5,6 +5,9 @@
 export type ProductStatus = "published" | "draft" | "trash";
 export type ProductKind = "simple" | "variable";
 export type StockStatus = "instock" | "outofstock" | "onbackorder";
+/** WooCommerce tax classes: "" is Standard. The store maps each to a VAT rate when invoicing. */
+export type TaxClass = "" | "reduced-rate" | "zero-rate";
+export const TAX_CLASSES: readonly TaxClass[] = ["", "reduced-rate", "zero-rate"];
 
 export interface ProductDimensions {
   length: number | null;
@@ -49,13 +52,19 @@ export interface Product {
   status: ProductStatus;
   productType: ProductKind;
   featured: boolean;
+  /** WooCommerce "Virtual": not shipped (a course, a trip, a service). Invoiced as a service. */
+  virtual: boolean;
   description: string;
   shortDescription: string;
   // General tab
   regularPrice: number | null;
   salePrice: number | null;
+  /** WooCommerce "Tax class" (General tab), e.g. books at the reduced VAT rate. */
+  taxClass: TaxClass;
   // Inventory tab
   sku: string;
+  /** "GTIN, UPC, EAN, or ISBN" (WooCommerce 9.2+ `global_unique_id`), e.g. a book's ISBN. */
+  globalUniqueId: string;
   manageStock: boolean;
   stockQuantity: number | null;
   stockStatus: StockStatus;
@@ -116,6 +125,12 @@ export const STATUS_LABELS: Record<ProductStatus, string> = {
   trash: "Trash",
 };
 
+export const TAX_CLASS_LABELS: Record<TaxClass, string> = {
+  "": "Standard",
+  "reduced-rate": "Reduced rate",
+  "zero-rate": "Zero rate",
+};
+
 export const STOCK_STATUS_LABELS: Record<StockStatus, string> = {
   instock: "In stock",
   outofstock: "Out of stock",
@@ -133,6 +148,18 @@ export const slugify = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 120);
+
+/**
+ * Admin search: lower case, no diacritics, so "prosti" finds "proști" and "atitia" "atîția".
+ * `matchesSearch(query, ...fields)` is true for an empty query.
+ */
+export const searchKey = (value: string): string =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export const matchesSearch = (query: string, ...fields: Array<string | null | undefined>): boolean => {
+  const needle = searchKey(query);
+  return !needle || searchKey(fields.filter(Boolean).join(" ")).includes(needle);
+};
 
 export const emptyVariation = (attributes: Record<string, string> = {}): ProductVariation => ({
   id: newId(),
@@ -158,11 +185,14 @@ export const emptyProduct = (): Product => {
     status: "draft",
     productType: "simple",
     featured: false,
+    virtual: false,
     description: "",
     shortDescription: "",
     regularPrice: null,
     salePrice: null,
+    taxClass: "",
     sku: "",
+    globalUniqueId: "",
     manageStock: false,
     stockQuantity: null,
     stockStatus: "instock",
@@ -242,6 +272,15 @@ const stockStatusFor = (manageStock: boolean, stockQuantity: number | null, chos
   if (!manageStock) return chosen;
   if ((stockQuantity ?? 0) > 0) return "instock";
   return chosen === "onbackorder" ? "onbackorder" : "outofstock";
+};
+
+/** GTIN / UPC / EAN / ISBN: digits with optional dashes or spaces (ISBN-10 may end in X). */
+const globalUniqueId = (value: unknown, errors: ProductErrors): string => {
+  const clean = text(value, 50);
+  if (clean && !/^[0-9][0-9 -]*[0-9Xx]$/.test(clean)) {
+    errors.globalUniqueId = "Use digits (dashes allowed), e.g. 978-606-40-3196-9.";
+  }
+  return clean;
 };
 
 const STOCK_STATUSES = ["instock", "outofstock", "onbackorder"] as const;
@@ -367,11 +406,14 @@ export const normalizeProduct = (
       status,
       productType,
       featured: raw.featured === true,
+      virtual: raw.virtual === true,
       description: html(raw.description),
       shortDescription: html(raw.shortDescription),
       regularPrice,
       salePrice,
+      taxClass: oneOf(raw.taxClass, TAX_CLASSES, ""),
       sku: text(raw.sku, 100),
+      globalUniqueId: globalUniqueId(raw.globalUniqueId, errors),
       manageStock,
       stockQuantity,
       stockStatus: stockStatusFor(manageStock, stockQuantity, oneOf(raw.stockStatus, STOCK_STATUSES, "instock")),

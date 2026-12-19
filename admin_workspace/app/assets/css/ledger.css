@@ -75,18 +75,37 @@
 }
 
 .aw-shell.aw-theme-ledger .aw-sidebar-collapse-toggle {
-  background: var(--aw-surface);
-  border-color: var(--aw-line);
   color: var(--aw-muted);
-  box-shadow: 0 1px 2px rgb(15 19 25 / 0.08);
-  backdrop-filter: none;
 }
 
 .aw-shell.aw-theme-ledger .aw-sidebar-collapse-toggle:hover,
 .aw-shell.aw-theme-ledger .aw-sidebar-collapse-toggle:focus-visible {
+  background: var(--aw-line);
+  color: var(--aw-ink);
+}
+
+.aw-shell.aw-theme-ledger .aw-header-back {
+  background: var(--aw-surface);
+  border-color: var(--aw-line);
+  color: var(--aw-ink-2);
+}
+
+.aw-shell.aw-theme-ledger .aw-header-back:hover,
+.aw-shell.aw-theme-ledger .aw-header-back:focus-visible {
   border-color: var(--aw-line-strong);
   color: var(--aw-ink);
-  box-shadow: 0 1px 2px rgb(15 19 25 / 0.08);
+}
+
+.aw-shell.aw-theme-ledger .aw-header-parent {
+  color: var(--aw-muted);
+}
+
+.aw-shell.aw-theme-ledger .aw-header-parent:hover {
+  color: var(--aw-ink);
+}
+
+.aw-shell.aw-theme-ledger .aw-header-sep {
+  color: var(--aw-line-strong);
 }
 
 .aw-shell.aw-theme-ledger .aw-nav-section {
@@ -725,7 +744,7 @@
 }
 
 .aw-shell.aw-theme-ledger .aw-sidebar-brand:not(.justify-center) {
-  padding-right: 2rem;
+  padding-right: 0.75rem;
 }
 
 @media (min-width: 1024px) {

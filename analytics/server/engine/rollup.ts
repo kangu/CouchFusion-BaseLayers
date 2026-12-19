@@ -229,6 +229,8 @@ export interface ComputeOptions {
   /** Only visits starting in `[from, to)` are counted. */
   window?: [number, number];
   cap?: number;
+  /** Preserve every named page when computing the detailed report from raw visits. */
+  allPages?: boolean;
 }
 
 /** Computes per-day rollups for visits matching the options. */
@@ -304,7 +306,7 @@ export const computeRollups = (events: RawEvent[], options: ComputeOptions): Map
 
   const result = new Map<string, DayRollup>();
   for (const [day, acc] of accumulators) {
-    result.set(day, finalizeDay(day, acc, options.cap ?? DIM_CAP));
+    result.set(day, finalizeDay(day, acc, options.cap ?? DIM_CAP, options.allPages));
   }
   return result;
 };
@@ -334,12 +336,12 @@ export const capDimension = (map: Record<string, DimEntry>, cap = DIM_CAP): Reco
   return kept;
 };
 
-const finalizeDay = (day: string, acc: DayAccumulator, cap: number): DayRollup => {
+const finalizeDay = (day: string, acc: DayAccumulator, cap: number, allPages = false): DayRollup => {
   const dims: DayRollup["dims"] = {};
   for (const [dim, map] of acc.dims) {
     const plain: Record<string, DimEntry> = {};
     for (const [value, entry] of map) plain[value] = compactEntry(entry);
-    dims[dim] = capDimension(plain, cap);
+    dims[dim] = allPages && dim === "page" ? plain : capDimension(plain, cap);
   }
   return {
     day,

@@ -317,16 +317,19 @@ describe("courses Vue surface", () => {
     expect(JSON.parse(localStorage.getItem('courses-admin:catalog:v1')!).filters.categories).toEqual(['Filosofie','Istorie']);
     wrapper.unmount();
   });
-  it("shows schedule and lectors and sends filter, sort, and fuzzy search criteria", async () => {
+  it("shows edition counts and lectors and sends filter, sort, and fuzzy search criteria", async () => {
     const url='/api/admin/courses/catalog/table';
-    state.responses[url]={items:[{...course, lessonCount:0, instructors:[{id:'i1',name:'Theodor Paleologu'}],schedule:{id:'o1',title:'Ediția de iarnă',startsAt:'2027-01-01T10:00:00Z',endsAt:'2027-01-03T12:00:00Z',timezone:'Europe/Bucharest',days:2,mode:'online'},editionCount:1}],total:1,catalogTotal:19,page:1,pages:1,limit:20,facets:{instructors:[{id:'i1',name:'Theodor Paleologu'}],categories:['Filosofie']}};
+    state.responses[url]={items:[{...course, lessonCount:0, instructors:[{id:'i1',name:'Theodor Paleologu'}],schedule:{id:'o1',title:'Ediția de iarnă',startsAt:'2027-01-01T10:00:00Z',endsAt:'2027-01-03T12:00:00Z',timezone:'Europe/Bucharest',days:2,mode:'online'},editionCount:2,upcomingCount:1}],total:1,catalogTotal:19,page:1,pages:1,limit:20,facets:{instructors:[{id:'i1',name:'Theodor Paleologu'}],categories:['Filosofie']}};
     const wrapper=await render(CoursesAdminList);
     expect(wrapper.get('table').text()).toContain('Theodor Paleologu');
-    expect(wrapper.get('time').attributes('datetime')).toBe('2027-01-01T10:00:00Z');
+    expect(wrapper.find('time').exists()).toBe(false);
+    expect(wrapper.get('a[href="/admin/courses/offerings?course=c1"]').text()).toBe('2 ediții');
+    expect(wrapper.get('.catalog-upcoming').text()).toBe('1 viitoare');
+    expect(wrapper.findAll('option').map(o=>o.attributes('value'))).not.toContain('days-desc');
     await wrapper.get('[data-filter="instructor"] .multi-trigger').trigger('click');
     await wrapper.get('input[name="instructor"][value="i1"]').setValue(true);
-    await wrapper.get('select[name=sort]').setValue('days-desc');
-    expect(state.queries[url].value).toMatchObject({instructor:['i1'],sort:'days-desc',page:1});
+    await wrapper.get('select[name=sort]').setValue('title-desc');
+    expect(state.queries[url].value).toMatchObject({instructor:['i1'],sort:'title-desc',page:1});
     await wrapper.get('input[name=search]').setValue('paleolgu');
     await wrapper.get('form').trigger('submit');
     expect(state.queries[url].value.search).toBe('paleolgu');

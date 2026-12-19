@@ -3,16 +3,16 @@
  * (and, shortly after midnight, yesterday's) rollups per site, backfills
  * missed days, applies raw-data retention, and purges old salts.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { EngineConfig } from "./config";
 import { bulk, CouchError, dropDatabase, getDoc, putDoc, scanIds, upsertDoc } from "./couch";
 import { purgeOldSalts } from "./identity";
-import { computeRollups } from "./rollup";
+import { capDimension, computeRollups, DIM_CAP } from "./rollup";
 import { listSites } from "./sites";
 import { oldestPendingTs } from "./queue";
 import { listRawDbs, mainDb, readRawEvents } from "./storage";
 import { addDays, dayEnd, dayStart, daysInRange, localDay } from "./time";
-import type { DayRollup, RawEvent, SiteDoc } from "./types";
+import { PAGE_OVERFLOW_FILE, type DayRollup, type RawEvent, type SiteDoc } from "./types";
 
 /** Visits may straddle day boundaries; scan this much on each side. */
 export const SCAN_MARGIN_MS = 3 * 3600_000;
@@ -58,7 +58,8 @@ export const releaseLease = async (config: EngineConfig): Promise<void> => {
 
 const stable = (rollup: DayRollup | null) => {
   if (!rollup) return "";
-  const { _id, _rev, computedAt, ...rest } = rollup as any;
+  const { _id, _rev, computedAt, _attachments, ...rest } = rollup;
+  // pageOverflowHash covers the paths. CouchDB replaces attachment data with stubs on reads.
   return JSON.stringify(rest);
 };
 
@@ -80,6 +81,19 @@ export const storeRollup = async (
     site: site.id,
     day,
   };
+  // Keep the dashboard rollup small. Overflow paths share the rollup revision
+  // and survive raw retention without increasing the normal dashboard response.
+  const paths = next.dims.page;
+  if (paths && Object.keys(paths).length > DIM_CAP) {
+    const top = capDimension(paths);
+    const overflow = Object.entries(paths).filter(([path]) => !Object.hasOwn(top, path));
+    const data = Buffer.from(JSON.stringify(overflow));
+    next.dims = { ...next.dims, page: top };
+    next.pageOverflowHash = createHash("sha256").update(data).digest("hex");
+    next._attachments = { [PAGE_OVERFLOW_FILE]: {
+      content_type: "application/json", data: data.toString("base64"),
+    } };
+  }
   if (existing && stable({ ...existing, type: "agg", site: site.id }) === stable(next)) return false;
   try {
     // Write with the rev just read; only re-read on a conflict.
@@ -96,7 +110,7 @@ export const computeDayFromRaw = async (config: EngineConfig, site: SiteDoc, day
   const start = dayStart(day, site.timezone);
   const end = dayEnd(day, site.timezone);
   const events = await readRawEvents(config, site.id, start - SCAN_MARGIN_MS, end + SCAN_MARGIN_MS);
-  return computeRollups(events, { timeZone: site.timezone, days: new Set([day]) }).get(day);
+  return computeRollups(events, { timeZone: site.timezone, allPages: true, days: new Set([day]) }).get(day);
 };
 
 /** UTC month index (year * 12 + month) of a timestamp, matching raw shard names. */
@@ -195,7 +209,7 @@ export const aggregateSite = async (config: EngineConfig, site: SiteDoc, now = D
   try {
     const tail = await loadToday(config, site, today, now);
     if (tail.dirty) {
-      const todayRollup = computeRollups([...tail.events.values()], { timeZone: site.timezone, days: new Set([today]) }).get(today);
+      const todayRollup = computeRollups([...tail.events.values()], { timeZone: site.timezone, allPages: true, days: new Set([today]) }).get(today);
       if (await storeRollup(config, site, today, todayRollup)) written.push(today);
       tail.dirty = false;
     }

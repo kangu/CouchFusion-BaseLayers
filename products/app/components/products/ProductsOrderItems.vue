@@ -2,7 +2,7 @@
 // The items box of an order: its lines (linked to the products), "Add product(s)" from the
 // catalog, shipping and the totals. Shows each line's stock so the admin sees what is left.
 import { computed, nextTick, ref } from "vue";
-import { formatMoney, type ProductDocument } from "#products/utils/product";
+import { formatMoney, matchesSearch, type ProductDocument } from "#products/utils/product";
 import {
   holdsStock,
   orderTotals,
@@ -27,7 +27,12 @@ const sellables = computed(() =>
     .filter((product) => product.status !== "trash")
     .flatMap((product) => {
       const ids = product.productType === "variable" ? product.variations.filter((v) => v.enabled).map((v) => v.id) : [null];
-      return ids.map((variationId) => ({ productId: product.id, variationId, target: sellableTarget(product as ProductDocument, variationId)! }));
+      return ids.map((variationId) => ({
+        productId: product.id,
+        variationId,
+        globalUniqueId: product.globalUniqueId ?? "",
+        target: sellableTarget(product as ProductDocument, variationId)!,
+      }));
     })
     .filter((item) => item.target),
 );
@@ -41,9 +46,8 @@ const startPicking = async () => {
   searchInput.value?.focus();
 };
 const results = computed(() => {
-  const query = search.value.trim().toLowerCase();
   return sellables.value
-    .filter((item) => !query || `${item.target.name} ${item.target.sku}`.toLowerCase().includes(query))
+    .filter((item) => matchesSearch(search.value, item.target.name, item.target.sku, item.globalUniqueId))
     .slice(0, 20);
 });
 
@@ -139,7 +143,7 @@ const toNumber = (event: Event) => {
         <button v-if="!picking" type="button" class="pa-btn" @click="startPicking">Add product(s)</button>
         <template v-else>
           <div class="poi__search">
-            <input ref="searchInput" v-model="search" type="search" placeholder="Search products by name or SKU" aria-label="Search products to add" />
+            <input ref="searchInput" v-model="search" type="search" placeholder="Search products by name, SKU or ISBN" aria-label="Search products to add" />
             <button type="button" class="pa-link" @click="picking = false; search = ''">Done</button>
           </div>
           <ul class="poi__results">

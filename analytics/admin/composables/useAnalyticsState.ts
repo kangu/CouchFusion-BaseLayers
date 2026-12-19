@@ -2,7 +2,7 @@
  * Dashboard state (site, range, compare, filters) kept in the route query so
  * views are shareable and survive reloads.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { AnalyticsApi } from "./useAnalyticsApi";
 import { errorMessage } from "./useAnalyticsApi";
 
@@ -25,6 +25,29 @@ export const RANGE_OPTIONS = [
   { value: "this_year", label: "This year" },
   { value: "custom", label: "Custom range" },
 ];
+
+interface Period {
+  range: string;
+  from?: string;
+  to?: string;
+}
+
+const defaultPeriod: Period = { range: "7d" };
+
+function readPeriod(key: string): Period {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    if (RANGE_OPTIONS.some(option => option.value === saved?.range)) {
+      if (saved.range !== "custom") return { range: saved.range };
+      const date = (value: unknown) =>
+        typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+      return { range: "custom", from: date(saved.from), to: date(saved.to) };
+    }
+  } catch {
+    // Malformed or unavailable storage leaves URL-based filtering available.
+  }
+  return defaultPeriod;
+}
 
 /**
  * Each app has exactly one website, loaded from `GET site`.
@@ -50,12 +73,44 @@ export const useAnalyticsState = (api: AnalyticsApi, withExperiments = false) =>
 
   const site = computed(() => sites.value[0] ?? null);
   const siteId = computed<string>(() => String(site.value?.id ?? ""));
+  const storageKey = computed(() => !api.readonly && siteId.value && typeof window !== "undefined"
+    ? `couchfusion:analytics:${siteId.value}:period` : "");
+  const savedPeriod = ref<Period>(defaultPeriod);
+  // SiteGate loads the site after mount. Restore before the first site metrics request.
+  watch(storageKey, key => { savedPeriod.value = key ? readPeriod(key) : defaultPeriod; }, { flush: "sync" });
+
+  const period = computed<Period>(() => typeof route.query.range === "string" && route.query.range
+    ? {
+        range: route.query.range,
+        from: typeof route.query.from === "string" ? route.query.from : undefined,
+        to: typeof route.query.to === "string" ? route.query.to : undefined,
+      }
+    : savedPeriod.value);
+
+  function selectPeriod(next: Period) {
+    if (storageKey.value) {
+      savedPeriod.value = next;
+      try {
+        window.localStorage.setItem(storageKey.value, JSON.stringify(next));
+      } catch {
+        // The dashboard still works when browser storage is disabled or full.
+      }
+    }
+    setQuery({ range: next.range, from: next.from, to: next.to });
+  }
+
   const range = computed<string>({
-    get: () => String(route.query.range || "7d"),
-    set: (value) => setQuery({ range: value, ...(value !== "custom" ? { from: undefined, to: undefined } : {}) }),
+    get: () => period.value.range,
+    set: value => selectPeriod({ range: value }),
   });
-  const from = computed<string>({ get: () => String(route.query.from || ""), set: (v) => setQuery({ from: v }) });
-  const to = computed<string>({ get: () => String(route.query.to || ""), set: (v) => setQuery({ to: v }) });
+  const from = computed<string>({
+    get: () => period.value.from ?? "",
+    set: value => selectPeriod({ ...period.value, from: value }),
+  });
+  const to = computed<string>({
+    get: () => period.value.to ?? "",
+    set: value => selectPeriod({ ...period.value, to: value }),
+  });
   const compare = computed<boolean>({
     get: () => route.query.compare === "1",
     set: (value) => setQuery({ compare: value ? "1" : undefined }),

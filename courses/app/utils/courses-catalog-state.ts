@@ -18,6 +18,9 @@ export function restoreCoursesCatalogState(raw: string | null) {
     if (!Number.isInteger(page) || page < 1 || page > 100000) return fallback;
     // Reuse the API's bounded query validation, including date and day ranges.
     buildCoursesAdminTable([], { ...filters, page });
+    // Session dates and days moved to the editions table: drop saved sorts and filters for them.
+    if (/^(start|days)-/.test(filters.sort)) filters.sort = 'relevance';
+    Object.assign(filters, { dateFrom: '', dateTo: '', minDays: '', maxDays: '' });
     return { filters, page };
   } catch { return fallback; }
 }

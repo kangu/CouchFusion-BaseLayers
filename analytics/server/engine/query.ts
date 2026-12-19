@@ -7,10 +7,10 @@ import type { EngineConfig } from "./config";
 import { compareExperimentCohorts, experimentCohort, type ExperimentBreakdown, type ExperimentSelection } from "./experiment-report";
 import { couch } from "./couch";
 import { firstCompleteRawMonth, importId, monthIndex, rollupId, SCAN_MARGIN_MS } from "./aggregator";
-import { buildVisits, computeRollups, mergeRollups, type MergedRollup } from "./rollup";
+import { buildVisits, computeRollups, mergeRollups, OTHER, type MergedRollup } from "./rollup";
 import { mainDb, readRawEvents } from "./storage";
 import { addDays, dayEnd, dayStart, daysInRange, formatDay, localDay, localParts, normalizeDayInput } from "./time";
-import { ALL_DIMENSIONS, EXPERIMENT_CLOCK_SKEW_MS, type DayRollup, type DimEntry, type Dimension, type Filter, type SiteDoc, type Totals } from "./types";
+import { PAGE_OVERFLOW_FILE, ALL_DIMENSIONS, EXPERIMENT_CLOCK_SKEW_MS, type DayRollup, type DimEntry, type Dimension, type Filter, type SiteDoc, type Totals } from "./types";
 
 export type Grain = "hour" | "day" | "month";
 
@@ -165,6 +165,7 @@ export const computeRawRollups = async (
   site: SiteDoc,
   range: ResolvedRange,
   filters: Filter[],
+  allPages = false,
 ): Promise<DayRollup[]> => {
   const days = daysInRange(range.from, range.to, 5000);
   if (days.length > config.maxScanDays) {
@@ -174,6 +175,7 @@ export const computeRawRollups = async (
   return [...computeRollups(events, {
     timeZone: site.timezone,
     filters,
+    allPages,
     days: new Set(days),
     window: range.window ?? undefined,
   }).values()];
@@ -218,9 +220,9 @@ export async function getExperimentComparison(config: EngineConfig, site: SiteDo
   return compareExperimentCohorts(rows, ids, range.fromTs, range.toTs, filters, goal);
 }
 
-async function experimentPeriod(config: EngineConfig, site: SiteDoc, range: ResolvedRange, filters: Filter[], experiment: ExperimentSelection) {
+async function experimentPeriod(config: EngineConfig, site: SiteDoc, range: ResolvedRange, filters: Filter[], experiment: ExperimentSelection, allPages = false) {
   const { events, breakdown } = experimentCohort(await readExperimentPeriod(config, site, range), experiment, range.fromTs, range.toTs, filters);
-  const rollups = [...computeRollups(events, { timeZone: site.timezone, filters }).values()];
+  const rollups = [...computeRollups(events, { timeZone: site.timezone, filters, allPages }).values()];
   return { rollups, breakdown };
 }
 
@@ -378,6 +380,80 @@ export const getMetrics = async (
     rows: rows.slice(offset, offset + limit),
   };
 };
+
+/** Complete named paths for a period. Expand only native days with a compacted page dimension. */
+export async function getPages(config: EngineConfig, site: SiteDoc, query: Record<string, any>, experiment?: ExperimentSelection) {
+  const range = resolveRange(query, site.timezone);
+  const filters = parseFilters(query.filters);
+  let rollups: DayRollup[];
+  if (experiment) {
+    rollups = (await experimentPeriod(config, site, range, filters, experiment, true)).rollups;
+  } else if (filters.length || range.window) {
+    if (monthIndex(range.fromTs - SCAN_MARGIN_MS) < await firstCompleteRawMonth(config)) {
+      throw new QueryError(400, "Visit details have expired for part of this period. Choose a shorter period or clear traffic filters.");
+    }
+    rollups = await computeRawRollups(config, site, range, filters, true);
+  } else {
+    rollups = await readStoredRollups(config, site, daysInRange(range.from, range.to, 5000));
+    const compacted = rollups.filter(r => r._id === rollupId(site.id, r.day) && r.dims?.page?.[OTHER]);
+    let oldestRawMonth: number | undefined;
+    for (const summary of compacted) {
+      // Read the same revision as the counters, including during aggregation.
+      if (summary._attachments?.[PAGE_OVERFLOW_FILE] && summary._rev) {
+        const path = `${mainDb(config)}/${encodeURIComponent(summary._id!)}/${PAGE_OVERFLOW_FILE}?rev=${encodeURIComponent(summary._rev)}`;
+        const overflow = await couch<Array<[string, DimEntry]>>(path, {}, { allow404: true });
+        if (overflow) {
+          delete summary.dims.page[OTHER];
+          Object.assign(summary.dims.page, Object.fromEntries(overflow));
+          continue;
+        }
+      }
+      oldestRawMonth ??= await firstCompleteRawMonth(config);
+      const day = resolveRange({ range: "custom", from: summary.day }, site.timezone);
+      if (monthIndex(day.fromTs - SCAN_MARGIN_MS) < oldestRawMonth) continue;
+      const [full] = await computeRawRollups(config, site, day, [], true);
+      if (full && full.totals.pageviews >= summary.totals.pageviews) summary.dims.page = full.dims.page;
+    }
+  }
+  return pageReport(rollups, range, query, site.timezone);
+}
+
+function pageReport(rollups: DayRollup[], range: ResolvedRange, query: Record<string, any>, timeZone: string) {
+  const pages = mergeRollups(rollups, new Set(["page"])).dims.page ?? {};
+  const unidentifiedViews = pages[OTHER]?.pv ?? 0;
+  delete pages[OTHER];
+  const search = typeof query.search === "string" ? query.search : "";
+  const needle = search.toLowerCase();
+  const matches = (path: string) => {
+    if (!search) return true;
+    if (query.match === "exact") return path === search;
+    if (query.match === "prefix") return path.toLowerCase().startsWith(needle);
+    return path.toLowerCase().includes(needle);
+  };
+  const rows = Object.entries(pages)
+    .filter(([path, entry]) => (entry.pv || entry.v) && matches(path))
+    .map(([path, entry]) => ({ path, views: entry.pv ?? 0, visitors: entry.v ?? 0 }));
+  rows.sort((a, b) => {
+    const difference = query.sort === "path" ? 0 : query.sort === "visitors" ? b.visitors - a.visitors : b.views - a.views;
+    return difference || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  });
+  const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.limit) || 25)));
+  const last = Math.max(0, Math.ceil(rows.length / limit) - 1) * limit;
+  const offset = Math.min(last, Math.max(0, Math.trunc(Number(query.offset) || 0)));
+  const views = rows.reduce((sum, row) => sum + row.views, 0);
+  const grain: "day" | "month" = range.grain === "month" ? "month" : "day";
+  let series: SeriesPoint[] = [];
+  if (query.match === "exact" && search && rows.length) {
+    const days = rollups.map(r => {
+      const entry = r.dims.page?.[search];
+      return { ...r, totals: { ...r.totals, visitors: entry?.v ?? 0, pageviews: entry?.pv ?? 0, visits: 0 } };
+    });
+    series = buildSeries(days, { ...range, grain }, timeZone);
+  }
+  return { rows: rows.slice(offset, offset + limit), total: rows.length, offset, views, unidentifiedViews, grain, series } satisfies {
+    rows: typeof rows; total: number; offset: number; views: number; unidentifiedViews: number; grain: Grain; series: SeriesPoint[];
+  };
+}
 
 /** Live view of the last 30 minutes, straight from raw events. */
 export const getRealtime = async (config: EngineConfig, site: SiteDoc, now = Date.now()) => {

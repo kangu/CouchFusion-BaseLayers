@@ -35,6 +35,10 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    cloudflareAccessRedirectHome: true,
+    cloudflareAccessIssuer: "",
+    cloudflareAccessAudience: "",
+    cloudflareAccessUsers: "",
     couchUrl: process.env.COUCHDB_URL || "http://localhost:5984",
     couchAdminAuth: process.env.COUCHDB_ADMIN_AUTH,
     // No cookie secret here: session cookies, Nostr and proof-of-work challenges use

@@ -18,6 +18,7 @@ const ROLES = ["admin", "analytics_viewer"];
 
 const ADMIN_PAGES = [
   { name: "analytics-overview", path: "/admin/analytics", file: "Overview" },
+  { name: "analytics-pages", path: "/admin/analytics/pages", file: "Pages" },
   { name: "analytics-realtime", path: "/admin/analytics/realtime", file: "Realtime" },
   { name: "analytics-events", path: "/admin/analytics/events", file: "Events" },
   { name: "analytics-sessions", path: "/admin/analytics/sessions", file: "Sessions" },
@@ -33,6 +34,7 @@ const NAV_SECTION = {
   requiresRoles: ROLES,
   items: [
     { label: "Overview", route: "/admin/analytics", icon: "mdi:chart-areaspline", requiresRoles: ROLES },
+    { label: "Pages", route: "/admin/analytics/pages", icon: "mdi:file-document-multiple-outline", requiresRoles: ROLES },
     { label: "Realtime", route: "/admin/analytics/realtime", icon: "mdi:pulse", requiresRoles: ROLES },
     { label: "Events", route: "/admin/analytics/events", icon: "mdi:gesture-tap-button", requiresRoles: ROLES },
     { label: "Sessions", route: "/admin/analytics/sessions", icon: "mdi:account-clock-outline", requiresRoles: ROLES },

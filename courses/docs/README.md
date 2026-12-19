@@ -195,6 +195,45 @@ calendar span. Every schedule filter must match the same edition. The displayed 
 the earliest future/ongoing match, otherwise the most recent past match. Draft and cancelled
 editions do not count as scheduled. Missing dates and lector assignments are shown explicitly.
 
+The admin courses page no longer shows start, end or day columns, nor date/day sorts or filters:
+those are edition data and live in the editions table below. The API still accepts them. The
+page clears saved `start-*`/`days-*` sorts and date/day filters when it restores state. Each row
+has `editionCount` (every edition of the course, of any status) and `upcomingCount` (editions
+that are not cancelled and have a session that has not ended yet). The page shows both in an
+*Ediții* column that links to `/admin/courses/offerings?course=<id>`.
+
+## Admin editions table
+
+`GET /api/admin/courses/catalog/editions` returns every edition (course session), filtered,
+sorted and paged on the server from the same `admin_overview` rows (`utils/admin-editions.ts`).
+Each edition has one `timing`:
+- `ongoing`: the first session has started and the last has not ended.
+- `upcoming`: the first session is still in the future.
+- `unscheduled`: no sessions.
+- `past`: every session has ended.
+
+Each row has course title, category and lectors, first start, last end and next session.
+It also has distinct days, meetings, `capacity`, `occupied` (active + held) and `requested`.
+
+Filters:
+- `search`: fuzzy, over edition, course, category and lectors.
+- `timing`, `status` (`draft`/`open`/`closed`/`cancelled`), `mode`, `categories`.
+- `instructor` (ID or `unassigned`) and `course`.
+- `dateFrom`/`dateTo`: the start date in the edition's timezone.
+- `page` and `limit` (1–50).
+
+Values within one filter combine with OR; different filters combine with AND.
+
+Sorts:
+- `timeline` (default): ongoing and upcoming by nearest start, then unscheduled, then past
+  with the most recent first.
+- `start-asc`/`start-desc`, `days-asc`/`days-desc`, `title-asc` and `occupancy-desc`.
+
+`timingCounts` gives how many editions each timing would return under the other filters, for
+quick-filter chips. `facets` lists lectors, categories and the courses that have editions.
+`capacity` was added to the `admin_overview` view for this table. App state helpers are in
+`app/utils/courses-editions-state.ts`.
+
 The private `admin_overview` CouchDB view emits only list metadata. It excludes lesson text,
 meeting URLs, enrollments and payment references. The overview reads at most 10,000 projected
 course/instructor/offering rows; exceeding that returns an explicit error, never partial
