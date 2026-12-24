@@ -28,7 +28,12 @@ describe.skipIf(!enabled)("engine integration (CouchDB)", () => {
   it("auto-creates the app's single website", async () => {
     invalidateSites();
     const created = await ensureAppSite(config);
-    expect(created).toMatchObject({ id: "it", domains: [], excludedPaths: ["/admin*", "/login"], enabled: true });
+    expect(created).toMatchObject({
+      id: "it",
+      domains: [],
+      excludedPaths: ["/admin*", "/login", "/builder", "/builder/*", "/k", "/k/*"],
+      enabled: true,
+    });
     expect((await ensureAppSite(config))._rev).toBe(created._rev);
   });
 

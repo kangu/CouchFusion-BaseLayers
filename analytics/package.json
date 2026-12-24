@@ -1,0 +1,22 @@
+{
+  "name": "@my/analytics",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./nuxt.config.ts"
+  },
+  "peerDependencies": {
+    "nuxt": "^4.0.0",
+    "@iconify/vue": "^5.0.0",
+    "apexcharts": "^8.10.0"
+  },
+  "peerDependenciesMeta": {
+    "@iconify/vue": {
+      "optional": true
+    },
+    "apexcharts": {
+      "optional": true
+    }
+  }
+}

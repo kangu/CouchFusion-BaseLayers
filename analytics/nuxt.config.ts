@@ -12,6 +12,11 @@ export default defineNuxtConfig({
   // #database alias -- declared the same way the lightning layer declares it.
   extends: ["../database"],
 
+  // The dashboard runs from the shared layer, but the site owns its UI packages.
+  vite: {
+    resolve: { dedupe: ["apexcharts", "@iconify/vue"] },
+  },
+
   imports: {
     dirs: [fileURLToPath(new URL("./composables", import.meta.url))],
   },
