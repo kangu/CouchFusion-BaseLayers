@@ -229,6 +229,19 @@ export async function couchDBRequest(
   });
 }
 
+/** Read the database counters, including tombstones hidden by _all_docs. */
+export async function getDatabaseInfo(
+  databaseName: string,
+  config?: CouchDBConfig,
+): Promise<CouchDBDatabaseInfo> {
+  const { baseUrl } = getCouchDBConfig(config);
+  const response = await couchDBRequest(`${baseUrl}/${databaseName}`, {}, config);
+  if (!response.ok) {
+    throw new Error(`Could not inspect CouchDB database ${databaseName} (${response.status})`);
+  }
+  return response.json();
+}
+
 /**
  * Test connection to a specific CouchDB database
  */
@@ -684,7 +697,9 @@ export async function putDocument<T extends CouchDBDocument>(
 
   if (!response.ok) {
     const error: CouchDBError = await response.json();
-    throw new Error(`CouchDB error: ${error.error} - ${error.reason}`);
+    throw Object.assign(new Error(`CouchDB error: ${error.error} - ${error.reason}`), {
+      statusCode: response.status,
+    });
   }
 
   return (await response.json()) as CouchDBResponse;
