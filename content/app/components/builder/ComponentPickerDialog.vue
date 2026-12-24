@@ -34,7 +34,7 @@
                         New component
                     </button>
                     <button
-                        v-if="categoryManagerAvailable"
+                        v-if="canManageSite && categoryManagerAvailable"
                         type="button"
                         class="component-picker-manage-button"
                         :class="{ 'is-active': manageCategoriesOpen }"
@@ -312,7 +312,7 @@
                             </svg>
                         </button>
                         <button
-                            v-if="isGlobalComponentDefinition(comp)"
+                            v-if="canManageSite && isGlobalComponentDefinition(comp)"
                             class="delete-global-component-btn"
                             type="button"
                             title="Delete global component"
@@ -414,6 +414,7 @@ import LazyLoader from "./LazyLoader.vue";
 import RichTooltip from "../ui/RichTooltip.vue";
 import { declaredPreviewDefaults } from "#content/app/utils/component-preview";
 import { useComponentPickerCategories } from "#content/app/composables/useComponentPickerCategories";
+import { useCanManageSite } from "#content/app/utils/content-access";
 import {
     useControlPlaneBridge,
     type BridgeRequestResult,
@@ -442,6 +443,7 @@ const searchQuery = ref("");
 const searchInput = ref<HTMLInputElement | null>(null);
 const componentGrid = ref<HTMLElement | null>(null);
 const componentGridInlineSize = ref(0);
+const canManageSite = useCanManageSite();
 const selectedCategory = ref("default");
 type ComponentPickerSortMode = "updated" | "name";
 const sortMode = ref<ComponentPickerSortMode>("updated");
@@ -1153,9 +1155,11 @@ watch(
             if (canUseDocument()) {
                 document.addEventListener("keydown", handlePickerKeydown);
             }
-            await fetchCategorySettings();
-            cloneCategorySettingsToDraft();
-             nextTick(() => {
+            if (canManageSite.value) {
+                await fetchCategorySettings();
+                cloneCategorySettingsToDraft();
+            }
+            nextTick(() => {
                 searchInput.value?.focus();
             });
         } else {

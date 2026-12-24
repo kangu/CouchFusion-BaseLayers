@@ -2,6 +2,7 @@
 
 import {defineEventHandler, createError, getHeader, setResponseHeader} from "h3"
 import { getSession, getDocument } from '#database/utils/couchdb'
+import { isEditorOutsideSite } from '#database/utils/site-user'
 
 /**
  * Helper function to extract AuthSession cookie value from cookie header
@@ -59,6 +60,11 @@ export default defineEventHandler(async (event) => {
                 statusCode: 404,
                 statusMessage: 'User document not found'
             })
+        }
+
+        const roles = [...(sessionResponse.userCtx.roles ?? []), ...(Array.isArray(userDocument.roles) ? userDocument.roles : [])]
+        if (isEditorOutsideSite(username, roles, useRuntimeConfig().dbLoginPrefix)) {
+            throw createError({ statusCode: 401, statusMessage: 'Invalid or expired session' })
         }
 
         // Return user data (excluding sensitive fields)

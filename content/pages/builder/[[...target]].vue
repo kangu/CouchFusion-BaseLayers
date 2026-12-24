@@ -4,8 +4,8 @@ import InlineLiveEditor from "#content/app/components/inline/InlineLiveEditor.vu
 
 definePageMeta({
     layout: false,
-    // temporarily disable this for testing with mcp server
-    middleware: ["auth"],
+    middleware: ["auth", "role-auth"],
+    authAllowedRoles: ["editor", "admin", "_admin"],
 });
 
 const runtimeConfig = useRuntimeConfig();

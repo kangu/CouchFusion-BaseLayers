@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import { createApp, toNodeListener } from "h3";
+import type { CouchDBLoginResult } from "#database/utils/couchdb";
 
 // One account: "bv" prefix + "maria", password "right".
-const authenticate = vi.fn(async (name: string, password: string) =>
+const authenticate = vi.fn(async (name: string, password: string): Promise<CouchDBLoginResult> =>
   name === "bvmaria" && password === "right" ? { ok: true, name: "bvmaria" } : { ok: false },
 );
 
@@ -46,6 +47,13 @@ const login = (username: string, password: string, address = "203.0.113.10") =>
 describe("POST /api/login-with-password: limits", () => {
   it("logs in with the right password", async () => {
     expect((await login("maria", "right")).status).toBe(200);
+  });
+
+  it("checks the CouchDB session roles even when the user document has no roles", async () => {
+    authenticate.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({
+      ok: true, name: "foreign-editor", roles: ["editor"],
+    });
+    expect((await login("foreign-editor", "right")).status).toBe(401);
   });
 
   it("answers 429 after 5 wrong passwords for a username, without checking the password", async () => {

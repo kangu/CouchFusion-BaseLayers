@@ -479,6 +479,46 @@ describe('content pages API handlers', () => {
     expect(response.page.title).toBe('Updated Legacy Home')
   })
 
+  it('lets a site editor create a page and save changes without granting delete access', async () => {
+    const user = await seedUserWithRoles(contentHarness, ['editor'])
+    const headers = { cookie: user.setCookie!.split(';')[0] }
+    const create = (await import('../server/api/content/pages.post')).default
+    const update = (await import('../server/api/content/pages.put')).default
+    const remove = (await import('../server/api/content/pages.delete')).default
+    const read = (await import('../server/api/content/pages.get')).default
+    const document = { path: '/story', title: 'First draft', publicationState: 'draft' }
+
+    const created = await create(createMockEvent({ method: 'POST', headers, body: { document } }))
+    expect(created.page.title).toBe('First draft')
+    const updated = await update(createMockEvent({
+      method: 'PUT', headers, body: { document: { ...created.page, title: 'Edited title' } },
+    }))
+    expect(updated.rev).not.toBe(created.rev)
+    const query = { path: document.path }
+    await expect(remove(createMockEvent({ method: 'DELETE', headers, query }))).rejects.toMatchObject({ statusCode: 404 })
+    const saved = await read(createMockEvent({ headers, query }))
+    expect(saved.page.title).toBe('Edited title')
+  })
+
+  it.each(['anonymous', 'reader', 'other site'])('keeps drafts and writes private for %s sessions', async (kind) => {
+    await seedContentPages(contentHarness, { path: '/private', title: 'Draft', publicationState: 'draft' })
+    const user = kind === 'anonymous' ? null : kind === 'reader'
+      ? await seedUserWithRoles(contentHarness, ['auth'])
+      : await seedUserWithRoles(contentHarness, ['editor'], { username: `other-${contentHarness.loginPrefix}-writer` })
+    const headers = { cookie: user?.setCookie?.split(';')[0] ?? '' }
+    const read = (await import('../server/api/content/pages.get')).default
+    const create = (await import('../server/api/content/pages.post')).default
+    const update = (await import('../server/api/content/pages.put')).default
+    const hidden = { statusCode: 404, statusMessage: 'Not found' }
+    await expect(read(createMockEvent({ headers, query: { path: '/private' } }))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(create(createMockEvent({
+      method: 'POST', headers, body: { document: { path: '/new', title: 'No' } },
+    }))).rejects.toMatchObject(hidden)
+    await expect(update(createMockEvent({
+      method: 'PUT', headers, body: { document: { path: '/private', title: 'No' } },
+    }))).rejects.toMatchObject(hidden)
+  })
+
   it('creates a new page when admin authenticated', async () => {
     const admin = await seedAdminUser(contentHarness)
     const cookieHeader = admin.setCookie?.split(';')[0] ?? ''

@@ -5,6 +5,7 @@ import {
     nextTick,
     onBeforeUnmount,
     onMounted,
+    provide,
     reactive,
     ref,
     watch,
@@ -37,6 +38,7 @@ import type {
     ContentPageHistoryEntry,
 } from "#content/types/content-page";
 import { useContentPagesStore } from "#content/app/stores/pages";
+import { canManageSiteKey } from "#content/app/utils/content-access";
 import {
     useLlmTranslations,
     type LlmTranslationLocaleReportEntry,
@@ -250,6 +252,7 @@ const initialPath = computed(() => {
 });
 
 const contentStore = useContentPagesStore();
+provide(canManageSiteKey, computed(() => contentStore.canManageSite));
 await contentStore.fetchIndex();
 const { index: indexState } = storeToRefs(contentStore);
 const runtimeConfig = useRuntimeConfig();
@@ -282,9 +285,9 @@ const isDefaultActiveLocale = computed(
     () => activeLocale.value === contentI18nConfig.value.defaultLocale,
 );
 const translationLocaleOptions = computed(() =>
-    availableLocales.value.filter(
-        (locale) => locale !== translationSourceLocale.value,
-    ),
+    contentStore.canManageSite
+        ? availableLocales.value.filter((locale) => locale !== translationSourceLocale.value)
+        : [],
 );
 const stagedLocaleCount = computed(
     () => Object.keys(stagedDocumentsByLocale.value).length,
@@ -3469,6 +3472,7 @@ defineExpose({
                 </div>
                 <div class="content-admin-workbench__header-actions">
                     <div
+                        v-if="contentStore.canManageSite || availableLocales.length > 1"
                         ref="translationMenuRef"
                         class="content-admin-workbench__translation-menu"
                     >
@@ -3555,6 +3559,7 @@ defineExpose({
                                 Translate to
                             </button>
                             <button
+                                v-if="contentStore.canManageSite"
                                 type="button"
                                 role="menuitemcheckbox"
                                 class="content-admin-workbench__translation-item content-admin-workbench__translation-item--toggle"
@@ -3573,6 +3578,7 @@ defineExpose({
                         </div>
                     </div>
                     <div
+                        v-if="contentStore.canManageSite"
                         ref="historyMenuRef"
                         class="content-admin-workbench__history-menu"
                     >
@@ -3696,6 +3702,7 @@ defineExpose({
                                 New Page
                             </button>
                             <button
+                                v-if="contentStore.canManageSite"
                                 type="button"
                                 role="menuitem"
                                 class="content-admin-workbench__actions-item"
@@ -3705,6 +3712,7 @@ defineExpose({
                                 Site Typography
                             </button>
                             <button
+                                v-if="contentStore.canManageSite"
                                 type="button"
                                 role="menuitem"
                                 class="content-admin-workbench__actions-item"
@@ -3732,6 +3740,7 @@ defineExpose({
                                 {{ isRenameUrlPending ? "Renaming..." : "Rename URL" }}
                             </button>
                             <button
+                                v-if="contentStore.canManageSite"
                                 type="button"
                                 role="menuitem"
                                 class="content-admin-workbench__actions-item"
@@ -3763,6 +3772,7 @@ defineExpose({
                                 />
                             </button>
                             <button
+                                v-if="contentStore.canManageSite"
                                 type="button"
                                 role="menuitem"
                                 class="content-admin-workbench__actions-item content-admin-workbench__actions-item--danger"

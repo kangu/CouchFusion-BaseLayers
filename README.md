@@ -11,6 +11,12 @@ The `layers/` directory contains reusable Nuxt 4 layer packages that power apps 
 
 The content registry generator and watcher use the runtime that launched the site. You only need the selected runtime in a generated app. The layer repository’s own test tooling and lockfiles are separate.
 
+### Content Builder accounts
+
+With Auth and Content enabled, use the local CouchFusion workbench to create or verify an editor. Sign in at `/login` with the short username. For example, a site with `runtimeConfig.dbLoginPrefix` set to `"ab-"` uses the CouchDB account `ab-writer` for `writer`. Give each independent site on a shared CouchDB instance a unique prefix.
+
+The `editor` role can open `/builder` and create, save, rename and publish pages for its prefix. Page deletion, history, global components and site-wide settings remain administrator operations. Update Auth, Content and Database together in existing workspaces.
+
 ### Example `nuxt.config.ts`
 ```ts
 export default defineNuxtConfig({

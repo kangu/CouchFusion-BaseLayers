@@ -1,9 +1,9 @@
 import { defineEventHandler, readBody, createError } from 'h3'
-import { requireAdminSession } from '../../utils/auth'
+import { requireContentEditorSession } from '../../utils/auth'
 import { saveLocalizedPageDocument } from '../../utils/content-pages-save'
 
 export default defineEventHandler(async (event) => {
-    await requireAdminSession(event)
+    await requireContentEditorSession(event)
 
     try {
         const body = await readBody<{ document: any; locale?: string }>(event)

@@ -1,4 +1,5 @@
-import { defineStore } from 'pinia'
+import { defineStore, getActivePinia } from 'pinia'
+import { hasSiteAdminRole } from '#database/utils/site-user'
 import { normalizePagePath, pageIdFromPath } from '#content/utils/page'
 import { createDocumentFromTree } from '#content/app/utils/contentBuilder'
 import type { MinimalContentDocument } from '#content/app/utils/contentBuilder'
@@ -201,6 +202,9 @@ export const useContentPagesStore = defineStore('content-pages', {
     }),
 
     getters: {
+        // Content can be installed without the Auth layer. Read its reactive
+        // state when available without making the Auth store a dependency.
+        canManageSite: (): boolean => hasSiteAdminRole(getActivePinia()?.state.value.auth?.user?.roles),
         getPage: (state) => (path: string, locale?: string | null): Maybe<ContentPageSummary> => {
             const target = resolveStoreTarget(path, locale)
             return state.pages[target.storeKey]?.data ?? null
@@ -307,6 +311,7 @@ export const useContentPagesStore = defineStore('content-pages', {
             force = false,
             options: { locale?: string | null } = {},
         ): Promise<ContentPageHistoryEntry[]> {
+            if (!this.canManageSite) return []
             const target = resolveStoreTarget(path, options.locale)
 
             if (!this.history[target.storeKey]) {

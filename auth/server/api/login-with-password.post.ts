@@ -1,5 +1,6 @@
 import {defineEventHandler, readBody, createError} from "h3"
 import { getDocument, authenticate } from '#database/utils/couchdb';
+import { isEditorOutsideSite } from '#database/utils/site-user';
 import { issueSessionCookie } from '../utils/session-cookie';
 import { clientAddress, passwordFailuresByAddress, passwordFailuresByUser } from '../utils/login-limits';
 
@@ -49,18 +50,17 @@ export default defineEventHandler(async (event) => {
 
     let result = await authenticate(fullUsername, body.password).catch(() => null)
     
-    if (!result?.ok && username.startsWith(dbLoginPrefix) && username !== fullUsername) {
-        // If prefixed version failed and original username already has prefix,
-        // try the original without additional prefix
-        result = await authenticate(username, body.password).catch(() => null)
-    }
-    
-    if (!result?.ok) {
-        // Try original username without prefix
+    if (!result?.ok && username !== fullUsername) {
         result = await authenticate(username, body.password).catch(() => null)
     }
 
-    if (!result?.ok) {
+    // The unprefixed fallback is also used by server administrators, who
+    // may have no _users document. Do not issue a different site's editor cookie.
+    const userDoc = result?.ok && result.name
+        ? await getDocument('_users', `org.couchdb.user:${result.name}`).catch(() => null)
+        : null
+    const roles = [...(result?.roles ?? []), ...(Array.isArray(userDoc?.roles) ? userDoc.roles : [])]
+    if (!result?.ok || isEditorOutsideSite(result.name, roles, dbLoginPrefix)) {
         passwordFailuresByAddress.fail(address)
         passwordFailuresByUser.fail(userKey)
         throw createError({
@@ -72,9 +72,6 @@ export default defineEventHandler(async (event) => {
 
     // CouchDB's own cookie lasts only its 600 s timeout; issue the layer's long-lived one.
     // A server admin may have no _users document; the helper then uses the admin salt.
-    const userDoc = result.name
-        ? await getDocument('_users', `org.couchdb.user:${result.name}`).catch(() => null)
-        : null
     const issued = await issueSessionCookie(event, userDoc ?? (result.name ? { name: result.name } : null), config)
     if (!issued && result.setCookie) {
         console.warn('[auth] no CouchDB cookie secret available; falling back to the short CouchDB session')

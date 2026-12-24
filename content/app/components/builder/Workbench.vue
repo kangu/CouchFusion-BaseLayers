@@ -17,6 +17,7 @@ import SectionPlacementDialog, {
     type SectionPlacementPreviewDocument,
 } from "./SectionPlacementDialog.vue";
 import { useComponentRegistry } from "../../composables/useComponentRegistry";
+import { useCanManageSite } from "#content/app/utils/content-access";
 import {
     useContentFontSettings,
     type BunnyFontCatalogEntry,
@@ -263,6 +264,7 @@ const emit = defineEmits<{
 }>();
 
 const { registry, createNode, createTextNode } = useComponentRegistry();
+const canManageSite = useCanManageSite();
 const globalComponentsRegistry = useGlobalComponentsRegistry();
 const contentFontSettings = useContentFontSettings();
 const contentThemeSettings = useContentThemeSettings();
@@ -273,10 +275,10 @@ const contentRuntimeStylingConfig = computed(() =>
     ),
 );
 const isTypographyFeatureEnabled = computed(
-    () => contentRuntimeStylingConfig.value.fontsEnabled,
+    () => canManageSite.value && contentRuntimeStylingConfig.value.fontsEnabled,
 );
 const isThemeFeatureEnabled = computed(
-    () => contentRuntimeStylingConfig.value.themeEnabled,
+    () => canManageSite.value && contentRuntimeStylingConfig.value.themeEnabled,
 );
 const contentI18nConfig = computed(() =>
     resolveContentI18nConfig(
@@ -1336,6 +1338,7 @@ const updateNodeProp = (uid: string, key: string, value: unknown) => {
         (entry) => entry.id === aliasId && entry.enabled !== false,
     );
     if (aliasEntryIndex !== -1) {
+        if (!canManageSite.value) return;
         const props = { ...node.props };
         if (value === undefined || value === null) {
             delete props[key];

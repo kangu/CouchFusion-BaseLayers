@@ -18,6 +18,7 @@ export interface CouchDBLoginResult {
   setCookie?: string | null;
   /** The CouchDB user name the session belongs to (from the `_session` response). */
   name?: string;
+  roles?: string[];
 }
 
 export interface CouchDBResponse {
@@ -1038,11 +1039,13 @@ export async function authenticate(
       // just return the it so it can be set
       const payload = (await response.json().catch(() => null)) as {
         name?: unknown;
+        roles?: unknown;
       } | null;
       return {
         ok: true,
         setCookie: response.headers.get("set-cookie"),
         name: typeof payload?.name === "string" ? payload.name : undefined,
+        roles: Array.isArray(payload?.roles) ? payload.roles.filter((role) => typeof role === "string") : [],
       };
       /*
       // keep this code here commented as I might want to use it later
