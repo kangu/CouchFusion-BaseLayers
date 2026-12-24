@@ -202,7 +202,7 @@ export default defineNuxtConfig({
 @source "../../../../../layers/admin_workspace/**/*.{vue,ts}";
 @source "../../../../../layers/auth/app/**/*.{vue,ts}";</code></pre></li>
   <li><strong>Review the website settings</strong>
-    Log in as a user with the <code>admin</code> role and open <code>/admin/analytics/settings</code>. Set the display name and timezone, list the site's domains (while the list is empty, any hostname is accepted), and keep <code>/admin*</code>, <code>/login</code> and the content builder (<code>/builder</code>, <code>/builder/*</code>, <code>/k</code>, <code>/k/*</code>) in <em>Excluded paths</em>. The builder's live preview (<code>?inline-preview</code>) is never tracked.</li>
+    Log in as a user with the <code>admin</code> role and open <code>/admin/analytics/settings</code>. Set the display name and timezone, list the site's domains (while the list is empty, any hostname is accepted), and keep <code>/admin*</code>, <code>/login</code> and the content builder (<code>/builder</code>, <code>/builder/*</code>, <code>/k</code>, <code>/k/*</code>) in <em>Excluded paths</em>. The tracker skips the live preview (<code>?inline-preview</code>) and both CouchFusion component preview screens.</li>
   <li><strong>Check it</strong>
     Open a public page of the site, then look at <em>Realtime</em>. The hit appears immediately. Overview totals follow within about a minute.</li>
 </ol>

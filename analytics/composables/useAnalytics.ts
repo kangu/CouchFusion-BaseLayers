@@ -30,7 +30,10 @@ const PERSISTENT_ID_KEY = "cfa.pid";
  */
 export const PREVIEW_QUERY_PARAMS = ["inline-preview"] as const;
 
-export function isPreviewUrl(search: string): boolean {
+export function isPreviewUrl(search: string, pathname = ""): boolean {
+  // The standalone preview shell and its render frame use tokenized paths
+  // instead of the Builder's inline-preview flag.
+  if (/^\/__couchfusion\/components\/(?:preview|render)(?:\/|$)/.test(pathname)) return true;
   const params = new URLSearchParams(search);
   return PREVIEW_QUERY_PARAMS.some((name) => params.has(name));
 }
@@ -41,7 +44,7 @@ export function isPreviewUrl(search: string): boolean {
  * sending (pageviews, events, v-analytics, auto-capture, component views, identify).
  */
 const loadedAsPreview =
-  typeof window !== "undefined" && isPreviewUrl(window.location.search);
+  typeof window !== "undefined" && isPreviewUrl(window.location.search, window.location.pathname);
 
 /** True when this page load is a builder preview, so nothing is sent. */
 export const isPreviewPageLoad = (): boolean => loadedAsPreview;
@@ -158,7 +161,7 @@ export function createAnalyticsClient(
 
   async function sendPayload(payload: Record<string, any>, type = "event") {
     if (loadedAsPreview) {
-      if (config.debug) console.info("[analytics] preview page load, not sent", type, payload.name ?? payload.url);
+      if (config.debug) console.info("[analytics] preview page load skipped", type);
       return;
     }
     const body = buildRequestBody(payload, type);
