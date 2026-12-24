@@ -43,7 +43,7 @@ Before changing behavior, inspect the consuming app's `nuxt.config.ts` and app-l
 - Focused content test: `bunx vitest --config layers/vitest.config.ts <path> --run`.
 - Font/theme server tests: `bunx vitest --config layers/content/vitest.fonts.config.ts --run`.
 - Bitvocation content tests: `bunx vitest --config layers/bitvocation-content.vitest.config.ts --run`.
-- Regenerate component registry after adding or changing content components: `bunx content-registry`.
+- Regenerate the registry from the site directory with `bun run --bun registry:build` or `npm run registry:build`, following the site's `couchfusion.json`. Development watches component changes automatically.
 - Run consumer app lint/typecheck only when requested or allowed by that app's instructions.
 
 ## Gotchas

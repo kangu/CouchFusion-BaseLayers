@@ -15,9 +15,11 @@ describe('canonical component registry generator', () => {
     expect(source).not.toContain('writeDefinitionsFile')
   })
 
-  test('retains image hints, preview sections, and layer directory extensions', async () => {
+  test('retains explicit UI hints, preview sections, and layer directory extensions', async () => {
     const source = await fs.readFile(generator, 'utf8')
-    expect(source).toContain('applyImageFieldUi')
+    expect(source).toContain('applySchemaUiHints')
+    expect(source).toContain('schema.ui = ui')
+    expect(source).not.toContain('applyImageFieldUi')
     expect(source).toContain('meta.previewSections')
     expect(source).toContain('extraComponentDirFlags')
     expect(source).toContain('readConfiguredComponentDirs')
@@ -31,6 +33,8 @@ describe('canonical component registry generator', () => {
     ])
 
     expect(moduleSource).toContain('../scripts/watch-component-registry.mjs')
+    expect(moduleSource).toContain('spawn(process.execPath')
+    expect(watcherSource).toContain('spawn(process.execPath')
     expect(watcherSource).toContain("'generate-component-registry.mjs'")
     expect(watcherSource).toContain("path.join(repoRoot, 'layers', 'content', 'scripts'")
   })

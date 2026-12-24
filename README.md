@@ -7,7 +7,9 @@ The `layers/` directory contains reusable Nuxt 4 layer packages that power apps 
 1. **Install or link the layers** – development workspaces created with `couchfusion` clone this directory alongside `apps/`. When running an app locally, Nuxt can resolve layers via workspace-relative aliases (`#<layer_name>`).
 2. **Reference the layer in `nuxt.config.ts`** – add entries to the `extends` array so Nuxt merges the layer’s configuration, plugins, and components into the app build.
 3. **Review the layer docs** – each layer has a `docs/` folder with setup notes, API references, and change history. Some layers require environment variables or companion services.
-4. **Run the app** – the standard `bun run dev` bootstraps Nuxt with hot reload unless overridden in the app’s dev script.
+4. **Run the app** – follow the site's `couchfusion.json` runtime. For Bun, run `bun install` and `bun run --bun dev`. For Node.js, run `npm install --install-links` and `npm run dev`. The npm flag installs the dependencies of local layers. Both options support hot reload.
+
+The content registry generator and watcher use the runtime that launched the site. You only need the selected runtime in a generated app. The layer repository’s own test tooling and lockfiles are separate.
 
 ### Example `nuxt.config.ts`
 ```ts
