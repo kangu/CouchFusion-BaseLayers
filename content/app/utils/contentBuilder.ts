@@ -641,8 +641,8 @@ export const createDocumentFromTree = (
     seo: {
       title: config.seoTitle,
       description: config.seoDescription,
-      image: config.seoImage ?? null,
-      video: config.seoVideo ?? null
+      image: config.seoImage?.trim() || null,
+      video: config.seoVideo?.trim() || null
     },
     stem: pathToStem(normalizedPath)
   }

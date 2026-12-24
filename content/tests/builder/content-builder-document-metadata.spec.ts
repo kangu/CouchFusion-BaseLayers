@@ -3,8 +3,36 @@ import {
     createDocumentFromTree,
     type PageConfigInput,
 } from "../../app/utils/contentBuilder";
+import {
+    contentToMinimalDocument,
+    minimalToContentDocument,
+} from "../../utils/page-documents";
 
 describe("content builder document metadata", () => {
+    const image = "https://example.com/social.jpg";
+    const video = "https://example.com/intro.mp4";
+
+    it.each([
+        { seoImage: "", seoVideo: "", expected: { image: null, video: null } },
+        { seoImage: "  ", seoVideo: video, expected: { image: null, video } },
+        { seoImage: image, seoVideo: "", expected: { image, video: null } },
+    ])("keeps preview media stable after save ($seoImage, $seoVideo)", ({ seoImage, seoVideo, expected }) => {
+        const document = createDocumentFromTree([], {
+            path: "/",
+            title: "Home",
+            seoTitle: "Home",
+            seoDescription: "Welcome",
+            seoImage,
+            seoVideo,
+            navigation: true,
+            extension: "md",
+        });
+        const saved = contentToMinimalDocument(minimalToContentDocument(document));
+
+        expect(document.seo).toEqual(saved.seo);
+        expect(document.seo).toMatchObject(expected);
+    });
+
     it("preserves an existing document identity and publication state", () => {
         const config = {
             id: "page-career-compass-draft",
