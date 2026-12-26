@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 import type {
   MaintenanceClientDocument,
   MaintenanceContactMethod,

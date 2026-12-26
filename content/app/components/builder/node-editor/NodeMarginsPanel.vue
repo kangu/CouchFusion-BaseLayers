@@ -134,7 +134,7 @@ type Props = {
     marginDraft: MarginDraft;
     marginOptions: MarginOption[];
     marginSides: MarginSideOption[];
-    responsiveBreakpoints: ResponsiveBreakpoint[];
+    responsiveBreakpoints: readonly ResponsiveBreakpoint[];
     showResponsiveMargins: boolean;
     handleMarginChange: (
         side: MarginSide,

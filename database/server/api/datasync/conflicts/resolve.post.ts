@@ -1,3 +1,4 @@
+import { createError, defineEventHandler } from "#database/http";
 import { readConflictRequest, withConflictErrors } from "#database/server/utils/datasync-conflicts";
 import { readResolutionPlan, type ResolutionResult } from "#database/utils/conflict-resolution";
 

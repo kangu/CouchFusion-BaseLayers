@@ -1,4 +1,4 @@
-import { defineEventHandler, readBody } from "h3";
+import { defineEventHandler, readBody } from "#database/http";
 import { assertMaintenanceRole } from "../../../utils/assert-maintenance-role";
 import { runContractExpiryCheck } from "../../../utils/cron";
 

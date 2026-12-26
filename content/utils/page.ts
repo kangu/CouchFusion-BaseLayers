@@ -33,8 +33,8 @@ export function resolveContentRoutePath(path: string, fullPath?: string, request
                 : null
 
     if (sourcePath) {
-        const [withoutHash] = sourcePath.split('#')
-        const [withoutQuery] = withoutHash.split('?')
+        const [withoutHash = ''] = sourcePath.split('#')
+        const [withoutQuery = ''] = withoutHash.split('?')
         if (withoutQuery.trim()) {
             return normalizePagePath(withoutQuery)
         }

@@ -7,6 +7,7 @@
  * loaded keep being used, and before any have loaded the config is marked
  * `loaded: false` so nothing writes, provisions or deletes data with guesses.
  */
+import { useRuntimeConfig } from "#database/http";
 import {
   buildCouchEnvSection,
   normalizeCouchEnvSlug,

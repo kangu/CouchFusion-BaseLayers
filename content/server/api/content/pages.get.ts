@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery, createError, setResponseHeader } from 'h3'
+import { defineEventHandler, getQuery, createError, setResponseHeader } from '#database/http'
 import { getAllDocs, getView } from '#database/utils/couchdb'
 import { getContentDatabaseName } from '../../utils/database'
 import { normalizePagePath, pageIdFromPath } from '#content/utils/page'

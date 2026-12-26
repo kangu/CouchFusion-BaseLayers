@@ -3,7 +3,7 @@
  * enriches the hit, and queues it for storage.
  */
 import { randomBytes } from "node:crypto";
-import { getRequestHeader, type H3Event } from "h3";
+import { getRequestHeader, type H3Event } from "#database/http";
 import type { EngineConfig } from "./config";
 import { attachExperimentAssignments } from "./experiment-ingestion";
 import { buildRawEvent } from "./hit";

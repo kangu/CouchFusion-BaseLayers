@@ -164,7 +164,7 @@ describe("reset", () => {
     couchMock.bulk.mockImplementation(async (_db: string, docs: any[]) => docs.map((d) => ({ id: d._id, rev: "2-x" })));
     const { resetSiteData } = await import("./aggregator");
     expect(await resetSiteData(config, site)).toEqual({ deleted: 2 });
-    expect(couchMock.bulk.mock.calls[0][1]).toEqual([
+    expect(couchMock.bulk.mock.calls[0]![1]).toEqual([
       { _id: "kangu:1", _rev: "1-a", _deleted: true },
       { _id: "kangu:2", _rev: "1-b", _deleted: true },
     ]);

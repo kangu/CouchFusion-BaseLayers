@@ -1,6 +1,23 @@
 import { computed, onBeforeUnmount, onMounted, ref, watchPostEffect } from 'vue'
-import { useAsyncData, useNuxtApp, useRequestEvent, useRoute, useRuntimeConfig, useState } from '#imports'
+import { useAsyncData, useNuxtApp, useRequestEvent, useRequestFetch, useResponseHeader, useRoute, useRuntimeConfig, useState } from '#imports'
 import type { ContentPageDocument } from '#content/types/content-page'
+
+// Nuxt 4 exposes the Node response. Nuxt 5 exposes Web response headers.
+type CookieEvent =
+    | { node: { res: Pick<import('node:http').ServerResponse, 'getHeader' | 'setHeader'> } }
+    | { url: unknown; res: { headers: Headers } }
+
+function appendCookies(event: CookieEvent, cookies: string[]) {
+    if (!cookies.length) return
+    if ('url' in event) {
+        for (const cookie of cookies) event.res.headers.append('Set-Cookie', cookie)
+    } else {
+        const res = event.node.res
+        const current = res.getHeader('Set-Cookie')
+        const previous = Array.isArray(current) ? current : current ? [String(current)] : []
+        res.setHeader('Set-Cookie', [...previous, ...cookies])
+    }
+}
 
 interface Delivery {
     path: string
@@ -16,6 +33,8 @@ export function useContentExperiment() {
     const enabled = useRuntimeConfig().public.content?.experiments?.enabled === true
     const app = useNuxtApp()
     const event = useRequestEvent()
+    const requestFetch = useRequestFetch()
+    const cacheControl = useResponseHeader('cache-control')
     const preview = useState('content-experiment-preview', () => 'inline-preview' in route.query)
     const skip = computed(() => !enabled || preview.value || 'inline-preview' in route.query)
     const key = computed(() => 'content-experiment:' + route.path + ':' + skip.value)
@@ -24,17 +43,19 @@ export function useContentExperiment() {
         try {
             const url = '/api/content/experiment-delivery?' + new URLSearchParams({ path: route.path })
             if (import.meta.server && event) {
-                const response = await event.fetch(url)
-                if (!response.ok || response.headers.get('X-Content-Experiment-Page') !== 'untested') {
-                    event.node.res.setHeader('Cache-Control', 'private, no-store')
-                }
-                if (!response.ok) return { delivery: null }
-                for (const cookie of response.headers.getSetCookie()) event.node.res.appendHeader('Set-Cookie', cookie)
-                return await response.json() as { delivery: Delivery | null }
+                return await requestFetch<{ delivery: Delivery | null }>(url, {
+                    retry: 0,
+                    onResponse({ response }) {
+                        if (!response.ok || response.headers.get('X-Content-Experiment-Page') !== 'untested') {
+                            cacheControl.value = 'private, no-store'
+                        }
+                        if (response.ok) appendCookies(event, response.headers.getSetCookie())
+                    },
+                })
             }
             return await $fetch<{ delivery: Delivery | null }>(url)
         } catch {
-            if (import.meta.server) event?.node.res.setHeader('Cache-Control', 'private, no-store')
+            if (import.meta.server) cacheControl.value = 'private, no-store'
             return { delivery: null }
         }
     }, { getCachedData: (key, nuxt) => nuxt.isHydrating ? nuxt.payload.data[key] : undefined })

@@ -4,7 +4,8 @@ import {
   abortNavigation,
   navigateTo,
   useCookie,
-  useRequestEvent,
+  useRequestHeaders,
+  useRequestURL,
   useRuntimeConfig,
 } from "#imports";
 import { useContentPagesStore } from "#content/app/stores/pages";
@@ -63,7 +64,7 @@ const parseAcceptLanguage = (headerValue: string | undefined): string[] => {
     .split(",")
     .map((entry, index) => {
       const [rawCode, ...params] = entry.trim().split(";");
-      const code = rawCode.trim().toLowerCase();
+      const code = (rawCode ?? "").trim().toLowerCase();
       let quality = 1;
 
       for (const param of params) {
@@ -143,11 +144,11 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   const contentI18nConfig = resolveContentI18nConfig(
     (runtimeConfig.public?.content?.i18n ?? (import.meta.server ? runtimeConfig.content?.i18n : undefined)),
   );
-  const serverRequestEvent = import.meta.server ? useRequestEvent() : null;
+  const headers = useRequestHeaders(["cookie", "accept-language", "user-agent"]);
   const routePath = resolveContentRoutePath(
     to.path,
     to.fullPath,
-    serverRequestEvent?.node.req.url,
+    import.meta.server ? useRequestURL().pathname : undefined,
   );
   const localizedPath = resolveContentLocalePath(routePath, contentI18nConfig);
   const contentPath = localizedPath.basePath;
@@ -199,7 +200,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     handlesContentRoute &&
     import.meta.server &&
     // Explicit language routes can opt out of first-visit browser negotiation.
-    runtimeConfig.public?.content?.i18n?.browserLanguageRedirect !== false &&
+    (runtimeConfig.public?.content?.i18n as { browserLanguageRedirect?: boolean } | undefined)?.browserLanguageRedirect !== false &&
     contentI18nConfig.enabled &&
     contentI18nConfig.prefixedLocales.length > 0
   ) {
@@ -211,21 +212,15 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
 
     // Redirect only when request entered through a non-prefixed/default-locale path.
     if (routePath === defaultPath) {
-      const cookieHeader = Array.isArray(serverRequestEvent?.node.req.headers.cookie)
-        ? serverRequestEvent?.node.req.headers.cookie[0]
-        : serverRequestEvent?.node.req.headers.cookie;
+      const cookieHeader = headers["cookie"];
       const localeRedirectAlreadyHandled =
         hasLocaleRedirectSessionCookie(
           typeof cookieHeader === "string" ? cookieHeader : undefined,
         );
 
       if (!localeRedirectAlreadyHandled) {
-        const acceptLanguageHeader = Array.isArray(serverRequestEvent?.node.req.headers["accept-language"])
-          ? serverRequestEvent?.node.req.headers["accept-language"][0]
-          : serverRequestEvent?.node.req.headers["accept-language"];
-        const userAgentHeader = Array.isArray(serverRequestEvent?.node.req.headers["user-agent"])
-          ? serverRequestEvent?.node.req.headers["user-agent"][0]
-          : serverRequestEvent?.node.req.headers["user-agent"];
+        const acceptLanguageHeader = headers["accept-language"];
+        const userAgentHeader = headers["user-agent"];
 
         if (!isCrawlerUserAgent(userAgentHeader)) {
           const preferredLocales = resolvePreferredSupportedLocales(
@@ -362,10 +357,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     const fromPath = from?.path
       ? resolveContentLocalePath(from.path, contentI18nConfig).basePath
       : null;
-    const rawServerCookieHeader = serverRequestEvent?.node.req.headers.cookie;
-    const serverCookieHeader = Array.isArray(rawServerCookieHeader)
-      ? rawServerCookieHeader[0]
-      : rawServerCookieHeader;
+    const serverCookieHeader = headers.cookie;
     const hasSession = import.meta.server
       ? hasContentRouteAccessSessionCookie(
           serverCookieHeader,

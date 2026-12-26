@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { bulkDocs, getView } from "#database/utils/couchdb";
 import { contentIdFromPath } from "#content/utils/page-documents";
 import { buildLocalizedPath, type ContentI18nConfig } from "#content/utils/i18n";
@@ -144,8 +144,8 @@ export const migrateContentDefaultLocale = async (payload: {
     ),
   };
 
-  const docsToWrite: Record<string, any>[] = [];
-  const docsToDelete: Record<string, any>[] = [];
+  const docsToWrite: Array<Record<string, any> & { _id: string }> = [];
+  const docsToDelete: Array<Record<string, any> & { _id: string }> = [];
 
   for (const [basePath, group] of groups.entries()) {
     const oldDefaultDoc =
@@ -168,8 +168,7 @@ export const migrateContentDefaultLocale = async (payload: {
     );
 
     const masterSource = nextDefaultDoc ?? oldDefaultDoc;
-    const masterDoc = cloneDoc(masterSource);
-    masterDoc._id = masterId;
+    const masterDoc = Object.assign(cloneDoc(masterSource), { _id: masterId });
     masterDoc._rev = group.masterDocument?._rev;
     masterDoc.path = buildLocalizedPath(basePath, nextDefaultLocale, nextConfig);
     masterDoc.updatedAt = timestamp;
@@ -191,8 +190,7 @@ export const migrateContentDefaultLocale = async (payload: {
     });
 
     const oldDefaultLocaleExisting = group.docsById.get(oldDefaultTargetId);
-    const oldDefaultLocaleDoc = cloneDoc(oldDefaultDoc);
-    oldDefaultLocaleDoc._id = oldDefaultTargetId;
+    const oldDefaultLocaleDoc = Object.assign(cloneDoc(oldDefaultDoc), { _id: oldDefaultTargetId });
     oldDefaultLocaleDoc._rev = oldDefaultLocaleExisting?._rev;
     oldDefaultLocaleDoc.path = buildLocalizedPath(
       basePath,
@@ -239,7 +237,7 @@ export const migrateContentDefaultLocale = async (payload: {
     const response = await bulkDocs(databaseName, chunk);
     const failed = response.filter((entry) => !entry.ok);
     if (failed.length > 0) {
-      const first = failed[0];
+      const first = failed[0]!;
       throw createError({
         statusCode: 409,
         statusMessage:

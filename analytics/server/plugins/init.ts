@@ -4,6 +4,7 @@
  * analytics works as soon as the layer is installed (no `_config` keys needed).
  */
 
+import { useRuntimeConfig } from "#database/http";
 import { resolveEngineConfig } from "../engine/config";
 import { ensureMainDb } from "../engine/storage";
 import { ensureAppSite } from "../engine/sites";

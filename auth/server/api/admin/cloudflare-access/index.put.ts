@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getHeader, readBody } from 'h3'
+import { createError, defineEventHandler, getHeader, readBody } from '#database/http'
 import { getDocument } from '#database/utils/couchdb'
 import { accessAdmin } from '../../../utils/access-admin'
 import { accessConfig, eligibleAccessUser, normalizeAccessEmail } from '../../../utils/cloudflare-access'
@@ -8,7 +8,7 @@ export default defineEventHandler(async event => {
   if (getHeader(event, 'x-couchfusion-mapping') !== '1' || getHeader(event, 'sec-fetch-site') === 'cross-site'
     || getHeader(event, 'origin') !== 'https://' + getHeader(event, 'host'))
     throw createError({ statusCode: 403, statusMessage: 'Same-origin request required' })
-  const body = await readBody(event)
+  const body = await readBody<{ email?: string; username?: string | null }>(event)
   const email = normalizeAccessEmail(body?.email)
   const username = body?.username
   if (username === null) {

@@ -25,7 +25,7 @@ const sanitizeGoals = (value: unknown): SiteGoal[] =>
   (Array.isArray(value) ? value : [])
     .filter((goal) => goal && typeof goal === "object")
     .slice(0, 50)
-    .map((goal: any, index) => ({
+    .map((goal: any, index): SiteGoal => ({
       id: typeof goal.id === "string" && goal.id ? goal.id.slice(0, 40) : `g${Date.now().toString(36)}${index}`,
       name: String(goal.name ?? goal.value ?? "Goal").slice(0, 100),
       type: goal.type === "event" ? "event" : "path",

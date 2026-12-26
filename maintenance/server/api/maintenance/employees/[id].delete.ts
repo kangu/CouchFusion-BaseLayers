@@ -1,8 +1,4 @@
-import {
-  createError,
-  defineEventHandler,
-  getRouterParam,
-} from "h3";
+import { createError, defineEventHandler, getRouterParam, useRuntimeConfig } from "#database/http";
 import { getDocument, deleteDocument } from "#database/utils/couchdb";
 import { assertMaintenanceRole } from "../../../utils/assert-maintenance-role";
 

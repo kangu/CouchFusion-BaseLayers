@@ -206,7 +206,7 @@ export const useAuthStore = defineStore("auth", {
     /**
      * Fetch user data from the server using the login endpoint
      */
-    async fetchUser(): Promise<boolean> {
+    async fetchUser(): Promise<AuthUser | false> {
       this.loading = true;
       this.error = null;
 
@@ -214,7 +214,7 @@ export const useAuthStore = defineStore("auth", {
         // This forwards cookies/headers on SSR automatically
         const $f = useRequestFetch();
 
-        const response = await $f<{ user: AuthUser }>("/api/login", {
+        const response = await $f<AuthUser>("/api/login", {
           method: "GET",
         });
 
@@ -265,7 +265,7 @@ export const useAuthStore = defineStore("auth", {
           headers: {
             "cache-control": "no-cache",
           },
-          params: {
+          query: {
             t: Date.now(),
           },
         });
@@ -340,7 +340,7 @@ export const useAuthStore = defineStore("auth", {
      * Set authentication state (useful for SSR hydration)
      */
     setLoggedUser(
-      user /*: AuthUser | null, session: AuthSession | null*/,
+      user: AuthUser | null,
     ): void {
       this.user = user;
       // this.session = session

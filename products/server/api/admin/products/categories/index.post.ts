@@ -1,5 +1,5 @@
 // POST /api/admin/products/categories — Add new category. Admins only.
-import { defineEventHandler, readBody } from "h3";
+import { defineEventHandler, readBody } from "#database/http";
 import { categoryDocId, normalizeCategory } from "../../../../../utils/product";
 import {
   getCategoryDocument,

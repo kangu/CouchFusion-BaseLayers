@@ -3,7 +3,7 @@ import {
   defineEventHandler,
   getRouterParam,
   setHeader,
-} from "h3";
+} from "#database/http";
 import { getAttachment } from "#database/utils/couchdb";
 import {
   CONTENT_FONT_ASSETS_DOC_ID,

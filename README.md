@@ -26,6 +26,12 @@ export default defineNuxtConfig({
 })
 ```
 
+### Server code on Nitro 2 and 3
+
+Import server helpers from `#database/http`. The `database/register-http.ts` module detects the consuming app’s Nitro version through Nuxt Kit. Nitro 2 loads `database/http.ts` with H3 v1. Nitro 3 loads `database/http-nitro3.ts` with `nuxt/server` and `nitro/h3`. Keep both adapters in sync. Use `readBoundedBody` from `#database/http-body` when a route limits incoming bytes.
+
+Extending Database or Auth registers this module. Layers or apps that register individual handlers can load `database/register-http.ts` in `modules` without adding Database routes. Core has its own independent `#core/server/http` entry.
+
 ### Module Setup Guidance
 When `couchfusion create_app` finishes, it writes `docs/module_setup.json` inside the new app directory. That JSON file lists the precise `extends` values and any follow-up steps (for example, adding environment variables). Use it as the source of truth when wiring layers into a freshly cloned app.
 

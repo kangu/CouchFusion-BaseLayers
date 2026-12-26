@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { createError, getHeader, type H3Event } from "h3";
+import { createError, getHeader, type H3Event } from "#database/http";
 
 /** Header carrying the per-start token issued by the CouchFusion control plane. */
 export const CONTROL_TOKEN_HEADER = "x-couchfusion-control-token";

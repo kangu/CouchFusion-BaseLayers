@@ -30,7 +30,7 @@ const deriveComponentName = (filePath: string): ComponentRegistration | null => 
         return null
     }
 
-    const relativePath = match[1]
+    const relativePath = match[1]!
     const segments = relativePath.split('/').filter(Boolean)
 
     if (!segments.length) {
@@ -38,7 +38,7 @@ const deriveComponentName = (filePath: string): ComponentRegistration | null => 
     }
 
     const fileName = segments.pop() as string
-    const baseName = fileName === 'index' && segments.length ? segments[segments.length - 1] : fileName
+    const baseName = fileName === 'index' && segments.length ? segments[segments.length - 1]! : fileName
 
     const baseSegments = [...segments, baseName]
     const pascalName = toPascalCase(baseSegments.join('/'))

@@ -1,8 +1,9 @@
+import { useRuntimeConfig } from "#database/http";
 import { resolveRuntimeAppSlug, buildCouchEnvSection } from "#database/utils/couch-config";
 
 let hasLoggedAppSlug = false;
 
-export default defineNitroPlugin(() => {
+export default () => {
   if (hasLoggedAppSlug) {
     return;
   }
@@ -13,4 +14,4 @@ export default defineNitroPlugin(() => {
 
   console.log(`[database] startup appSlug for CouchDB _config: ${appSlug} (section: ${section})`);
   hasLoggedAppSlug = true;
-});
+};

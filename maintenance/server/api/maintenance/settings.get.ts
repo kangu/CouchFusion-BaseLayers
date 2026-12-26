@@ -1,4 +1,4 @@
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { assertMaintenanceRole } from "../../utils/assert-maintenance-role";
 import { readMaintenanceEnvConfig } from "../../utils/config";
 

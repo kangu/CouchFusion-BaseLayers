@@ -1,5 +1,5 @@
 // Shared by POST (create) and PUT (update): check, make the slug unique, check SKUs, store.
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { normalizeProduct, productDocId, type ProductDocument } from "../../utils/product";
 import {
   productSkuConflicts,

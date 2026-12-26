@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
 import { issueNostrChallenge } from "#auth/server/utils/nostr-challenge";
 import { normalizeNostrIdentity } from "#auth/server/utils/nostr-auth";
 

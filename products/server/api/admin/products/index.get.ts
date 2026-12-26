@@ -1,6 +1,6 @@
 // GET /api/admin/products?status=all|published|draft|trash&search=&category=
 // The All Products list, newest first, with the counts for the status tabs. Admins only.
-import { defineEventHandler, getQuery } from "h3";
+import { defineEventHandler, getQuery } from "#database/http";
 import { matchesSearch } from "../../../../utils/product";
 import { listProductDocuments, requireProductsAdmin } from "../../../utils/products-db";
 

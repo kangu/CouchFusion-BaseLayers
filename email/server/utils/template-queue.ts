@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from "#database/http";
 import { getEmailTemplatePrefix } from "./email-templates";
 
 const EMAIL_SENDER_UPDATE_PREFIX =

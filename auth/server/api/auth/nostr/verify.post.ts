@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
 import { getView } from "#database/utils/couchdb";
 import { issueSessionCookie } from "#auth/server/utils/session-cookie";
 import { verifyEvent, type Event } from "nostr-tools";

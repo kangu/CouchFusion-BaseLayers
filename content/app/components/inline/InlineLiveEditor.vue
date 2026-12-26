@@ -6,6 +6,7 @@ import {
     onBeforeUnmount,
     onMounted,
     ref,
+    shallowRef,
     type ComponentPublicInstance,
     watch,
 } from "vue";
@@ -127,8 +128,8 @@ const workbenchRef =
     ref<ComponentPublicInstance<ContentAdminWorkbenchExpose> | null>(null);
 const isIframeReady = ref(false);
 const isPreviewClientReady = ref(false);
-const latestDocument = ref<MinimalContentDocument | null>(null);
-const latestPreviewDocument = ref<MinimalContentDocument | null>(null);
+const latestDocument = shallowRef<MinimalContentDocument | null>(null);
+const latestPreviewDocument = shallowRef<MinimalContentDocument | null>(null);
 const previewForceMotion = ref(false);
 const selectedSummary = ref<ContentPageSummary | null>(null);
 const cacheBuster = ref(Date.now());
@@ -417,7 +418,7 @@ const getClonedDocument = (
 
 type PreviewArm = "A" | "B";
 type ExperimentPreview = { experiment: ContentExperiment; bodies: Record<PreviewArm, MinimalContentDocument["body"]> };
-const previewRun = ref<ExperimentPreview | null>(null);
+const previewRun = shallowRef<ExperimentPreview | null>(null);
 const previewMode = ref<PreviewArm | "Draft">("Draft");
 const experimentPreviewError = ref("");
 let experimentRequest = 0;

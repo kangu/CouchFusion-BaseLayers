@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { useRuntimeConfig, createError } from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import {
   normalizeLocaleCode,

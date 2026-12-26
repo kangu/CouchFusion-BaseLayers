@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#database/http'
 import { initializeDatabase, validateCouchDBEnvironment } from '#database/utils/couchdb'
 import { contentDesignDocument } from '../../utils/design-documents'
 import { refreshLlmTranslationsRuntimeConfig } from '../utils/llm-translations-config'

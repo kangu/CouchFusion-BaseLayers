@@ -11,6 +11,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      "#imports": layer("_tests/stubs/imports.ts"),
       "#auth": layer("auth"),
       "#database": layer("database"),
       "#email": layer("email"),

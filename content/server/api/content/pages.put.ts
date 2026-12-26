@@ -1,4 +1,4 @@
-import { defineEventHandler, readBody, createError } from 'h3'
+import { defineEventHandler, readBody, createError } from '#database/http'
 import { requireAdminSession } from '../../utils/auth'
 import { saveLocalizedPageDocument } from '../../utils/content-pages-save'
 

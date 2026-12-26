@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { resolveCookieSecret } from "#auth/server/utils/session-cookie";
 
 interface NostrChallengePayload {

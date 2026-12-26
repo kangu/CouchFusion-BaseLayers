@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#database/http'
 import { normalizePagePath } from '#content/utils/page'
 import { clonePlain, contentIdFromPath, ensureMinimalBody } from '#content/utils/page-documents'
 import {
@@ -12,7 +13,6 @@ import {
 } from '#content/utils/i18n'
 import type { ContentI18nConfig } from '#content/utils/i18n'
 import type { ContentPageDocument } from '#content/types/content-page'
-import { useRuntimeConfig } from '#imports'
 
 const I18N_META_VERSION = 1
 

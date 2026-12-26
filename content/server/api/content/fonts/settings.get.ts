@@ -1,4 +1,4 @@
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { requireAdminSession } from "../../../utils/auth";
 import { getContentFontSettings } from "../../../utils/content-fonts";
 

@@ -1,4 +1,4 @@
-import { createError, type H3Event } from "h3";
+import { createError, type H3Event } from "#database/http";
 import { requireAuthenticatedUser } from "#auth/server/utils/authenticated-user";
 
 export const assertMaintenanceRole = async (

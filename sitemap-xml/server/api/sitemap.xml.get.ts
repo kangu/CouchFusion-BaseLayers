@@ -11,8 +11,9 @@ import {
   setResponseHeader,
   createError,
   getHeader,
-} from "h3";
-import { useRuntimeConfig, useAppConfig } from "#imports";
+  useAppConfig,
+  useRuntimeConfig,
+} from "#database/http";
 import { getView } from "#database/utils/couchdb";
 import { getContentDatabaseName } from "#content/server/utils/database";
 import { normalizePagePath } from "#content/utils/page";

@@ -1,5 +1,5 @@
-import { createError } from 'h3'
-import { bulkDocs, getAllDocs, putDocument } from '#database/utils/couchdb'
+import { createError } from '#database/http'
+import { type CouchDBDocument, bulkDocs, getAllDocs, putDocument } from '#database/utils/couchdb'
 import { CONTENT_META_I18N_KEY } from '#content/utils/i18n'
 import { normalizePagePath } from '#content/utils/page'
 import { buildLocalizedPath, resolveContentLocalePath } from '#content/utils/i18n'
@@ -102,8 +102,11 @@ const buildRootLegacyDocumentIds = (
   }
 }
 
-const toPersistableDocument = (document: Record<string, any>): Record<string, any> => {
-  const next = clonePageDocument(document)
+const toPersistableDocument = (document: Record<string, any>): CouchDBDocument => {
+  if (typeof document._id !== 'string' || !document._id) {
+    throw createError({ statusCode: 500, statusMessage: 'Missing page document ID' })
+  }
+  const next: CouchDBDocument = { ...clonePageDocument(document), _id: document._id }
   next.type = 'page'
   next.path = normalizePagePath(next.path ?? '/')
   return next
@@ -111,14 +114,14 @@ const toPersistableDocument = (document: Record<string, any>): Record<string, an
 
 const persistDocuments = async (
   databaseName: string,
-  documents: Record<string, any>[],
+  documents: CouchDBDocument[],
 ): Promise<void> => {
   if (!documents.length) {
     return
   }
 
   if (documents.length === 1) {
-    const [single] = documents
+    const single = documents[0]!
     const response = await putDocument(databaseName, single)
     if (response.rev) {
       single._rev = response.rev
@@ -130,7 +133,7 @@ const persistDocuments = async (
   const failed = response.filter((entry) => !entry.ok)
 
   if (failed.length > 0) {
-    const first = failed[0]
+    const first = failed[0]!
     throw createError({
       statusCode: 409,
       statusMessage: first.reason || first.error || 'Failed to persist localized page documents',
@@ -412,12 +415,13 @@ export const saveLocalizedPageDocument = async (
     let activeMasterBody = getBodyValue(activeMaster)
 
     if (changedFixedBodyPaths.length > 0) {
-      activeMasterBody = applyBodyPathsFromSource(
+      const patchedBody = applyBodyPathsFromSource(
         activeMasterBody,
         nextLocaleBody,
         changedFixedBodyPaths,
       )
-      setBodyValue(activeMaster, activeMasterBody)
+      setBodyValue(activeMaster, patchedBody)
+      activeMasterBody = getBodyValue(activeMaster)
       activeMaster.path = normalizedPath
       activeMaster.updatedAt = now
       mergedUpdatedAt[defaultLocale] = now

@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { useRuntimeConfig, createError } from "#database/http";
 import {
   buildCouchEnvSection,
   normalizeCouchEnvSlug,
@@ -427,10 +427,10 @@ const resolveConfiguredDefaults = (
   configuredSans: string | null,
   configuredDisplay: string | null,
 ): { defaultSans: string; defaultDisplay: string } => {
-  const fallbackSans = allowlist.includes("lato") ? "lato" : allowlist[0];
+  const fallbackSans = allowlist.includes("lato") ? "lato" : allowlist[0] ?? "lato";
   const fallbackDisplay = allowlist.includes("playfair-display")
     ? "playfair-display"
-    : allowlist[Math.min(1, allowlist.length - 1)] ?? allowlist[0];
+    : allowlist[Math.min(1, allowlist.length - 1)] ?? allowlist[0] ?? "lato";
 
   const normalizedSans = normalizeSlug(configuredSans);
   const normalizedDisplay = normalizeSlug(configuredDisplay);
@@ -465,12 +465,12 @@ export const getContentFontRuntimeConfig = async (): Promise<ContentFontRuntimeC
     DEFAULT_DISPLAY_CONFIG_KEY,
   ]);
 
-  const parsedAllowlist = parseAllowlist(configValues[ALLOWLIST_CONFIG_KEY]);
+  const parsedAllowlist = parseAllowlist(configValues[ALLOWLIST_CONFIG_KEY] ?? null);
   const allowlist = parsedAllowlist.length > 0 ? parsedAllowlist : DEFAULT_ALLOWLIST;
   const defaults = resolveConfiguredDefaults(
     allowlist,
-    configValues[DEFAULT_SANS_CONFIG_KEY],
-    configValues[DEFAULT_DISPLAY_CONFIG_KEY],
+    configValues[DEFAULT_SANS_CONFIG_KEY] ?? null,
+    configValues[DEFAULT_DISPLAY_CONFIG_KEY] ?? null,
   );
 
   return {

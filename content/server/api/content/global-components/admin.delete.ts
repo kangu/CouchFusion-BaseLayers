@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getQuery } from "h3";
+import { createError, defineEventHandler, getQuery } from "#database/http";
 import { requireAdminSession } from "../../../utils/auth";
 import {
   getGlobalComponentsSettings,

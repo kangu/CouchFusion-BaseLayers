@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery } from "h3";
+import { defineEventHandler, getQuery, useRuntimeConfig } from "#database/http";
 import { getDocument, getView } from "#database/utils/couchdb";
 import { assertMaintenanceRole } from "../../../utils/assert-maintenance-role";
 import { ensureMaintenanceDatabase } from "../../../utils/maintenance-db";

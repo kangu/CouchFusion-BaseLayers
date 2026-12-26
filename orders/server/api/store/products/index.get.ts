@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'h3'
+import { defineEventHandler } from '#database/http'
 import { toPublicProduct } from '../../../utils/catalog'
 import { listProductDocuments } from '../../../utils/orders-database'
 

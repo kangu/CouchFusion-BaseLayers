@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { createError, defineEventHandler, getRouterParam } from '#database/http'
 import { getDocument, putDocument } from '#database/utils/couchdb'
 import { assertOrdersAdminSession } from '../../../utils/auth'
 import { type OrdersProductDocument } from '../../../utils/catalog'

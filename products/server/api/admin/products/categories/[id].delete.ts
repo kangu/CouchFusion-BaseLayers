@@ -1,6 +1,6 @@
 // DELETE /api/admin/products/categories/:id — delete a category. Its subcategories move up to
 // its parent and its products simply lose it (WooCommerce would file them under Uncategorized).
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import {
   getCategoryDocument,
   listCategoryDocuments,

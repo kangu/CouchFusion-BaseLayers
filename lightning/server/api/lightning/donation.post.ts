@@ -1,7 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import { useLightning } from '../../composables/useLightning'
-import {defineEventHandler, readBody, createError} from 'h3'
-import {useRuntimeConfig} from '#imports'
+import { createError, defineEventHandler, getHeader, readBody, useRuntimeConfig } from '#database/http'
 import {saveInvoiceToDatabase} from '../../../utils/orders'
 import { resolveLightningConfig } from '../../utils/lightning-config'
 import type { LightningProviderName } from '../../../types/lightning'
@@ -32,7 +31,7 @@ export default defineEventHandler(async (event) => {
             metadata: {
                 orderId: donationOrderId, // Pass order document ID as unique identifier
                 timestamp: new Date().toISOString(),
-                userAgent: event.node.req.headers['user-agent']
+                userAgent: getHeader(event, 'user-agent')
             }
         })
 

@@ -4,7 +4,7 @@ import {
   getRouterParam,
   sendRedirect,
   setHeader,
-} from "h3";
+} from "#database/http";
 import { resolveActiveRuntimeFontAsset } from "../../../../utils/content-fonts";
 import { assertContentRuntimeFontsEnabled } from "../../../../utils/content-runtime-styling";
 
@@ -38,9 +38,9 @@ export default defineEventHandler(async (event) => {
 
   const [, roleRaw, weightRaw, styleRaw, stretchRaw] = match;
   const resolved = await resolveActiveRuntimeFontAsset({
-    role: roleRaw.toLowerCase() as "sans" | "display",
+    role: roleRaw!.toLowerCase() as "sans" | "display",
     weight: Number(weightRaw),
-    style: styleRaw.toLowerCase() as "normal" | "italic",
+    style: styleRaw!.toLowerCase() as "normal" | "italic",
     stretch: stretchRaw || "100%",
   });
 

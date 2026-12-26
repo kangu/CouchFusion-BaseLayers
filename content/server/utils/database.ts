@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { useRuntimeConfig, createError } from '#database/http'
 
 /**
  * Resolve the content database name from runtime config, ensuring configuration is present.
@@ -47,7 +47,8 @@ export function getMainDatabaseName(): string {
  */
 export function getMainSettingsDocumentId(): string {
     const runtimeConfig = useRuntimeConfig()
-    const explicitId = runtimeConfig.content?.settingsDocumentId
+    const content = runtimeConfig.content
+    const explicitId = content && 'settingsDocumentId' in content ? content.settingsDocumentId : undefined
 
     if (typeof explicitId === 'string' && explicitId.trim().length > 0) {
         return explicitId.trim()

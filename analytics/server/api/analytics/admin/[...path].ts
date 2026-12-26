@@ -1,5 +1,5 @@
 // Catch-all admin API for the self-hosted analytics engine.
-import { defineEventHandler, getRouterParam } from "h3";
+import { defineEventHandler, getRouterParam } from "#database/http";
 import { buildAdminContext, coreAdminRoutes } from "../../../engine/admin-routes";
 import { platformRoutes } from "../../../engine/platform-routes";
 import { reportRoutes } from "../../../engine/report-routes";

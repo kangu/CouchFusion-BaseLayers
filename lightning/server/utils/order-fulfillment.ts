@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from "#database/http";
 import { randomBytes } from "node:crypto";
 import { createUser, getDocument, getView, putDocument, type CouchDBDocument } from "#database/utils/couchdb";
 import { createLoginToken } from "#auth/server/utils/login-token";

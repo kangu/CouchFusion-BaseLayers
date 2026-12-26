@@ -139,7 +139,7 @@ const resolveLocaleMetaKeyCandidates = (localeCode: string): string[] => {
   const normalized = normalizeLocaleCode(localeCode)
   const language = normalized.split('-')[0]
 
-  if (language === normalized) {
+  if (!language || language === normalized) {
     return [normalized]
   }
 

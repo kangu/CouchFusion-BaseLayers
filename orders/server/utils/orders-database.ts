@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { createError, useRuntimeConfig } from '#database/http'
 import { getView } from '#database/utils/couchdb'
 import {
   isOrdersProductDocument,

@@ -1,6 +1,6 @@
 // CouchDB storage for the products layer: database `<dbLoginPrefix>-products`.
 // One document per product (variations included) and one per category.
-import { createError, getCookie, type H3Event } from "h3";
+import { createError, getCookie, type H3Event, useRuntimeConfig } from "#database/http";
 import {
   bulkDocs,
   getAllDocs,

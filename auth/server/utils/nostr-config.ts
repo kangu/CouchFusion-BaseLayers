@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { createError } from "h3";
+import { createError, useRuntimeConfig } from "#database/http";
 
 export interface NostrConfigValues {
   section: string;

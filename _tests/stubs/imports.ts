@@ -7,6 +7,8 @@ export const useRoute = () => {
   return { path: '/' }
 }
 
+export const useAppConfig = () => (globalThis as any).useAppConfig?.() ?? {}
+
 export const useRuntimeConfig = () => {
   const resolver = (globalThis as any).useRuntimeConfig
   if (typeof resolver === 'function') {

@@ -151,7 +151,7 @@ const asRecord = (def?: ComponentDefinition) => {
       acc[prop.key] = prop.default
     }
     return acc
-  }, {} as Record<string, unknown>)
+  }, {} as Record<string, import("~/types/builder").BuilderValue>)
 }
 
 const nextUid = (prefix: string) => {

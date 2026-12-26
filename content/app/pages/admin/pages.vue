@@ -743,7 +743,7 @@ watch(selectedLocales, (locales) => {
     return;
   }
   if (!locales.includes(selectedDefaultLocale.value)) {
-    selectedDefaultLocale.value = locales[0];
+    selectedDefaultLocale.value = locales[0]!;
   }
 });
 

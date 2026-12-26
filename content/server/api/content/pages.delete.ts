@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery, createError } from 'h3'
+import { defineEventHandler, getQuery, createError } from '#database/http'
 import { normalizePagePath } from '#content/utils/page'
 import { requireAdminSession } from '../../utils/auth'
 import { getContentDatabaseName } from '../../utils/database'
@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
     }
 
     if (existingDocuments.length === 1) {
-      const [single] = existingDocuments
+      const single = existingDocuments[0]!
       const response = await deleteDocument(databaseName, single._id, single._rev)
       return {
         success: true,
@@ -66,7 +66,7 @@ export default defineEventHandler(async (event) => {
     const failed = response.filter((entry) => !entry.ok)
 
     if (failed.length > 0) {
-      const first = failed[0]
+      const first = failed[0]!
       throw createError({
         statusCode: 409,
         statusMessage: first.reason || first.error || 'Failed to delete page documents.',

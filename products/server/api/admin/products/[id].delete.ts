@@ -1,5 +1,5 @@
 // DELETE /api/admin/products/:id — Delete permanently. Only from the Trash, as in WordPress.
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import { getProductDocument, removeProductsDocument, requireProductsAdmin } from "../../../utils/products-db";
 
 export default defineEventHandler(async (event) => {

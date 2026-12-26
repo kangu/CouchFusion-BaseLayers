@@ -1,4 +1,4 @@
-import { defineEventHandler, setResponseHeader } from 'h3'
+import { defineEventHandler, setResponseHeader, useRuntimeConfig } from '#database/http'
 import { getAllDocs } from '#database/utils/couchdb'
 import { assertAdminSession } from '#auth/server/utils/assert-admin-session'
 import {

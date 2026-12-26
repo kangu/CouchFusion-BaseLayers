@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'h3'
+import { defineEventHandler } from '#core/server/http'
 import { requireAdmin } from '#core/server/auth'
 import { createServiceClient } from '#core/server/client'
 import { getCouchDBSettings } from '#core/server/settings'

@@ -1,4 +1,4 @@
-import { defineEventHandler, readBody, createError, getHeader } from 'h3'
+import { createError, defineEventHandler, getHeader, readBody, useRuntimeConfig } from '#database/http'
 import { useLightning } from '../../composables/useLightning'
 import { createOrder, getProductPrice, saveInvoiceToDatabase, replaceMemoTemplate } from '../../../utils/orders'
 import { getDocument, getSession } from '#database/utils/couchdb'
@@ -125,7 +125,7 @@ async function resolveProductRenewalPrice(
 }
 
 export default defineEventHandler(async (event) => {
-    const body = await readBody(event)
+    const body = await readBody<{ product: string; metadata?: Record<string, unknown> }>(event)
     const runtimeConfig = useRuntimeConfig()
 
     // Validation
@@ -204,7 +204,7 @@ export default defineEventHandler(async (event) => {
                 ...body.metadata,
                 orderId: orderId, // Pass order document ID as unique identifier
                 timestamp: new Date().toISOString(),
-                userAgent: event.node.req.headers['user-agent']
+                userAgent: getHeader(event, 'user-agent')
             }
         })
 

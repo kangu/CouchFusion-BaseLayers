@@ -23,10 +23,10 @@ describe("fathom import", () => {
     const day = rollups.get("20260105")!;
     expect(day.totals).toEqual({ visitors: 6, visits: 7, pageviews: 16, bounces: 3, duration: 170, events: 0 });
     expect(day.hours[10]).toEqual({ pv: 10, v: 4, vi: 5 });
-    expect(day.dims.page["/"]).toEqual({ pv: 8, v: 4 });
-    expect(day.dims.entry["/"]).toMatchObject({ vi: 4, b: 2 });
-    expect(day.dims.referrer.Google).toMatchObject({ v: 2, pv: 3 });
-    expect(day.dims.host["kangu.ro"]).toBeTruthy();
+    expect(day.dims.page!["/"]).toEqual({ pv: 8, v: 4 });
+    expect(day.dims.entry!["/"]).toMatchObject({ vi: 4, b: 2 });
+    expect(day.dims.referrer!.Google).toMatchObject({ v: 2, pv: 3 });
+    expect(day.dims.host!["kangu.ro"]).toBeTruthy();
   });
 });
 

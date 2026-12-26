@@ -63,7 +63,7 @@ export const useContentPageMeta = (options: UseContentPageMetaOptions) => {
       defaultDescription;
     const imageMeta = socialImageMeta.value ?? [];
 
-    const meta: Array<Record<string, string>> = [
+    const meta: Array<{ name: string; content: string } | { property: string; content: string }> = [
       {
         name: "description",
         content: description,

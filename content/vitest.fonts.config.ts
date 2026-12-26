@@ -18,6 +18,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: /^#imports$/, replacement: resolve(dirname, "../_tests/stubs/imports.ts") },
       { find: /^#content\/?$/, replacement: contentRoot },
       { find: /^#content\/(.*)$/, replacement: `${contentRoot}/$1` },
       { find: /^#database\/?$/, replacement: databaseRoot },

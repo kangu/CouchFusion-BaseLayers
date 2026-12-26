@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import type { CouchDBDocument } from '#database/utils/couchdb'
 import type { ContentPageDocument } from '#content/types/content-page'
 import type { ContentExperiment } from '#content/types/content-experiment'

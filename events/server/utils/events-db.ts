@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError, useRuntimeConfig } from "#database/http";
 import { initializeDatabase } from "#database/utils/couchdb";
 import { conferencesDesignDocument } from "./design-documents";
 

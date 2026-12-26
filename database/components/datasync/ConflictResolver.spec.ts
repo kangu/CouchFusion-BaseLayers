@@ -5,7 +5,7 @@ import { it, expect, vi } from 'vitest';
 import { conflictContent } from '../../utils/document-conflicts';
 /** Exercise actual setup state with fixture-only transport. */
 it('resets clean contexts, recovers errors, preserves edits and serializes requests', async () => {
-  const source = readFileSync(new URL('./ConflictResolver.vue', import.meta.url), 'utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;$/gm, '');
+  const source = readFileSync(new URL('./ConflictResolver.vue', import.meta.url), 'utf8').split('<script setup lang="ts">')[1]!.split('</script>')[0]!.replace(/^import .*;$/gm, '');
   const { code } = await transformWithEsbuild(source, 'resolver.ts', { loader: 'ts' });
   const fetch = vi.fn();
   const s = new Function('computed', 'ref', 'onMounted', 'defineProps', 'defineEmits', 'useId', 'conflictContent', '$fetch', code + '\nreturn { scan, load, switchSide, save, side, draft, dirty, selected, busy, needsRefresh };')(computed, ref, () => {}, () => ({ dbName: 'fixture' }), () => () => {}, () => 'fixture', conflictContent, fetch);

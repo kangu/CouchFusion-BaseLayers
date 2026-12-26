@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'h3'
+import { defineEventHandler } from '#database/http'
 import { getDocument } from '#database/utils/couchdb'
 import { normalizeAdminLabelsDocument, type OrdersAdminLabelsDocument } from '../../../utils/admin-labels'
 import { assertOrdersAdminSession } from '../../../utils/auth'

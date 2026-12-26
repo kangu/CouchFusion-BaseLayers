@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#database/http';
 import { createHash } from 'node:crypto';
 import { couchDBRequest } from '#database/utils/couchdb';
 import { getEmailTemplatePrefix } from './email-templates';

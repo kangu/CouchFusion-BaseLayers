@@ -1,6 +1,6 @@
 // Brute-force limits for the login endpoints. Counters live in memory, per server process:
 // a restart clears them (the per-email limit still cancels codes in CouchDB, which persists).
-import { getRequestHeader, getRequestIP, type H3Event } from "h3";
+import { getRequestHeader, getRequestIP, type H3Event } from "#database/http";
 
 export interface FailureCounter {
   /** True once `max` failures were recorded for `key` within the current window. */

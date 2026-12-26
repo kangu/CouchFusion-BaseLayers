@@ -1,8 +1,8 @@
 export const LEDGER_FONT_LINKS = [
-  { key: "aw-ledger-fonts-preconnect", rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "anonymous" as const },
+  { key: "aw-ledger-fonts-preconnect", rel: "preconnect" as const, href: "https://fonts.gstatic.com", crossorigin: "anonymous" as const },
   {
     key: "aw-ledger-fonts",
-    rel: "stylesheet",
+    rel: "stylesheet" as const,
     href: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap",
   },
 ];

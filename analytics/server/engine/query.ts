@@ -402,7 +402,7 @@ export async function getPages(config: EngineConfig, site: SiteDoc, query: Recor
       if (summary._attachments?.[PAGE_OVERFLOW_FILE] && summary._rev) {
         const path = `${mainDb(config)}/${encodeURIComponent(summary._id!)}/${PAGE_OVERFLOW_FILE}?rev=${encodeURIComponent(summary._rev)}`;
         const overflow = await couch<Array<[string, DimEntry]>>(path, {}, { allow404: true });
-        if (overflow) {
+        if (overflow && summary.dims.page) {
           delete summary.dims.page[OTHER];
           Object.assign(summary.dims.page, Object.fromEntries(overflow));
           continue;
@@ -412,7 +412,7 @@ export async function getPages(config: EngineConfig, site: SiteDoc, query: Recor
       const day = resolveRange({ range: "custom", from: summary.day }, site.timezone);
       if (monthIndex(day.fromTs - SCAN_MARGIN_MS) < oldestRawMonth) continue;
       const [full] = await computeRawRollups(config, site, day, [], true);
-      if (full && full.totals.pageviews >= summary.totals.pageviews) summary.dims.page = full.dims.page;
+      if (full?.dims.page && full.totals.pageviews >= summary.totals.pageviews) summary.dims.page = full.dims.page;
     }
   }
   return pageReport(rollups, range, query, site.timezone);
@@ -477,7 +477,7 @@ export const getRealtime = async (config: EngineConfig, site: SiteDoc, now = Dat
     if (event.t === "id") continue;
     visitors.add(event.v);
     if (now - event.ts <= 5 * 60_000) activeVisitors.add(event.v);
-    const bucket = minutes[Math.min(29, Math.max(0, 29 - Math.floor((now - event.ts) / 60_000)))];
+    const bucket = minutes[Math.min(29, Math.max(0, 29 - Math.floor((now - event.ts) / 60_000)))]!;
     bucket.visitors.add(event.v);
     if (event.t === "pv") {
       pageviews += 1;

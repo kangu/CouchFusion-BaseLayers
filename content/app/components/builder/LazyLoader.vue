@@ -22,7 +22,7 @@ let observer: IntersectionObserver | null = null;
 onMounted(() => {
     if ('IntersectionObserver' in window) {
         observer = new IntersectionObserver((entries) => {
-            if (entries[0].isIntersecting) {
+            if (entries[0]?.isIntersecting) {
                 isLoaded.value = true;
                 disconnect();
             }

@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from 'h3'
+import { createError, defineEventHandler, readBody } from '#database/http'
 import { getAllDocs } from '#database/utils/couchdb'
 import {
   buildLocalizedPath,
@@ -321,7 +321,7 @@ const ensureMinimalDocument = (value: unknown): MinimalContentDocument => {
     meta: isPlainObject(value.meta) ? clonePlain(value.meta) : {},
     navigation: typeof value.navigation === 'boolean' ? value.navigation : true,
     extension: typeof value.extension === 'string' ? value.extension : 'md',
-    stem: typeof value.stem === 'string' ? value.stem : null,
+    stem: typeof value.stem === 'string' ? value.stem : path.replace(/^\//, ''),
     layout: isPlainObject(value.layout) ? clonePlain(value.layout) : undefined,
   }
 }

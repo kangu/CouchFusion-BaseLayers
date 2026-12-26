@@ -6,7 +6,7 @@ import type {
   ImageKitFileListResult,
   ImageKitTransformations,
   ImageKitUploadResult,
-} from '#imagekit/utils/imagekit'
+} from '#imagekit/utils/imagekit-types'
 
 interface UploadOptions {
   folder?: string
@@ -166,14 +166,14 @@ export function useImageKit(): UseImageKit {
   const parseTransformations = (transformString?: string): ImageKitTransformations => {
     if (!transformString) return {}
 
-    const transformations: ImageKitTransformations = {}
+    const transformations: Record<string, string | number> = {}
     const parts = transformString.split(',')
 
     parts.forEach((part) => {
       const [key, value] = part.split('-')
       if (key && value) {
         const numValue = Number(value)
-        transformations[key as keyof ImageKitTransformations] = Number.isNaN(numValue) ? value : numValue
+        transformations[key] = Number.isNaN(numValue) ? value : numValue
       }
     })
 

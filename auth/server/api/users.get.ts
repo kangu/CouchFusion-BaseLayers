@@ -1,4 +1,4 @@
-import { defineEventHandler, createError, getHeader } from "h3";
+import { createError, defineEventHandler, getHeader, setResponseHeader, useRuntimeConfig } from "#database/http";
 import { getAllDocs, getSession, getView } from "#database/utils/couchdb";
 
 const extractAuthSessionCookie = (

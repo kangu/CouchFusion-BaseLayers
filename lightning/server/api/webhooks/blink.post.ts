@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
 import { getDocument, getView, putDocument, type CouchDBDocument } from "#database/utils/couchdb";
 import { createLightningService } from "../../../services/lightning";
 import type { WebhookEvent } from "../../../types/lightning";
@@ -229,7 +229,10 @@ const publishPaymentCompletionEvents = (
 };
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = await readBody<{
+    eventType?: string;
+    transaction?: { initiationVia?: { paymentHash?: string }; status?: string };
+  }>(event);
   const runtimeConfig = useRuntimeConfig();
 
   console.log("Blink webhook route received request:", {

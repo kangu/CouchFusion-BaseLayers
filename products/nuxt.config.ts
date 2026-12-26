@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 // Products layer: a WooCommerce-style product catalog and orders in the admin (no storefront yet).
 // The consuming app also extends `database`, `auth` and `admin_workspace`.
 export default defineNuxtConfig({
+  modules: [fileURLToPath(new URL("../database/register-http.ts", import.meta.url))],
   alias: {
     "#products": fileURLToPath(new URL(".", import.meta.url)),
   },

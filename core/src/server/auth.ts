@@ -7,7 +7,7 @@ import {
   getHeader,
   getRequestURL,
   type H3Event,
-} from 'h3'
+} from '#core/server/http'
 import { publicSettings } from '../options'
 import {
   createSessionClient,

@@ -2,7 +2,7 @@
  * P3 admin routes: reports, sessions explorer, saved segments and reports.
  */
 import { randomBytes } from "node:crypto";
-import { createError } from "h3";
+import { createError } from "#database/http";
 import type { AdminContext, AdminRoute } from "./admin-routes";
 import { collectRange, deleteDoc, getDoc, putDoc } from "./couch";
 import { parseFilters, QueryError } from "./query";
@@ -51,7 +51,7 @@ const runReport = async (ctx: AdminContext & { params: Record<string, string>; b
     case "utm":
       return utmReport(input);
     case "attribution":
-      return attributionReport(input, parseSteps([body.goal])[0], body.model === "first" ? "first" : "last");
+      return attributionReport(input, parseSteps([body.goal])[0]!, body.model === "first" ? "first" : "last");
     case "revenue":
       return revenueReport(input, typeof body.currency === "string" && body.currency ? body.currency.toUpperCase() : undefined);
     case "breakdown":
@@ -98,7 +98,7 @@ const savedRoutes = (kind: "segment" | "report"): AdminRoute[] => {
       method: "DELETE",
       path: `site/${kind}s/:itemId`,
       handler: async (ctx) => {
-        const id = ctx.params.itemId.startsWith(prefix(site(ctx).id)) ? ctx.params.itemId : `${prefix(site(ctx).id)}${ctx.params.itemId}`;
+        const id = ctx.params.itemId!.startsWith(prefix(site(ctx).id)) ? ctx.params.itemId! : `${prefix(site(ctx).id)}${ctx.params.itemId}`;
         const doc = await getDoc<{ _rev: string; createdBy?: string }>(mainDb(ctx.config), id);
         if (!doc) throw createError({ statusCode: 404, statusMessage: "Not found" });
         if (!ctx.user.isAdmin && doc.createdBy !== ctx.user.name) throw createError({ statusCode: 404, statusMessage: "Not found" });
@@ -119,7 +119,7 @@ export const reportRoutes: AdminRoute[] = [
       return sessionList(input, Math.max(0, Number(ctx.query.offset) || 0), Math.min(200, Math.max(1, Number(ctx.query.limit) || 50)));
     },
   },
-  { method: "GET", path: "site/sessions/:visit", handler: (ctx) => sessionDetail(ctx.config, site(ctx), ctx.params.visit) },
+  { method: "GET", path: "site/sessions/:visit", handler: (ctx) => sessionDetail(ctx.config, site(ctx), ctx.params.visit!) },
   ...savedRoutes("segment"),
   ...savedRoutes("report"),
 ];

@@ -14,7 +14,7 @@
  * proxy hides Cloudflare's address); `all` trusts every header as sent (the
  * old behaviour, for CloudFront/Vercel or a proxy that sets X-Country-Code).
  */
-import { getRequestHeader, type H3Event } from "h3";
+import { getPeerAddress, getRequestHeader, type H3Event } from "#database/http";
 
 export type HeaderTrust = "auto" | "cloudflare" | "all";
 export const HEADER_TRUST_MODES: HeaderTrust[] = ["auto", "cloudflare", "all"];
@@ -89,7 +89,7 @@ export const parseIp = (ip: string): ParsedIp | null => {
     // Normalize IPv4-mapped IPv6 to plain IPv4 so v4 rules match.
     const mapped = trimmed.toLowerCase().match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
     if (mapped) {
-      const v4 = parseIpv4(mapped[1]);
+      const v4 = parseIpv4(mapped[1]!);
       return v4 === null ? null : { value: v4, bits: 32 };
     }
     const v6 = parseIpv6(trimmed);
@@ -107,7 +107,7 @@ export const parseCidrList = (value: string | null | undefined) => {
     .map((entry) => entry.trim())
     .filter(Boolean)
     .map((entry) => {
-      const [address, prefixText] = entry.split("/");
+      const [address = "", prefixText] = entry.split("/");
       const parsed = parseIp(address);
       if (!parsed) return null;
       const prefix = prefixText === undefined ? parsed.bits : Number(prefixText);
@@ -166,10 +166,10 @@ export const isCloudflareIp = (ip: string): boolean => ipMatchesCidrs(ip, CLOUDF
 export const resolveClient = (event: H3Event, trust: HeaderTrust = "auto"): ClientInfo => {
   const cfIp = getRequestHeader(event, "cf-connecting-ip");
   if (trust === "all") {
-    const ip = cfIp || getRequestHeader(event, "x-real-ip") || firstForwarded(event) || event.node?.req?.socket?.remoteAddress || "0.0.0.0";
+    const ip = cfIp || getRequestHeader(event, "x-real-ip") || firstForwarded(event) || getPeerAddress(event) || "0.0.0.0";
     return { ip, geoHeaders: "all", ignoredCloudflareHeaders: false };
   }
-  const peer = validIp(event.node?.req?.socket?.remoteAddress);
+  const peer = validIp(getPeerAddress(event));
   let edge = peer;
   if (!peer || ipMatchesCidrs(peer, LOCAL_RANGES)) {
     // A local proxy sits in front: use the address it saw. The last

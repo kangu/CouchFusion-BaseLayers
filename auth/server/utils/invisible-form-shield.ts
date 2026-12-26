@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 
 type InvisibleFormShieldPurpose = "login" | "contact" | "career_hub_checkout";
 
@@ -68,7 +68,7 @@ export const assertInvisibleFormShield = (
   }: AssertInvisibleFormShieldOptions,
 ): void => {
   if (!payload || typeof payload !== "object") {
-    rejectInvisibleFormShield(purpose, "missing");
+    return rejectInvisibleFormShield(purpose, "missing");
   }
 
   const startedAt = parseStartedAt(payload.startedAt);

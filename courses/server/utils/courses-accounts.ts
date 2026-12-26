@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#database/http';
 import { couchDBRequest } from '../../../database/utils/couchdb';
 import { CoursesError } from '../../utils/courses';
 function connection() {

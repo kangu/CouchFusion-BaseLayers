@@ -35,7 +35,7 @@ function buildKey(path: string, id: string) {
 }
 
 export default defineNuxtPlugin((nuxtApp) => {
-  if (process.server) return;
+  if (import.meta.server) return;
 
   const route = useRoute();
   const analytics = useAnalytics() ?? createAnalyticsClient();
@@ -98,7 +98,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // initial
   scheduleScan();
 
-  nuxtApp.hook("app:beforeDestroy", () => {
+  nuxtApp.vueApp.onUnmount(() => {
     observer?.disconnect();
     mutationObserver?.disconnect();
     if (mutationTimeout) clearTimeout(mutationTimeout);

@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 

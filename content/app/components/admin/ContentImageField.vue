@@ -444,7 +444,7 @@ import type {
 import type {
     ImageKitFile,
     ImageKitUploadResult,
-} from "#imagekit/utils/imagekit";
+} from "#imagekit/utils/imagekit-types";
 import { useImageKit } from "#imagekit/composables/useImageKit";
 import { useImageKitPublicConfig } from "#imagekit/composables/useImageKitPublicConfig";
 import {
@@ -513,6 +513,7 @@ const emit = defineEmits<{
 }>();
 
 const runtimeConfig = useRuntimeConfig();
+const publicImageKit = runtimeConfig.public?.imagekit as { folder?: string; urlEndpoint?: string } | undefined;
 const { config: imageKitPublicConfig } = useImageKitPublicConfig();
 const { uploadImage, getImageList } = useImageKit();
 const requestFetch = useRequestFetch();
@@ -557,10 +558,9 @@ const normalizeFolderName = (value?: string | null) => {
 };
 
 const defaultFolder = computed(() => {
-    const publicFolder = normalizeFolderName(imageKitPublicConfig.value?.folder ?? runtimeConfig.public?.imagekit?.folder);
+    const publicFolder = normalizeFolderName(imageKitPublicConfig.value?.folder ?? publicImageKit?.folder);
     const serverFolder =
-        import.meta.server &&
-        normalizeFolderName((runtimeConfig as Record<string, any>)?.imagekit?.folder);
+        import.meta.server ? normalizeFolderName((runtimeConfig as Record<string, any>)?.imagekit?.folder) : undefined;
     return publicFolder ?? serverFolder;
 });
 
@@ -580,7 +580,7 @@ const placeholder = computed(
 );
 
 const urlEndpoint = computed(
-    () => imageKitPublicConfig.value?.urlEndpoint || runtimeConfig.public?.imagekit?.urlEndpoint || "",
+    () => imageKitPublicConfig.value?.urlEndpoint || publicImageKit?.urlEndpoint || "",
 );
 
 const isLocalLibrary = computed(() => libraryMode.value === "local");
@@ -610,7 +610,7 @@ const responsivePictureSourceConfig = computed<ResponsivePictureSourceConfig[]>(
         }
 
         const normalized = pictureSources
-            .map((entry) => {
+            .map((entry): ResponsivePictureSourceConfig | null => {
                 if (!entry || typeof entry !== "object") {
                     return null;
                 }
@@ -1058,7 +1058,7 @@ const fetchLocalLibrary = async (
         "/api/content/local-images",
         {
             method: "GET",
-            params: {
+            query: {
                 limit: requestedLimit,
                 page,
                 search: searchTerm.value.trim() || undefined,
@@ -1067,7 +1067,7 @@ const fetchLocalLibrary = async (
     );
 
     const data = response as LocalImageResponse;
-    const nextItems = data.images.map((image) => ({
+    const nextItems = data.images.map<LibraryItem>((image) => ({
         id: image.filePath,
         name: image.name || image.filePath,
         filePath: image.filePath,
@@ -1297,7 +1297,7 @@ const deleteLocalImage = async (item: LibraryItem) => {
     try {
         await requestFetch("/api/content/local-images", {
             method: "DELETE",
-            params: { path: item.filePath },
+            query: { path: item.filePath },
         });
         libraryItems.value = libraryItems.value.filter(
             (entry) => entry.id !== item.id,

@@ -3,7 +3,7 @@ import {
   defineEventHandler,
   getRouterParam,
   readBody,
-} from "h3";
+} from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import { asOptionalText } from "../../../../utils/parsers";
 import { assertMaintenanceRole } from "../../../../utils/assert-maintenance-role";

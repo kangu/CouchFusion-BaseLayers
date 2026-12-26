@@ -2,7 +2,7 @@
  * P4 platform features: API keys, tracking pixels, tracked short links.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { getRequestHeader, type H3Event } from "h3";
+import { getRequestHeader, type H3Event } from "#database/http";
 import type { EngineConfig } from "./config";
 import { collectRange, getDoc, putDoc } from "./couch";
 import { getDailySalt, visitorHash } from "./identity";
@@ -69,7 +69,7 @@ export const verifyApiKey = async (config: EngineConfig, key: string | null): Pr
 export const bearerToken = (event: H3Event): string | null => {
   const header = getRequestHeader(event, "authorization") ?? "";
   const match = header.match(/^Bearer\s+(.+)$/i);
-  return match ? match[1].trim() : null;
+  return match ? match[1]!.trim() : null;
 };
 
 // ------------------------------------------------------ pixels & links

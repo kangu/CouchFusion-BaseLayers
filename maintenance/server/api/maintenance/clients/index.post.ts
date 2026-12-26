@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody } from "#database/http";
 import { putDocument } from "#database/utils/couchdb";
 import {
   parseClientContacts,

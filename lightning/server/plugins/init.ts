@@ -3,6 +3,7 @@
  * Runs on server startup to ensure required design documents exist for lightning orders
  */
 
+import { useRuntimeConfig } from "#database/http";
 import {
   initializeDatabase,
   validateCouchDBEnvironment,

@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody } from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import { requireAuthenticatedUser } from "#auth/server/utils/authenticated-user";
 import { ensureEventsDatabase } from "../../../utils/events-db";

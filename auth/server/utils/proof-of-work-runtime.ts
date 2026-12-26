@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError, useRuntimeConfig } from "#database/http";
 import {
   type ProofOfWorkPurpose,
   type ProofOfWorkSolution,
@@ -149,6 +149,7 @@ export const assertProofOfWork = (
     });
   }
 
+  if (!solution) throw createError({ statusCode: 400, statusMessage: "Missing proof-of-work solution." });
   const consumptionResult = proofOfWorkConsumptionStore.consume({
     token: solution.token,
     purpose: expectedPurpose,

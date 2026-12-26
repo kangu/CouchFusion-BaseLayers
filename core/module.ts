@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import {
   defineNuxtModule,
   createResolver,
@@ -14,7 +17,7 @@ export default defineNuxtModule<CouchDBModuleOptions>({
   meta: {
     name: '@couchfusion/core',
     configKey: 'couchdb',
-    compatibility: { nuxt: '^4.6.2' },
+    compatibility: { nuxt: '^4.6.2 || ^5.0.0-0' },
   },
   defaults: {},
   async setup(input, nuxt) {
@@ -39,6 +42,13 @@ export default defineNuxtModule<CouchDBModuleOptions>({
       write: true,
       getContents: () => `export default ${JSON.stringify(options)}`,
     })
+    // The host can run a different Nitro generation from Core's own dependencies.
+    const app = createRequire(join(nuxt.options.rootDir, 'package.json'))
+    const host = createRequire(app.resolve('nuxt/package.json'))
+    const kit = await import(pathToFileURL(host.resolve('@nuxt/kit')).href)
+    if (kit.getNitroVersion?.(nuxt) === 3) {
+      nuxt.options.alias['#core/server/http'] = app.resolve('nitro/h3')
+    }
     nuxt.options.alias['#core'] = r.resolve('./src')
     nuxt.options.alias['#core-options'] = template.dst
     const nitroConfig = nuxt.options.nitro as import('nitropack').NitroConfig

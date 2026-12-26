@@ -1,4 +1,4 @@
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { getView } from "#database/utils/couchdb";
 import { assertMaintenanceRole } from "../../utils/assert-maintenance-role";
 import { ensureMaintenanceDatabase } from "../../utils/maintenance-db";

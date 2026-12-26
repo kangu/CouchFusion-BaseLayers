@@ -142,6 +142,7 @@ runtimeConfig: {
       );
       for (let index = 0; index < dirs.length; index += 1) {
         const entry = dirs[index];
+        if (!entry) continue;
         const entryObject =
           typeof entry === "string"
             ? { path: entry }
@@ -163,7 +164,7 @@ runtimeConfig: {
         fileURLToPath(new URL("./app/components/builder", import.meta.url)),
       );
       for (let index = components.length - 1; index >= 0; index -= 1) {
-        const filePath = normalize(components[index].filePath);
+        const filePath = normalize(components[index]!.filePath);
         if (
           filePath.startsWith(runtimeDir) ||
           filePath.startsWith(builderDir)

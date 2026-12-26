@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { createError, defineEventHandler, readBody } from 'h3'
+import { createError, defineEventHandler, readBody } from '#database/http'
 import { bulkDocs } from '#database/utils/couchdb'
 import { buildCashOnDeliveryPurchase } from '../../utils/catalog'
 import { getOrdersDatabaseName, listProductDocuments } from '../../utils/orders-database'

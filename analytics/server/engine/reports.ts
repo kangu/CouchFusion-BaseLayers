@@ -82,24 +82,24 @@ export const funnelReport = (input: ReportInput, steps: Step[], windowMinutes = 
     for (const event of visit.events) {
       if (index >= steps.length) break;
       if (index > 0 && event.ts - startTs > windowMs) break;
-      if (stepMatches(event, steps[index])) {
+      if (stepMatches(event, steps[index]!)) {
         if (index === 0) startTs = event.ts;
-        reached[index].visits += 1;
-        reached[index].visitors.add(visit.visitor);
+        reached[index]!.visits += 1;
+        reached[index]!.visitors.add(visit.visitor);
         index += 1;
       }
     }
   }
-  const first = reached[0].visitors.size;
+  const first = reached[0]?.visitors.size ?? 0;
   return {
     windowMinutes,
     steps: steps.map((step, i) => {
-      const visitors = reached[i].visitors.size;
-      const previous = i === 0 ? visitors : reached[i - 1].visitors.size;
+      const visitors = reached[i]!.visitors.size;
+      const previous = i === 0 ? visitors : reached[i - 1]!.visitors.size;
       return {
         ...step,
         visitors,
-        visits: reached[i].visits,
+        visits: reached[i]!.visits,
         conversionRate: first ? Math.round((visitors / first) * 1000) / 10 : 0,
         dropoff: previous - visitors,
         dropoffRate: previous ? Math.round(((previous - visitors) / previous) * 1000) / 10 : 0,
@@ -171,7 +171,7 @@ export const retentionReport = (input: ReportInput, maxDays = 14) => {
   }
   const cohorts = new Map<string, string[]>();
   for (const [identity, active] of activity) {
-    const firstDay = [...active].sort()[0];
+    const firstDay = [...active].sort()[0]!;
     const list = cohorts.get(firstDay) ?? [];
     list.push(identity);
     cohorts.set(firstDay, list);
@@ -324,8 +324,8 @@ export const attributionReport = (input: ReportInput, goal: Step, model: "first"
     conversions += 1;
     const touches = visits.slice(0, convertingIndex + 1);
     const nonDirect = touches.filter((v) => v.first.ch !== "direct");
-    const touch = (model === "first" ? nonDirect[0] : nonDirect[nonDirect.length - 1]) ?? touches[model === "first" ? 0 : touches.length - 1];
-    const conversionEvent = visits[convertingIndex].events.find((e) => stepMatches(e, goal));
+    const touch = (model === "first" ? nonDirect[0] : nonDirect[nonDirect.length - 1]) ?? touches[model === "first" ? 0 : touches.length - 1]!;
+    const conversionEvent = visits[convertingIndex]!.events.find((e) => stepMatches(e, goal));
     const value = conversionEvent ? revenueOf(conversionEvent)?.amount ?? 0 : 0;
     const keys = {
       channel: touch.first.ch ?? "direct",
@@ -385,7 +385,7 @@ export const sessionList = (input: ReportInput, offset = 0, limit = 50) => {
 export const sessionDetail = async (config: EngineConfig, site: SiteDoc, visitId: string) => {
   const match = visitId.match(/^([0-9a-f]{16})-([0-9a-z]+)$/);
   if (!match) throw new QueryError(400, "Invalid session id");
-  const start = parseInt(match[2], 36);
+  const start = parseInt(match[2]!, 36);
   const events = await readRawEvents(config, site.id, start - 31 * 60_000, start + 12 * 3600_000);
   const visit = buildVisits(events.filter((e) => e.v === match[1])).find((v) => v.id === visitId);
   if (!visit) throw new QueryError(404, "Session not found");

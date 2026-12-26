@@ -3,7 +3,7 @@ import {
   defineEventHandler,
   getRouterParam,
   readBody,
-} from "h3";
+} from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import { ensureIsoDateOrDateTime } from "../../../../utils/dates";
 import { assertMaintenanceRole } from "../../../../utils/assert-maintenance-role";

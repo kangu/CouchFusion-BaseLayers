@@ -1,5 +1,5 @@
 // Standalone tracker script for pages served outside the Nuxt app.
-import { defineEventHandler, setResponseHeaders } from "h3";
+import { defineEventHandler, setResponseHeaders } from "#database/http";
 import { TRACKER_SCRIPT } from "../engine/tracker-script";
 
 export default defineEventHandler((event) => {

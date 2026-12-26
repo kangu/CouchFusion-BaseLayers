@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { resolveConflict } from './document-conflicts';
+import { resolveConflict, type ConflictRequest } from './document-conflicts';
 
 const leaf = (rev: string) => ({ _id: 'doc', _rev: rev, title: rev });
 const fixture = () => {
   let leaves = [leaf('2-a'), leaf('2-b')];
-  const request = vi.fn(async (path: string, init?: any) => {
+  const request = vi.fn<ConflictRequest>(async (path, init) => {
     if (path.includes('open_revs')) return leaves.map(ok => ({ ok }));
     if (!init) return { ...leaf('2-b'), _attachments: { 'file.torrent': { data: 'YQ==', content_type: 'application/octet-stream' } } };
     if (init.method === 'PUT') { leaves = [leaf('3-merged'), leaf('2-a')]; return { ok: true, rev: '3-merged' }; }
@@ -24,8 +24,8 @@ describe('safe conflict resolution', () => {
     const result = await resolveConflict(request, ['2-a', '2-b'], '2-b', { title: 'merged' });
     expect(result.resolved).toBe(true);
     const put = request.mock.calls.find(([, init]) => init?.method === 'PUT')!;
-    expect(JSON.parse(put[1].body)._attachments['file.torrent'].data).toBe('YQ==');
-    expect(JSON.parse(put[1].body).title).toBe('merged');
+    expect(JSON.parse(put[1]!.body)._attachments['file.torrent'].data).toBe('YQ==');
+    expect(JSON.parse(put[1]!.body).title).toBe('merged');
   });
   it('does not discard any branch when attachment fetch fails', async () => {
     const { request } = fixture();

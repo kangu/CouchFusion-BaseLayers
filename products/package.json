@@ -7,7 +7,7 @@
     ".": "./nuxt.config.ts"
   },
   "peerDependencies": {
-    "nuxt": "^4.0.0",
+    "nuxt": "^4.0.0 || ^5.0.0-0",
     "@tiptap/vue-3": "^3.0.0",
     "@tiptap/starter-kit": "^3.0.0"
   }

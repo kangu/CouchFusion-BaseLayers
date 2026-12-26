@@ -3,7 +3,7 @@ import {
   createEventStream,
   defineEventHandler,
   setHeader,
-} from 'h3'
+} from '#core/server/http'
 import { requireUser } from '#core/server/auth'
 import { getCouchDBSettings } from '#core/server/settings'
 import { liveUsersHub } from './hub'

@@ -1,4 +1,4 @@
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { requireAdminSession } from "../../utils/auth";
 import { getEffectiveContentI18nConfig } from "../../utils/content-i18n-settings";
 

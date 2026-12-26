@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'h3'
+import { defineEventHandler } from '#database/http'
 import { assertOrdersAdminSession } from '../../../utils/auth'
 import { listProductDocuments } from '../../../utils/orders-database'
 

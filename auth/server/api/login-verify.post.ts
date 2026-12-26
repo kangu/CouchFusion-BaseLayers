@@ -1,6 +1,6 @@
 // Checks to see if the provided login token is valid
 
-import { defineEventHandler, readBody, createError } from "h3";
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
 import {
   getAllDocs,
   getDocument,
@@ -54,13 +54,13 @@ async function recordWrongCode(db: string, email: string, address: string) {
 
 
 // Helper function so not to import anything external
-function isValidEmail(email) {
+function isValidEmail(email: unknown) {
   // simple RFC 5322-ish check — good enough for most APIs
   return typeof email === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 }
 
 // Checks expiration date and if it's not used
-function isNotExpired(tokenDoc) {
+function isNotExpired(tokenDoc: { _id: string; expires?: string; used?: boolean }) {
   if (!tokenDoc || !tokenDoc.expires || tokenDoc.used) {
     return false;
   }
@@ -70,7 +70,7 @@ function isNotExpired(tokenDoc) {
 }
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = await readBody<{ email?: string; token?: string }>(event);
   const runtimeConfig = useRuntimeConfig();
 
   // CouchDB's cookie secret must be readable before the token is consumed
@@ -163,7 +163,7 @@ export default defineEventHandler(async (event) => {
     };
   } catch (e) {
     // Re-throw if it's already a createError
-    if (e.statusCode) {
+    if (e && typeof e === 'object' && 'statusCode' in e && e.statusCode) {
       throw e;
     }
     // Otherwise (including a token-consumption conflict), treat as invalid login

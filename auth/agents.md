@@ -15,7 +15,7 @@ Before changing behavior, inspect the consuming app's `nuxt.config.ts` and app-l
 - `server/api/login*`, `server/api/logout.delete.ts`, `server/api/users.get.ts` — CouchDB-backed login/logout/user API surface.
 - `server/api/auth/nostr/*` — Nostr challenge/verify flow.
 - `server/api/proof-of-work/challenge.post.ts` and `server/utils/proof-of-work*` — login proof-of-work flow.
-- `server/routes/live-events.ts` and `server/plugins/usersChanges.global.ts` — websocket user-change feed.
+- `server/routes/live-events.ts` and `server/plugins/usersChanges.ts` — authenticated server-sent events for user changes.
 - `server/utils/authenticated-user.ts`, `server/utils/assert-admin-session.ts`, `server/utils/couchSession.ts` — shared server auth helpers.
 - `utils/design-documents.ts` — CouchDB `_users` design documents.
 - `docs/` — search by topic/date before changing older login, websocket, Nostr, or CouchDB behavior.

@@ -94,7 +94,11 @@ definePageMeta({
 // == props ==
 
 // == composables ==
-const appConfig = useAppConfig();
+type AdminLayout = Extract<Parameters<typeof setPageLayout>[0], string>;
+const appConfig = useAppConfig() as {
+    adminWorkspace?: { layout?: AdminLayout };
+    uiNavigation?: { adminLayout?: AdminLayout };
+};
 const resolvedAdminLayout =
     appConfig.adminWorkspace?.layout ||
     appConfig.uiNavigation?.adminLayout ||

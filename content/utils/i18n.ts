@@ -240,7 +240,7 @@ const setValueAtPathRecursive = (
     return cloneI18nValue(value);
   }
 
-  const segment = path[index];
+  const segment = path[index]!;
   const nextExisting = pathSegmentValue(input, segment);
   const nextValue = setValueAtPathRecursive(
     nextExisting,

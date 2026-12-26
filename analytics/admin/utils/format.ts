@@ -110,11 +110,11 @@ export const formatDimValue = (dim: string, value: string): string => {
       return `${flagEmoji(value)} ${countryName(value)}`;
     case "region": {
       const [cc, ...rest] = value.split("-");
-      return `${flagEmoji(cc)} ${rest.join("-")} (${cc})`;
+      return `${flagEmoji(cc ?? "")} ${rest.join("-")} (${cc})`;
     }
     case "city": {
       const cc = value.slice(-2);
-      return `${flagEmoji(cc)} ${value}`;
+      return `${flagEmoji(cc ?? "")} ${value}`;
     }
     case "language":
       return languageName(value);

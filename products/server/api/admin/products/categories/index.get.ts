@@ -1,5 +1,5 @@
 // GET /api/admin/products/categories — every category in tree order, with its product count.
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { categoryTree } from "../../../../../utils/product";
 import { listCategoryDocuments, listProductDocuments, requireProductsAdmin } from "../../../../utils/products-db";
 

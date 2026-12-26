@@ -1,6 +1,6 @@
 // Check user session and return user data if authenticated
 
-import {defineEventHandler, createError, getHeader, setResponseHeader} from "h3"
+import {defineEventHandler, createError, getHeader, setResponseHeader} from "#database/http"
 import { getSession, getDocument } from '#database/utils/couchdb'
 
 /**
@@ -75,7 +75,7 @@ export default defineEventHandler(async (event) => {
 
     } catch (error) {
         // Re-throw if it's already a createError
-        if (error.statusCode) {
+        if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode) {
             throw error
         }
 

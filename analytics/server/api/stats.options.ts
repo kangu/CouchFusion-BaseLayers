@@ -1,5 +1,5 @@
 // CORS preflight for cross-origin trackers (standalone /a.js on other domains).
-import { defineEventHandler, setResponseStatus } from "h3";
+import { useRuntimeConfig, defineEventHandler, setResponseStatus } from "#database/http";
 import { resolveEngineConfig } from "../engine/config";
 import { applyCollectCors } from "../engine/cors";
 

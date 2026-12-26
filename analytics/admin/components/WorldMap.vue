@@ -39,7 +39,7 @@ const decodeGrid = (cols: number, rows: number, dots: Record<string, string>): G
   codes.forEach((code, codeIndex) => {
     let index = 0;
     const cells: number[] = [];
-    for (const delta of dots[code].split(",")) {
+    for (const delta of dots[code]!.split(",")) {
       index += parseInt(delta, 36);
       cells.push(index);
       cellCountry[index] = codeIndex;
@@ -57,7 +57,7 @@ const WORLD_VIEW = { cx: 0.5, cy: MAP_HEIGHT / 2, k: 1 };
 const regionIds = Object.keys(WORLD_REGIONS);
 const continentOf = new Map<string, string>();
 for (const id of regionIds) {
-  const list = WORLD_REGIONS[id].countries;
+  const list = WORLD_REGIONS[id]!.countries;
   for (let i = 0; i < list.length; i += 2) continentOf.set(list.slice(i, i + 2), id);
 }
 
@@ -99,7 +99,7 @@ const hoveredInfo = computed(() => {
 const summary = computed(() => {
   if (!visitors.value.size) return loading.value ? "Loading…" : "No country data for this period";
   const count = scoped.value.length;
-  const prefix = region.value ? `${WORLD_REGIONS[region.value].name} · ` : "";
+  const prefix = region.value ? `${WORLD_REGIONS[region.value]!.name} · ` : "";
   return `${prefix}${count} ${count === 1 ? "country" : "countries"} · ${formatNumber(scopedTotal.value)} visitors`;
 });
 
@@ -243,7 +243,7 @@ const animate = (duration: number, tick: (t: number) => void) => {
 /** View that fits a continent box inside the canvas with a little padding. */
 const viewFor = (id: string | null) => {
   if (!id) return { ...WORLD_VIEW };
-  const [x0, y0, x1, y1] = WORLD_REGIONS[id].box;
+  const [x0, y0, x1, y1] = WORLD_REGIONS[id]!.box;
   return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(1 / (x1 - x0), MAP_HEIGHT / (y1 - y0)) * 0.94 };
 };
 
@@ -282,9 +282,9 @@ const countryAt = (point: { x: number; y: number }): string | null => {
     for (let c = col - 1; c <= col + 1; c += 1) {
       if (c < 0 || c >= grid.cols) continue;
       const codeIndex = grid.cellCountry[r * grid.cols + c];
-      if (codeIndex < 0) continue;
+      if (codeIndex === undefined || codeIndex < 0) continue;
       const distance = (c + (r % 2 ? 0.5 : 0) + 0.5 - gx) ** 2 + (r * ROW_STEP + 0.5 - gy) ** 2;
-      if (distance < 1.2 && (!best || distance < best.distance)) best = { code: grid.codes[codeIndex], distance };
+      if (distance < 1.2 && (!best || distance < best.distance)) best = { code: grid.codes[codeIndex]!, distance };
     }
   }
   return best?.code ?? null;
@@ -293,17 +293,17 @@ const countryAt = (point: { x: number; y: number }): string | null => {
 /** Continent to zoom into for a map position (prefers the hovered country's own). */
 const regionAt = (point: { x: number; y: number }, code: string | null): string | null => {
   const inside = regionIds.filter((id) => {
-    const [x0, y0, x1, y1] = WORLD_REGIONS[id].box;
+    const [x0, y0, x1, y1] = WORLD_REGIONS[id]!.box;
     return point.x >= x0 && point.x <= x1 && point.y >= y0 && point.y <= y1;
   });
   if (!inside.length) return null;
   const own = code ? continentOf.get(code) : null;
   if (own && inside.includes(own)) return own;
   const area = (id: string) => {
-    const [x0, y0, x1, y1] = WORLD_REGIONS[id].box;
+    const [x0, y0, x1, y1] = WORLD_REGIONS[id]!.box;
     return (x1 - x0) * (y1 - y0);
   };
-  return inside.sort((a, b) => area(a) - area(b))[0];
+  return inside.sort((a, b) => area(a) - area(b))[0] ?? null;
 };
 
 const onMove = (event: MouseEvent) => {
@@ -390,7 +390,7 @@ watch(() => [props.state.siteId.value, props.state.params.value], () => void loa
         @mouseenter="loadFine"
         @click="zoomTo(region === id ? null : id)"
       >
-        {{ WORLD_REGIONS[id].name }}
+        {{ WORLD_REGIONS[id]!.name }}
       </button>
     </nav>
     <p v-if="error" class="cfa-error">{{ error }}</p>
@@ -399,7 +399,7 @@ watch(() => [props.state.siteId.value, props.state.params.value], () => void loa
         <canvas
           ref="canvas"
           role="img"
-          :aria-label="visitors.size ? `Map of ${region ? WORLD_REGIONS[region].name : 'the world'}. Top countries: ${top.map(([code, count]) => `${countryName(code)} ${count}`).join(', ')}` : 'World map, no country data'"
+          :aria-label="visitors.size ? `Map of ${region ? WORLD_REGIONS[region]!.name : 'the world'}. Top countries: ${top.map(([code, count]) => `${countryName(code)} ${count}`).join(', ')}` : 'World map, no country data'"
           :style="{ cursor: canFilterHovered ? 'pointer' : region ? 'zoom-out' : overRegion ? 'zoom-in' : 'default' }"
           @mouseenter="loadFine"
           @mousemove="onMove"

@@ -1,6 +1,6 @@
 /**
  * CouchDB Session Validation Utilities
- * Validates AuthSession cookies for WebSocket authentication
+ * Validates AuthSession cookies for the user changes stream
  */
 
 import {getSession} from '#database/utils/couchdb'

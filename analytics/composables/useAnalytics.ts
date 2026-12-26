@@ -70,7 +70,7 @@ function getClientInfo() {
   if (typeof window === "undefined") return {};
   const { width, height } = window.screen || {};
   const screen = width && height ? `${width}x${height}` : "0x0";
-  const language = navigator.language || navigator.userLanguage || "en-US";
+  const language = navigator.language || (navigator as Navigator & { userLanguage?: string }).userLanguage || "en-US";
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const url =
     window.location.pathname + window.location.search + window.location.hash;
@@ -196,7 +196,7 @@ export function createAnalyticsClient(
 
   function buildBasePayload(overrides = {}) {
     const c = getClientInfo();
-    const payload = {
+    const payload: Record<string, string | undefined> = {
       url: c.url,
       hostname: c.hostname,
       language: c.language,
@@ -224,7 +224,7 @@ export function createAnalyticsClient(
 
   // Arbitrary events
   // name: string, data: object (optional), extra fields override base payload if needed
-  async function trackEvent(name, data = {}, extra = {}) {
+  async function trackEvent(name: string, data = {}, extra = {}) {
     const payload = buildBasePayload({
       name,
       data,
@@ -233,7 +233,7 @@ export function createAnalyticsClient(
     await sendPayload(payload);
   }
 
-  async function track(name, data = {}, extra = {}) {
+  async function track(name: string, data = {}, extra = {}) {
     return trackEvent(name, data, extra);
   }
 
@@ -258,7 +258,7 @@ export function createAnalyticsClient(
   }
 
   // Helper for SPA route changes (use afterEach in router)
-  async function trackRouterNavigation(to, from) {
+  async function trackRouterNavigation(to: { fullPath?: string; path?: string }, _from?: unknown) {
     // let callers decide whether to filter
     await trackPageview({
       url: to.fullPath || to.path || getClientInfo().url,

@@ -97,12 +97,12 @@ describe("buildSessionCookie", () => {
     expect(cookie).toMatch(/; Path=\/; Max-Age=31536000; HttpOnly/);
     expect(cookie.endsWith("; SameSite=Lax")).toBe(true);
 
-    const value = cookie.split(";")[0].slice("AuthSession=".length);
+    const value = cookie.split(";")[0]!.slice("AuthSession=".length);
     const raw = Buffer.from(value, "base64url");
     const [user, hex] = raw.toString("latin1").split(":");
     expect(user).toBe("radu");
     // CouchDB accepts the cookie while stamp + its timeout (600 s) is in the future.
-    expect(parseInt(hex, 16)).toBe(now + 31536000);
+    expect(parseInt(hex!, 16)).toBe(now + 31536000);
     const mac = createHmac("sha1", "secret1salt1").update(`radu:${hex}`).digest();
     expect(raw.subarray(raw.length - mac.length).equals(mac)).toBe(true);
   });

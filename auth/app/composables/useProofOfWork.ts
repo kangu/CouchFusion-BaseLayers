@@ -59,7 +59,7 @@ export const useProofOfWork = () => {
    * requested leading-zero prefix.
    */
   const solveProofOfWork = async (purpose: ProofOfWorkPurpose): Promise<ProofOfWorkSolution | undefined> => {
-    if (!process.client) {
+    if (!import.meta.client) {
       return undefined;
     }
 

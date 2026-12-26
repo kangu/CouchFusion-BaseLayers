@@ -75,7 +75,7 @@ export interface ControlPlaneBridgeOptions {
 export interface ControlPlaneBridge {
   /** True after the parent's `welcome`; host-only UI renders only then. */
   connected: Readonly<Ref<boolean>>;
-  capabilities: Readonly<Ref<BridgeCapability[]>>;
+  capabilities: Readonly<Ref<readonly BridgeCapability[]>>;
   /** Component the parent asked to focus after a create-triggered reload. */
   focusComponentId: Readonly<Ref<string | null>>;
   /** Whether the bridge can run at all in this page (dev, origins, framed/opened). */

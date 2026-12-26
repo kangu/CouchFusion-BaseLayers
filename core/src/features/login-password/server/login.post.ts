@@ -1,4 +1,4 @@
-import { defineEventHandler, readBody, createError, setHeader } from 'h3'
+import { defineEventHandler, readBody, createError, setHeader } from '#core/server/http'
 import { assertCookieMutation, responseAfterLogin } from '#core/server/auth'
 import { getCouchDBSettings } from '#core/server/settings'
 import { COUCHDB_URL } from '#core/server/client'

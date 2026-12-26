@@ -1,4 +1,4 @@
-import { defineEventHandler, setHeader } from 'h3'
+import { defineEventHandler, setHeader } from '#core/server/http'
 import { createCsrfToken } from '#core/server/csrf'
 import { getBootstrapConfig } from '#core/server/client'
 import {

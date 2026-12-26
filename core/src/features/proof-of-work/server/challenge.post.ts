@@ -1,4 +1,4 @@
-import { createError, defineEventHandler } from 'h3'
+import { createError, defineEventHandler } from '#core/server/http'
 import { getCouchDBSettings } from '#core/server/settings'
 import { assertCookieMutation } from '#core/server/auth'
 import { createServiceClient } from '#core/server/client'

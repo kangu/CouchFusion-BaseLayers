@@ -587,7 +587,7 @@ export default defineComponent({
         },
     },
     setup(props, { slots }) {
-        const debug = import.meta.dev || import.meta.preview;
+        const debug = import.meta.dev || (import.meta as ImportMeta & { preview?: boolean }).preview;
         const runtimeConfig = useRuntimeConfig();
         const route = useRoute();
         const contentI18nConfig = computed(() =>

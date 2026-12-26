@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#database/http';
 import { createNetopiaProvider, netopiaReadiness, type NetopiaConfig } from './payments-netopia';
 import { createPaymentsRepository } from './payments-repository';
 import { createPaymentsService } from './payments-service';

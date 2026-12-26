@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 export default defineNuxtConfig({
+  modules: [fileURLToPath(new URL('../database/register-http.ts', import.meta.url))],
   alias: { '#courses': fileURLToPath(new URL('.', import.meta.url)) },
   runtimeConfig: { courses: { allowedOrigins: '', invitationSecret: '' }, public: { courses: { locale: 'ro-RO', timezone: 'Europe/Bucharest' } } },
   routeRules: { '/api/admin/courses/**': { headers: { 'cache-control': 'no-store' } }, '/api/courses/v1/**': { cors: false, headers: { 'cache-control': 'no-store' } } },

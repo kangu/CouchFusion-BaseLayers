@@ -49,6 +49,11 @@ export interface ComponentArrayPrimitiveField extends ComponentArrayItemFieldBas
   type: Exclude<ComponentFieldType, 'jsonarray' | 'stringarray' | 'select' | 'jsonobject'>;
 }
 
+export interface ComponentArraySelectField extends ComponentArrayItemFieldBase {
+  type: 'select';
+  options: ComponentSelectOption[];
+}
+
 export interface ComponentArrayNestedField extends ComponentArrayItemFieldBase {
   type: 'jsonarray';
   items: ComponentArrayItemField[];
@@ -65,6 +70,7 @@ export interface ComponentArrayObjectField extends ComponentArrayItemFieldBase {
 
 export type ComponentArrayItemField =
   | ComponentArrayPrimitiveField
+  | ComponentArraySelectField
   | ComponentArrayNestedField
   | ComponentArrayPrimitiveListField
   | ComponentArrayObjectField;

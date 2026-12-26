@@ -54,7 +54,7 @@ export function useContentPage(path: MaybeRef<string>, options: UseContentPageOp
                 current?.document?.seo?.image ?? current?.seoImage ?? null
             )
 
-            const meta: Array<Record<string, string>> = [...socialVideoMeta.value]
+            const meta: Array<{ name: string; content: string } | { property: string; content: string }> = [...socialVideoMeta.value]
             if (image) {
                 meta.push(
                     { property: 'og:image', content: image },

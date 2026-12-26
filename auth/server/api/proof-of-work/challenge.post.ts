@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody } from "#database/http";
 import {
   type ProofOfWorkPurpose,
 } from "#auth/server/utils/proof-of-work";

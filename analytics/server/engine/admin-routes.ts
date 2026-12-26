@@ -1,7 +1,7 @@
 /**
  * Admin / viewer API: `/api/analytics/admin/**`.
  */
-import { createError, setResponseHeaders } from "h3";
+import { useRuntimeConfig, fetchInternal, createError, setResponseHeaders } from "#database/http";
 import { readConfigSection, resetEngineConfigCache, resolveEngineConfig, type EngineConfig } from "./config";
 import { canReadSite, requireUser, notFound, type AnalyticsUser } from "./access";
 import { rebuildRange, resetSiteData } from "./aggregator";
@@ -57,8 +57,8 @@ async function adminOverview(ctx: AdminContext & RouteContext) {
   const experiment = selectedExperiment(ctx.query);
   if (experiment) {
     // Forward the authenticated request to the optional Content layer only for scenario queries.
-    const registry = await ctx.event.$fetch<{ experiments: { id: string; siteId?: string; goal?: SiteGoal; goalId?: string }[] }>(
-      "/api/content/experiment-registry",
+    const registry = await fetchInternal<{ experiments: { id: string; siteId?: string; goal?: SiteGoal; goalId?: string }[] }>(
+      ctx.event, "/api/content/experiment-registry",
     );
     const scenario = registry.experiments?.find(item => item.id === experiment.id && (!item.siteId || item.siteId === site.id));
     if (!scenario) throw notFound();
@@ -76,7 +76,7 @@ async function adminExperimentComparison(ctx: AdminContext & RouteContext) {
   }
   const goal = site.goals.find(item => item.id === ctx.query.goal);
   if (ctx.query.goal && !goal) throw createError({ statusCode: 400, statusMessage: "Choose an available conversion goal." });
-  const { experiments } = await ctx.event.$fetch<{ experiments: { id: string; siteId?: string }[] }>("/api/content/experiment-registry");
+  const { experiments } = await fetchInternal<{ experiments: { id: string; siteId?: string }[] }>(ctx.event, "/api/content/experiment-registry");
   if (!ids.every(id => experiments.some(item => item.id === id && (!item.siteId || item.siteId === site.id)))) throw notFound();
   return getExperimentComparison(ctx.config, site, ctx.query, ids, goal);
 }
@@ -208,7 +208,7 @@ export const coreAdminRoutes: AdminRoute[] = [
   {
     method: "GET",
     path: "site/metrics/:dim",
-    handler: (ctx) => getMetrics(ctx.config, requireSite(ctx), ctx.params.dim, ctx.query, selectedExperiment(ctx.query)),
+    handler: (ctx) => getMetrics(ctx.config, requireSite(ctx), ctx.params.dim!, ctx.query, selectedExperiment(ctx.query)),
   },
   {
     method: "GET",

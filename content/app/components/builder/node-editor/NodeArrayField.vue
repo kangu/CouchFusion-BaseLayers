@@ -102,18 +102,19 @@
 </template>
 
 <script setup lang="ts">
+import type { VisibleWhenRule } from "./composables/useNodeEditorFieldVisibility";
 import { computed } from "vue";
 import type { ComponentArrayItemField, ComponentPropSchema } from "~/types/builder";
 import NodeArrayItem from "./NodeArrayItem.vue";
 import { summarizeArrayValue } from "../../../utils/node-editor-summary";
 
-type AnyHandler = (...args: any[]) => void;
+type AnyHandler<Result = void> = (...args: any[]) => Result;
 type DragOverArrayItem = { propKey: string; index: number } | null;
 
 type FilterEntry = { value: any; index: number };
 
 type FilterVisibleFields = <
-    T extends { key: string; visibleWhen?: unknown },
+    T extends { key: string; visibleWhen?: VisibleWhenRule | VisibleWhenRule[] },
 >(
     fields: T[] | undefined,
     context: Record<string, any> | undefined,
@@ -141,13 +142,13 @@ const props = defineProps<{
     getFilteredArrayItemStringArrayItems: (
         propKey: string,
         parentIndex: number,
-        field: ComponentArrayItemField,
+        field: Extract<ComponentArrayItemField, { type: "stringarray" }>,
     ) => FilterEntry[];
-    getArrayItemStringArrayItems: AnyHandler;
-    getArrayItemObjectValue: AnyHandler;
-    getNestedArrayItems: AnyHandler;
-    getNestedArrayItemStringArrayItems: AnyHandler;
-    getNestedArrayItemObjectValue: AnyHandler;
+    getArrayItemStringArrayItems: AnyHandler<string[]>;
+    getArrayItemObjectValue: AnyHandler<Record<string, any>>;
+    getNestedArrayItems: AnyHandler<Array<Record<string, any>>>;
+    getNestedArrayItemStringArrayItems: AnyHandler<string[]>;
+    getNestedArrayItemObjectValue: AnyHandler<Record<string, any>>;
     addArrayItemStringArrayItem: AnyHandler;
     addNestedArrayItem: AnyHandler;
     addNestedArrayItemStringArrayItem: AnyHandler;
@@ -158,7 +159,7 @@ const props = defineProps<{
     removeNestedArrayItemStringArrayItem: AnyHandler;
     openInsertDialog: AnyHandler;
     toggleArray: AnyHandler;
-    isNestedArrayCollapsed: AnyHandler;
+    isNestedArrayCollapsed: AnyHandler<boolean>;
     toggleNestedArray: AnyHandler;
     openArrayItemStringArrayInsertDialog: AnyHandler;
     openNestedJsonArrayInsertDialog: AnyHandler;

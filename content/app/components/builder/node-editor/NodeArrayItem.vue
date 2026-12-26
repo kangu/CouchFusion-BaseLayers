@@ -1256,14 +1256,14 @@
                                                     </button>
                                                 </div>
                                                 <div
-                                                    v-for="nestedEntry in getNestedArrayItemStringArrayItems(
+                                                    v-for="(nestedValue, stringIndex) in getNestedArrayItemStringArrayItems(
                                                         prop.key,
                                                         arrayItemEntry.index,
                                                         field,
                                                         nestedIndex,
                                                         nestedField,
                                                     )"
-                                                    :key="`${prop.key}-${arrayItemEntry.index}-${field.key}-${nestedField.key}-${nestedIndex}-${nestedEntry.index}`"
+                                                    :key="`${prop.key}-${arrayItemEntry.index}-${field.key}-${nestedField.key}-${nestedIndex}-${stringIndex}`"
                                                     class="node-panel__array-item node-panel__array-item--nested"
                                                     v-show="
                                                         !isNestedArrayCollapsed(
@@ -1302,7 +1302,7 @@
                                                                         .component
                                                                 "
                                                                 :model-value="
-                                                                    nestedEntry.value
+                                                                    nestedValue
                                                                 "
                                                                 :transform-value="
                                                                     isImageFieldSchema(
@@ -1314,7 +1314,7 @@
                                                                               field,
                                                                               nestedIndex,
                                                                               nestedField,
-                                                                              nestedEntry.index,
+                                                                              stringIndex,
                                                                           )
                                                                         : undefined
                                                                 "
@@ -1330,7 +1330,7 @@
                                                                     nestedFieldKey:
                                                                         nestedField.key,
                                                                     nestedEntryIndex:
-                                                                        nestedEntry.index,
+                                                                        stringIndex,
                                                                     searchQuery,
                                                                 }"
                                                                 @update:modelValue="
@@ -1343,7 +1343,7 @@
                                                                             field,
                                                                             nestedIndex,
                                                                             nestedField,
-                                                                            nestedEntry.index,
+                                                                            stringIndex,
                                                                             value,
                                                                             {
                                                                                 debounce: true,
@@ -1362,7 +1362,7 @@
                                                                             imageKitStringArrayCompanionField(
                                                                                 nestedField,
                                                                             ),
-                                                                            nestedEntry.index,
+                                                                            stringIndex,
                                                                             normalizeImageKitTransformValue(
                                                                                 value,
                                                                             ),
@@ -1378,21 +1378,21 @@
                                                                 <div
                                                                     v-if="
                                                                         shouldHighlightText(
-                                                                            nestedEntry.value,
+                                                                            nestedValue,
                                                                             nestedField.type,
                                                                         )
                                                                     "
                                                                     class="node-panel__input-highlight node-panel__input-highlight--single"
                                                                     v-html="
                                                                         getHighlightMarkup(
-                                                                            nestedEntry.value,
+                                                                            nestedValue,
                                                                         )
                                                                     "
                                                                     aria-hidden="true"
                                                                 />
                                                                 <input
                                                                     :value="
-                                                                        nestedEntry.value
+                                                                        nestedValue
                                                                     "
                                                                     type="text"
                                                                     @input="
@@ -1405,7 +1405,7 @@
                                                                                 field,
                                                                                 nestedIndex,
                                                                                 nestedField,
-                                                                                nestedEntry.index,
+                                                                                stringIndex,
                                                                                 (
                                                                                     event.target as HTMLInputElement
                                                                                 )
@@ -1425,7 +1425,7 @@
                                                                                 field,
                                                                                 nestedIndex,
                                                                                 nestedField,
-                                                                                nestedEntry.index,
+                                                                                stringIndex,
                                                                                 (
                                                                                     event.target as HTMLInputElement
                                                                                 )
@@ -1442,7 +1442,7 @@
                                                                                 field,
                                                                                 nestedIndex,
                                                                                 nestedField,
-                                                                                nestedEntry.index,
+                                                                                stringIndex,
                                                                                 (
                                                                                     event.target as HTMLInputElement
                                                                                 )
@@ -1458,7 +1458,7 @@
                                                                     field.key,
                                                                     nestedIndex,
                                                                     nestedField.key,
-                                                                    nestedEntry.index,
+                                                                    stringIndex,
                                                                 ])"
                                                                 @toggle="
                                                                     (selected) =>
@@ -1468,7 +1468,7 @@
                                                                                 field.key,
                                                                                 nestedIndex,
                                                                                 nestedField.key,
-                                                                                nestedEntry.index,
+                                                                                stringIndex,
                                                                             ],
                                                                             nestedField.label,
                                                                             selected,
@@ -1482,7 +1482,7 @@
                                                                                 field.key,
                                                                                 nestedIndex,
                                                                                 nestedField.key,
-                                                                                nestedEntry.index,
+                                                                                stringIndex,
                                                                             ],
                                                                             nestedField.label,
                                                                         )
@@ -1503,7 +1503,7 @@
                                                                     field,
                                                                     nestedIndex,
                                                                     nestedField,
-                                                                    nestedEntry.index,
+                                                                    stringIndex,
                                                                 )
                                                             "
                                                         >
@@ -1520,7 +1520,7 @@
                                                                     field,
                                                                     nestedIndex,
                                                                     nestedField,
-                                                                    nestedEntry.index,
+                                                                    stringIndex,
                                                                 )
                                                             "
                                                         >
@@ -2086,6 +2086,7 @@
 </template>
 
 <script setup lang="ts">
+import type { VisibleWhenRule } from "./composables/useNodeEditorFieldVisibility";
 import { computed } from "vue";
 import type { ComponentArrayItemField, ComponentPropSchema } from "~/types/builder";
 import { summarizeArrayValue } from "../../../utils/node-editor-summary";
@@ -2094,7 +2095,7 @@ import NodeObjectField from "./NodeObjectField.vue";
 import NodeRemoteSelect from "./NodeRemoteSelect.vue";
 import NodeTranslateInline from "./NodeTranslateInline.vue";
 
-type AnyHandler = (...args: any[]) => void;
+type AnyHandler<Result = void> = (...args: any[]) => Result;
 type DragOverArrayItem = { propKey: string; index: number } | null;
 
 const props = defineProps<{
@@ -2108,7 +2109,7 @@ const props = defineProps<{
     searchQuery?: string;
     matchesSearch: (value: unknown) => boolean;
     filterVisibleFields: <
-        T extends { key: string; visibleWhen?: unknown },
+        T extends { key: string; visibleWhen?: VisibleWhenRule | VisibleWhenRule[] },
     >(
         fields: T[] | undefined,
         context: Record<string, any> | undefined,
@@ -2134,12 +2135,12 @@ const props = defineProps<{
     handleNestedArrayItemStringArrayChange: AnyHandler;
     handleNestedArrayItemObjectFieldChange: AnyHandler;
     handleNestedArrayItemObjectJsonChange: AnyHandler;
-    getArrayItemStringArrayItems: AnyHandler;
-    getFilteredArrayItemStringArrayItems: AnyHandler;
-    getNestedArrayItems: AnyHandler;
-    getNestedArrayItemStringArrayItems: AnyHandler;
-    getArrayItemObjectValue: AnyHandler;
-    getNestedArrayItemObjectValue: AnyHandler;
+    getArrayItemStringArrayItems: AnyHandler<string[]>;
+    getFilteredArrayItemStringArrayItems: AnyHandler<Array<{ index: number; value: string }>>;
+    getNestedArrayItems: AnyHandler<Array<Record<string, any>>>;
+    getNestedArrayItemStringArrayItems: AnyHandler<string[]>;
+    getArrayItemObjectValue: AnyHandler<Record<string, any>>;
+    getNestedArrayItemObjectValue: AnyHandler<Record<string, any>>;
     addArrayItemStringArrayItem: AnyHandler;
     addNestedArrayItem: AnyHandler;
     addNestedArrayItemStringArrayItem: AnyHandler;
@@ -2148,7 +2149,7 @@ const props = defineProps<{
     removeArrayItemStringArrayItem: AnyHandler;
     removeNestedArrayItem: AnyHandler;
     removeNestedArrayItemStringArrayItem: AnyHandler;
-    isNestedArrayCollapsed: AnyHandler;
+    isNestedArrayCollapsed: AnyHandler<boolean>;
     toggleNestedArray: AnyHandler;
     openArrayItemStringArrayInsertDialog: AnyHandler;
     openNestedJsonArrayInsertDialog: AnyHandler;

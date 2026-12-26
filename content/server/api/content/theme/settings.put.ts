@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody } from "#database/http";
 import { requireAdminSession } from "../../../utils/auth";
 import { saveContentThemeSettings } from "../../../utils/content-theme";
 

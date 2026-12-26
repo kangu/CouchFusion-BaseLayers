@@ -11,37 +11,33 @@
  * - Security: users only receive updates for their own documents
  */
 
+import { useRuntimeConfig } from '#database/http'
 import { sanitizeUserDoc } from '../utils/sanitizeUserDoc'
 import { usersHub } from '../utils/usersHub'
 
-export default defineNitroPlugin(() => {
-  // Skip during build/prerendering to prevent hanging
-  if (process.env.prerender || process.env.NITRO_PRESET) {
-    console.log('[UsersChanges] Skipping during build/prerendering phase')
+interface ServerApp {
+  hooks: { hook(name: 'close', handler: () => Promise<void>): void }
+}
+
+export default ({ hooks }: ServerApp) => {
+  const { couchUrl, couchAdminAuth, skipUserChangesFeed } = useRuntimeConfig()
+  if (import.meta.prerender || process.env.prerender || skipUserChangesFeed) return
+  if (!couchUrl || !couchAdminAuth) {
+    console.error('[UsersChanges] Missing CouchDB configuration')
     return
   }
 
-  // Prevent multiple instances
-  const g = globalThis as any
-  if (g.__usersChangesStarted) return
-  g.__usersChangesStarted = true
-
-  const config = useRuntimeConfig()
+  const controller = new AbortController()
+  let retry: ReturnType<typeof setTimeout> | undefined
   let backoffMs = 1000
+  let pending: Promise<void>
+  hooks.hook('close', async () => {
+    controller.abort()
+    clearTimeout(retry)
+    await pending
+  })
 
-  const startChangesFollower = async () => {
-    const { couchUrl, couchAdminAuth, skipUserChangesFeed } = config
-
-    if (!couchUrl || !couchAdminAuth) {
-      console.error('[UsersChanges] Missing CouchDB configuration')
-      return
-    }
-
-    if (skipUserChangesFeed) {
-        console.log('[UsersChanges] Skipping users feed as per config request')
-        return
-    }
-
+  async function startChangesFollower() {
     // Build _changes feed URL
     const changesUrl = `${couchUrl}/_users/_changes?feed=continuous&since=now&include_docs=true&heartbeat=30000`
 
@@ -49,6 +45,8 @@ export default defineNitroPlugin(() => {
       console.log('[UsersChanges] Starting _users changes follower...', changesUrl)
 
       const response = await fetch(changesUrl, {
+        signal: controller.signal,
+        redirect: 'error',
         headers: {
           'Accept': 'application/json',
           'Authorization': `Basic ${couchAdminAuth}`
@@ -56,6 +54,7 @@ export default defineNitroPlugin(() => {
       })
 
       if (!response.ok || !response.body) {
+        await response.body?.cancel()
         throw new Error(`HTTP ${response.status} ${response.statusText}`)
       }
 
@@ -92,11 +91,14 @@ export default defineNitroPlugin(() => {
 
       console.log('[UsersChanges] Stream ended, reconnecting...')
     } catch (error) {
+      if (controller.signal.aborted) return
       console.error('[UsersChanges] Connection error:', error)
     }
 
     // Reconnect with exponential backoff
-    setTimeout(startChangesFollower, backoffMs)
+    if (controller.signal.aborted) return
+    retry = setTimeout(() => { pending = startChangesFollower() }, backoffMs)
+    retry.unref?.()
     backoffMs = Math.min(backoffMs * 2, 30000)
   }
 
@@ -139,7 +141,7 @@ export default defineNitroPlugin(() => {
   }
 
   // Start the changes follower
-  startChangesFollower()
+  pending = startChangesFollower()
 
   console.log('[UsersChanges] Plugin initialized')
-})
+}

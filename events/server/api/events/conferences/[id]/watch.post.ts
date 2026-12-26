@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import { putDocument } from "#database/utils/couchdb";
 import { requireAuthenticatedUser } from "#auth/server/utils/authenticated-user";
 import { requireConferenceDocument } from "#events/server/utils/require-conference";

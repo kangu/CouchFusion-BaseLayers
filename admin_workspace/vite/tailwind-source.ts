@@ -12,7 +12,7 @@ export const createAdminWorkspaceTailwindSourcePlugin = (
   name: 'admin-workspace:tailwind-source',
   enforce: 'pre',
   transform: (code, id) => {
-    const stylesheetId = id.split('?', 1)[0]
+    const [stylesheetId = ''] = id.split('?', 1)
 
     if (!stylesheetId.endsWith('.css') || !tailwindImport.test(code)) {
       return null

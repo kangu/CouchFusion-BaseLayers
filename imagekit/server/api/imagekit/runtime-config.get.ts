@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'h3'
+import { defineEventHandler } from '#database/http'
 import { assertImageKitConfig } from '../../utils/imagekit-config'
 
 /** Exposes the non-secret ImageKit settings loaded during server startup. */

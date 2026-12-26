@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { getDocument } from "#database/utils/couchdb";
 import { ensureEventsDatabase } from "./events-db";
 import type { ConferenceDocument } from "./conference-csv";

@@ -84,12 +84,10 @@ export const useLlmTranslations = () => {
 
     try {
       const $f = useRequestFetch()
-      const response = await $f('/api/content/llm-translations/translate', {
+      const response = await $f<LlmTranslationRunResult & { success: boolean }>('/api/content/llm-translations/translate', {
         method: 'POST',
         body: request,
-      }) as {
-        success: boolean
-      } & LlmTranslationRunResult
+      })
 
       if (!response?.success) {
         throw new Error('Translation request failed')

@@ -170,12 +170,16 @@ const normalizeHistoryEntry = (payload: any, fallbackPath: string): ContentPageH
         id: payload?.id ?? null,
         body: { type: 'minimal', value: [] },
         path: fallbackPath,
+        extension: 'md',
+        meta: {},
+        navigation: true,
+        stem: fallbackPath,
         title: payload?.title ?? null,
         seo: {
             title: payload?.title ?? null,
-            description: null
+            description: ''
         }
-    } as MinimalContentDocument
+    }
 
     const contentDoc = minimalToContentDocument(minimal)
     contentDoc._id = contentDoc._id ?? payload?.id ?? pageIdFromPath(contentDoc.path)
@@ -254,7 +258,7 @@ export const useContentPagesStore = defineStore('content-pages', {
                 this.pages[target.storeKey] = createEmptyFetchState<Maybe<ContentPageSummary>>(null)
             }
 
-            const state = this.pages[target.storeKey]
+            const state = this.pages[target.storeKey]!
             state.pending = true
             state.error = null
 
@@ -263,7 +267,7 @@ export const useContentPagesStore = defineStore('content-pages', {
             try {
                 const cacheBuster = Date.now().toString()
                 const response: any = await $f('/api/content/pages', {
-                    params: {
+                    query: {
                         path: target.basePath,
                         locale: target.locale,
                         _ts: cacheBuster
@@ -314,7 +318,7 @@ export const useContentPagesStore = defineStore('content-pages', {
                 this.history[target.storeKey] = createEmptyFetchState<ContentPageHistoryEntry[]>([])
             }
 
-            const state = this.history[target.storeKey]
+            const state = this.history[target.storeKey]!
 
             if (!force && state.data.length && !state.pending) {
                 return state.data
@@ -328,7 +332,7 @@ export const useContentPagesStore = defineStore('content-pages', {
             try {
                 const cacheBuster = Date.now().toString()
                 const response: any = await $f('/api/content/pages/history', {
-                    params: {
+                    query: {
                         path: target.basePath,
                         locale: target.locale,
                         _ts: cacheBuster
@@ -497,7 +501,7 @@ export const useContentPagesStore = defineStore('content-pages', {
                 this.pages[target.storeKey] = createEmptyFetchState<Maybe<ContentPageSummary>>(null)
             }
 
-            const state = this.pages[target.storeKey]
+            const state = this.pages[target.storeKey]!
             state.pending = false
             state.error = null
             state.data = summary
@@ -521,7 +525,7 @@ export const useContentPagesStore = defineStore('content-pages', {
 
             await $f('/api/content/pages', {
                 method: 'DELETE',
-                params: {
+                query: {
                     path: target.basePath,
                     locale: target.locale
                 }

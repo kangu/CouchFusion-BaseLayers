@@ -1,4 +1,4 @@
-import { defineEventHandler, createError, readBody } from 'h3'
+import { defineEventHandler, createError, readBody } from '#core/server/http'
 import { requireAdmin, assertCookieMutation } from '#core/server/auth'
 import { getCouchDBSettings } from '#core/server/settings'
 import { getBootstrapConfig } from '#core/server/client'

@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+/// <reference types="vitest/jsdom" />
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import ContentVideoField from "../../app/components/admin/ContentVideoField.vue";
@@ -49,7 +50,10 @@ describe("ContentVideoField", () => {
     ]);
   });
 
-  it("uploads to the local store and rejects non-video files", async () => {
+  it("uploads to the local store and rejects non-video files", async ({ onTestFinished }) => {
+    // Node's FormData rejects files created by jsdom's File constructor.
+    vi.stubGlobal("FormData", jsdom.window.FormData);
+    onTestFinished(() => vi.unstubAllGlobals());
     mocks.requestFetch.mockResolvedValue({
       success: true,
       video: { name: "clip.webm", url: "/videos/clip.webm", type: "video/webm", size: 9 * 1024 * 1024, updatedAt: "" },

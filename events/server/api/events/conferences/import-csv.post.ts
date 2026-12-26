@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody } from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import type { ConferenceDocument } from "../../../utils/conference-csv";
 import { parseConferenceCsv } from "../../../utils/conference-csv";

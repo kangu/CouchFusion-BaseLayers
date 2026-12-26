@@ -79,7 +79,7 @@ const writeBatch = async (batch: Item[], timeoutMs?: number): Promise<Item[]> =>
         if (rejected.length) {
           // Per-doc rejections (invalid doc, too large) won't succeed on retry.
           queueStats.dropped += rejected.length;
-          console.error(`[analytics] ${db} rejected ${rejected.length} events: ${rejected[0].error} ${rejected[0].reason ?? ""}`);
+          console.error(`[analytics] ${db} rejected ${rejected.length} events: ${rejected[0]!.error} ${rejected[0]!.reason ?? ""}`);
         }
       } catch (error) {
         if (error instanceof CouchError && error.status === 404) forgetDatabase(db);

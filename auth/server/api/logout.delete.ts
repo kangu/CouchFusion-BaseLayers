@@ -1,4 +1,4 @@
-import { defineEventHandler, createError, setHeader, getCookie } from "h3"
+import { defineEventHandler, createError, setHeader, getCookie } from "#database/http"
 import { logout } from '#database/utils/couchdb'
 
 export default defineEventHandler(async (event) => {

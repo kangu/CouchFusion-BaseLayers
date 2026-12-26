@@ -1,4 +1,4 @@
-import { getRequestHeader, getRequestProtocol, type H3Event } from "h3";
+import { getRequestHeader, getRequestProtocol, type H3Event } from "#database/http";
 import { experimentCookiePrefix, experimentSecret, maxExperimentAssignments, readExperimentAssignments } from "./experiment-cookie";
 import { EXPERIMENT_CLOCK_SKEW_MS, EXPERIMENT_OUTCOME_WINDOW_MS, EXPOSURE_EVENT, type RawEvent } from "./types";
 

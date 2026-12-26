@@ -1,6 +1,6 @@
 import type { DirectiveBinding } from "vue";
 import { injectHead, useRuntimeConfig } from "#imports";
-import { createAnalyticsClient } from "../composables/useAnalytics";
+import { createAnalyticsClient, type AnalyticsClientConfig } from "../composables/useAnalytics";
 import type { AnalyticsBindingValue } from "../types/analytics";
 
 type AnalyticsClient = ReturnType<typeof createAnalyticsClient>;
@@ -89,7 +89,10 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const tracker = createAnalyticsClient();
   const router = useRouter();
   const runtimeConfig = useRuntimeConfig();
-  const publicAnalytics = runtimeConfig.public?.analytics ?? {};
+  const publicAnalytics: Partial<AnalyticsClientConfig> & {
+    trackHashChanges?: boolean;
+    autoCapture?: { outbound?: boolean; downloads?: boolean; downloadExtensions?: string; outboundEventName?: string };
+  } = runtimeConfig.public?.analytics ?? {};
   tracker.init({
     endpoint: publicAnalytics.endpoint ?? undefined,
     includeTitle: publicAnalytics.includeTitle !== false,
@@ -150,7 +153,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   //   `dom:rendered`), with a short fallback for pages whose head didn't
   //   change. Sending right away would record the previous page's title.
   const trackHashChanges = publicAnalytics.trackHashChanges === true;
-  const pageKey = (fullPath: string) => (trackHashChanges ? fullPath : fullPath.split("#")[0]);
+  const pageKey = (fullPath: string) => (trackHashChanges ? fullPath : fullPath.split("#")[0]!);
   let lastTracked: string | null = null;
   let pending: { to: any; from: any; timer: ReturnType<typeof setTimeout> } | null = null;
 
@@ -165,7 +168,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   };
 
   try {
-    injectHead(nuxtApp)?.hooks.hook("dom:rendered", flush);
+    injectHead(nuxtApp)?.hooks?.hook("dom:rendered", flush);
   } catch {
     // No unhead instance: the timeout below still sends the pageview.
   }

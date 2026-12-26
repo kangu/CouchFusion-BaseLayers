@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getQuery, setHeader } from "h3";
+import { createError, defineEventHandler, getQuery, setHeader } from "#database/http";
 import {
   COMPONENT_ID_PATTERN,
   findComponentPageUsage,

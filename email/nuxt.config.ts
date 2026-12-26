@@ -5,6 +5,7 @@ export default defineNuxtConfig({
     "#email": fileURLToPath(new URL(".", import.meta.url)),
   },
   modules: [
+    fileURLToPath(new URL("../database/register-http.ts", import.meta.url)),
     fileURLToPath(new URL("./utils/register-layout", import.meta.url)),
   ],
   appConfig: {

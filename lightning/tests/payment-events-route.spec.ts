@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent } from "h3";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
+import { listenTestHandler, testRequest } from "../../_tests/utils/http";
 
 const getDocumentMock = vi.fn();
 const getSessionMock = vi.fn();
@@ -18,43 +16,35 @@ vi.mock("../server/utils/payment-event-bus", () => ({
   },
 }));
 
-interface CreateEventOptions {
-  path?: string;
-  headers?: Record<string, string>;
+const createMockEvent = (options: { path?: string; headers?: Record<string, string> } = {}) =>
+  testRequest({ url: options.path || "/api/lightning/events?invoiceId=inv_123", headers: options.headers });
+
+async function readFirstEvent(path: string) {
+  const handler = (await import("../server/api/lightning/events.get")).default;
+  const { server, url } = await listenTestHandler(handler);
+  try {
+    const response = await fetch(url + path, {
+      headers: { cookie: "AuthSession=session-token" },
+      signal: AbortSignal.timeout(3000),
+    });
+    expect(response.status).toBe(200);
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let data = "";
+    while (!data.includes("\n\n")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      data += value;
+    }
+    await reader.cancel();
+    return data;
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
 }
-
-const createMockEvent = (options: CreateEventOptions = {}) => {
-  const socket = new Socket();
-  const req = new IncomingMessage(socket);
-  req.method = "GET";
-  req.url = options.path || "/api/lightning/events?invoiceId=inv_123";
-  req.headers = Object.fromEntries(
-    Object.entries(options.headers || {}).map(([key, value]) => [
-      key.toLowerCase(),
-      value,
-    ]),
-  );
-
-  const res = new ServerResponse(req);
-  const writes: string[] = [];
-  const originalWrite = res.write.bind(res);
-  res.write = ((chunk: any, ...args: any[]) => {
-    writes.push(String(chunk));
-    return originalWrite(chunk, ...args);
-  }) as typeof res.write;
-
-  res.on("finish", () => socket.destroy());
-  res.on("close", () => socket.destroy());
-
-  const event = createEvent(req, res);
-  event.context = {};
-
-  return { event, req, res, socket, writes };
-};
 
 describe("payment events SSE route", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
     getDocumentMock.mockReset();
     getSessionMock.mockReset();
     subscribeMock.mockReset();
@@ -66,7 +56,6 @@ describe("payment events SSE route", () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.resetModules();
   });
@@ -125,19 +114,13 @@ describe("payment events SSE route", () => {
       userName: "alice",
     });
 
-    const handler = (await import("../server/api/lightning/events.get")).default;
-    const { event, writes } = createMockEvent({
-      headers: { cookie: "AuthSession=session-token" },
-    });
-
-    await handler(event);
-
+    const data = await readFirstEvent("/api/lightning/events?invoiceId=inv_123");
+    expect(data).toContain("event: ready");
     expect(subscribeMock).toHaveBeenCalledWith(
       { invoiceId: "inv_123", orderId: "purchase_123", userName: "alice" },
       expect.any(Function),
       { replay: true },
     );
-    expect(writes.join("")).toContain("event: ready");
   });
 
   it("unsubscribes when the request closes", async () => {
@@ -149,15 +132,7 @@ describe("payment events SSE route", () => {
       userName: "alice",
     });
 
-    const handler = (await import("../server/api/lightning/events.get")).default;
-    const { event, req } = createMockEvent({
-      path: "/api/lightning/events?orderId=purchase_123",
-      headers: { cookie: "AuthSession=session-token" },
-    });
-
-    await handler(event);
-    req.emit("close");
-
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    await readFirstEvent("/api/lightning/events?orderId=purchase_123");
+    await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
   });
 });

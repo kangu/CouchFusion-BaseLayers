@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import { isLocalizedValueMissing, getValueAtPath, setValueAtPath } from '#content/utils/i18n'
 import { clonePlain } from '#content/utils/page-documents'
 import { parseBodyPathPointer, toBodyPathPointer } from './content-i18n'

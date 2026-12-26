@@ -1,5 +1,5 @@
 // GET /api/admin/products/orders/:number — one order. Admins only.
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import { requireProductsAdmin } from "../../../../utils/products-db";
 import { getOrderDocument } from "../../../../utils/products-orders";
 

@@ -1,36 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent } from "h3";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
+import { testRequest } from "../../utils/http";
 
 const { collectHitMock } = vi.hoisted(() => ({ collectHitMock: vi.fn() }));
 
-vi.mock("../engine/collector", () => ({ collectHit: collectHitMock }));
-vi.mock("../engine/cors", () => ({ applyCollectCors: vi.fn() }));
-vi.mock("../engine/config", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../engine/config")>()),
+vi.mock("../../../analytics/server/engine/collector", () => ({ collectHit: collectHitMock }));
+vi.mock("../../../analytics/server/engine/cors", () => ({ applyCollectCors: vi.fn() }));
+vi.mock("../../../analytics/server/engine/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../analytics/server/engine/config")>()),
   resolveEngineConfig: vi.fn().mockResolvedValue({ slug: "test" }),
 }));
 
-const createPostEvent = (body: unknown) => {
-  const socket = new Socket();
-  const req = new IncomingMessage(socket);
-  req.method = "POST";
-  req.url = "/api/stats";
-  req.headers = {
-    "content-type": "application/json",
-    "user-agent": "analytics-test",
-  };
-  (req as any).body = typeof body === "string" ? body : JSON.stringify(body);
-
-  const res = new ServerResponse(req);
-  res.on("finish", () => socket.destroy());
-  res.on("close", () => socket.destroy());
-
-  const event = createEvent(req, res);
-  event.context = {};
-  return { event, socket };
-};
+const createPostEvent = (body: unknown) => testRequest({
+  method: "POST",
+  url: "/api/stats",
+  headers: { "content-type": "application/json", "user-agent": "analytics-test" },
+  body: typeof body === "string" ? body : JSON.stringify(body),
+});
 
 describe("analytics stats endpoint", () => {
   beforeEach(() => {
@@ -46,7 +31,7 @@ describe("analytics stats endpoint", () => {
     collectHitMock.mockResolvedValue("stored");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const handler = (await import("./stats.post")).default;
+    const handler = (await import("../../../analytics/server/api/stats.post")).default;
     const { event, socket } = createPostEvent({ type: "event", payload: { pathname: "/pricing" } });
 
     await expect(handler(event)).resolves.toEqual({ ok: true });
@@ -60,7 +45,7 @@ describe("analytics stats endpoint", () => {
   it("still answers ok when local collection throws", async () => {
     collectHitMock.mockRejectedValue(new Error("couch down"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const handler = (await import("./stats.post")).default;
+    const handler = (await import("../../../analytics/server/api/stats.post")).default;
     const { event, socket } = createPostEvent({ payload: { pathname: "/" } });
 
     await expect(handler(event)).resolves.toEqual({ ok: true });
@@ -68,7 +53,7 @@ describe("analytics stats endpoint", () => {
   });
 
   it("rejects a body without a payload object", async () => {
-    const handler = (await import("./stats.post")).default;
+    const handler = (await import("../../../analytics/server/api/stats.post")).default;
     const { event, socket } = createPostEvent({ type: "event" });
 
     await expect(handler(event)).rejects.toMatchObject({ statusCode: 400 });

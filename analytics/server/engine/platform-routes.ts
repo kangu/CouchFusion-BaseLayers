@@ -1,7 +1,7 @@
 /**
  * P4 admin routes: API keys, pixels, links, imports.
  */
-import { createError } from "h3";
+import { createError } from "#database/http";
 import type { AdminContext, AdminRoute } from "./admin-routes";
 import { collectRange, deleteDoc, getDoc } from "./couch";
 import { importFathom } from "./importer";
@@ -36,7 +36,7 @@ export const platformRoutes: AdminRoute[] = [
     path: "api-keys/:keyId",
     admin: true,
     handler: (ctx) => {
-      if (!/^[0-9a-f]{64}$/.test(ctx.params.keyId)) throw createError({ statusCode: 404, statusMessage: "Not found" });
+      if (!/^[0-9a-f]{64}$/.test(ctx.params.keyId ?? "")) throw createError({ statusCode: 404, statusMessage: "Not found" });
       return removeDoc(ctx, `apikey:${ctx.params.keyId}`);
     },
   },

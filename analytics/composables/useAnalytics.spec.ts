@@ -40,7 +40,7 @@ describe("analytics client on builder previews", () => {
     const text = await new Promise<string>((resolve) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
-      reader.readAsText(beacon.mock.calls[1][1] as Blob);
+      reader.readAsText(beacon.mock.calls[1]![1] as Blob);
     });
     const body = JSON.parse(text);
     expect(body.payload).toMatchObject({ name: "section_view", data: { section: "harta" } });

@@ -42,7 +42,7 @@ const label = (t: string) => {
   return t.slice(5);
 };
 
-const buildOptions = () => {
+const buildOptions = (): import("apexcharts").ApexOptions => {
   const palette = tokens();
   const series: any[] = [
     { name: "Visitors", type: props.bars ? "bar" : "area", data: props.series.map((p) => p.visitors) },
@@ -56,7 +56,7 @@ const buildOptions = () => {
     theme: { mode: palette.dark ? "dark" : "light" },
     series,
     colors: palette.series,
-    stroke: { width: props.bars ? 0 : [2, 2, 2], curve: palette.curve, dashArray: [0, 0, 5] },
+    stroke: { width: props.bars ? 0 : [2, 2, 2], curve: palette.curve === "straight" || palette.curve === "stepline" ? palette.curve : "smooth", dashArray: [0, 0, 5] },
     markers: { size: props.bars ? 0 : palette.markers, strokeWidth: 0, hover: { sizeOffset: 2 } },
     fill: { type: props.bars ? "solid" : ["gradient", "solid", "solid"], gradient: { opacityFrom: 0.35, opacityTo: 0.02 } },
     dataLabels: { enabled: false },

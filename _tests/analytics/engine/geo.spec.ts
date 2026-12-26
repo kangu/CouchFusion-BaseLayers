@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createEvent } from "h3";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
-import { buildEngineConfig } from "./config";
-import { countryFromTimezone, resolveGeo } from "./geo";
-import { TRACKER_SCRIPT } from "./tracker-script";
+import { testRequest } from "../../utils/http";
+import { buildEngineConfig } from "../../../analytics/server/engine/config";
+import { countryFromTimezone, resolveGeo } from "../../../analytics/server/engine/geo";
+import { TRACKER_SCRIPT } from "../../../analytics/server/engine/tracker-script";
 
-const request = (headers: Record<string, string> = {}) => {
-  const req = new IncomingMessage(new Socket());
-  req.headers = headers;
-  return createEvent(req, new ServerResponse(req));
-};
+const request = (headers: Record<string, string> = {}) => testRequest({ headers }).event;
 
 describe("time zone -> country", () => {
   it("maps canonical, per-country and legacy names", () => {

@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getQuery } from 'h3'
+import { createError, defineEventHandler, getQuery } from '#database/http'
 import { promises as fs } from 'node:fs'
 import { requireAuthRoleSession } from '../../../utils/auth'
 import { resolveImagePath } from '../../../utils/local-images'

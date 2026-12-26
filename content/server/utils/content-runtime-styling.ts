@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { useRuntimeConfig, createError } from "#database/http";
 import { resolveContentRuntimeStylingConfig } from "#content/utils/runtime-styling";
 
 const getRuntimeStylingConfigSource = (): unknown => {

@@ -1,4 +1,4 @@
-import { defineEventHandler, readBody, createError } from "h3";
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
 import { getDocument, getView } from "#database/utils/couchdb";
 import { createLoginToken } from "#auth/server/utils/login-token";
 import {
@@ -72,7 +72,7 @@ export default defineEventHandler(async (event) => {
     const affiliateDocumentId = `org.couchdb.user:${dbLoginPrefix}${affiliateCode}`;
 
     try {
-      const affiliateDocument = await getDocument<Record<string, unknown>>(
+      const affiliateDocument = await getDocument(
         "_users",
         affiliateDocumentId,
       );

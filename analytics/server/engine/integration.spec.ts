@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { buildEngineConfig } from "./config";
 import { dropDatabase, listDatabases } from "./couch";
 import { enqueueRawEvent, flushRawEvents } from "./queue";
-import { ensureAppSite, invalidateSites, sanitizeSite, saveSite } from "./sites";
+import { DEFAULT_EXCLUDED_PATHS, ensureAppSite, invalidateSites, sanitizeSite, saveSite } from "./sites";
 import { ensureMainDb, rawEventId } from "./storage";
 import { getDailySalt } from "./identity";
 import { aggregateSite, rebuildRange, resetSiteData, resetAggregatorCaches } from "./aggregator";
@@ -28,7 +28,7 @@ describe.skipIf(!enabled)("engine integration (CouchDB)", () => {
   it("auto-creates the app's single website", async () => {
     invalidateSites();
     const created = await ensureAppSite(config);
-    expect(created).toMatchObject({ id: "it", domains: [], excludedPaths: ["/admin*", "/login"], enabled: true });
+    expect(created).toMatchObject({ id: "it", domains: [], excludedPaths: DEFAULT_EXCLUDED_PATHS, enabled: true });
     expect((await ensureAppSite(config))._rev).toBe(created._rev);
   });
 

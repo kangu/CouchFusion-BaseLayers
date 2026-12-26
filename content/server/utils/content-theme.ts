@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { useRuntimeConfig, createError } from "#database/http";
 import { getDocument, putDocument, type CouchDBDocument } from "#database/utils/couchdb";
 import { getContentDatabaseName } from "./database";
 import { resolveContentFontRuntimeSlug } from "./content-fonts";

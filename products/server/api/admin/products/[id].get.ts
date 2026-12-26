@@ -1,5 +1,5 @@
 // GET /api/admin/products/:id — one product for the editor. Admins only.
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import { getProductDocument, requireProductsAdmin } from "../../../utils/products-db";
 
 export default defineEventHandler(async (event) => {

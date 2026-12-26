@@ -1,4 +1,16 @@
-import { createError, defineEventHandler, getCookie, getHeader, getQuery, getRequestURL, getRouterParam, setHeader, type H3Event } from 'h3';
+import { readBoundedBody } from '#database/http-body';
+import {
+  createError,
+  defineEventHandler,
+  getCookie,
+  getHeader,
+  getQuery,
+  getRequestURL,
+  getRouterParam,
+  setHeader,
+  type H3Event,
+  useRuntimeConfig,
+} from '#database/http';
 import { getSession } from '#database/utils/couchdb';
 import { CoursesError } from '../../utils/courses';
 import { createCoursesRepository } from './courses-repository';
@@ -36,11 +48,8 @@ export function assertCoursesOrigin(event:H3Event){
 /** Size checked while reading, not after buffering an arbitrary body. */
 export async function readCoursesBody(event:H3Event){
  if(getHeader(event,'content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw new CoursesError(415,'Use application/json.');
- const max=256*1024,declared=Number(getHeader(event,'content-length')??0);
- if(declared>max)throw new CoursesError(413,'Request is too large.');
- const parts:Buffer[]=[];let size=0;
- for await(const chunk of event.node.req){const b=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=b.length;if(size>max)throw new CoursesError(413,'Request is too large.');parts.push(b);}
- try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new CoursesError(400,'Invalid JSON.');}
+ const body=await readBoundedBody(event,256*1024,()=>new CoursesError(413,'Request is too large.'));
+ try{return JSON.parse(body.toString('utf8'));}catch{throw new CoursesError(400,'Invalid JSON.');}
 }
 // Coarse process-local backstop; deployments should also enforce distributed edge limits.
 const writes=new Map<string,{start:number;count:number}>();

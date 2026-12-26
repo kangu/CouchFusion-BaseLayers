@@ -1,4 +1,4 @@
-import {defineEventHandler, readBody, readRawBody, getHeader, createError} from 'h3'
+import { createError, defineEventHandler, getHeader, readRawBody, useRuntimeConfig } from '#database/http'
 import {createLightningService} from '../../../services/lightning'
 import {getDocument, putDocument, type CouchDBDocument} from '#database/utils/couchdb'
 import type {WebhookEvent} from '../../../types/lightning'

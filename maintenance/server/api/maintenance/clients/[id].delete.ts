@@ -2,7 +2,7 @@ import {
   createError,
   defineEventHandler,
   getRouterParam,
-} from "h3";
+} from "#database/http";
 import {
   deleteDocument,
   getDocument,

@@ -153,11 +153,17 @@ export const minimalToContentDocument = (doc: MinimalContentDocument): ContentPa
     }
 }
 
+const normalizeSpacing = (value: string | null | undefined) =>
+    value === 'none' || value === 'tight' || value === 'cozy' || value === 'roomy' ? value : undefined
+
 export const contentToMinimalDocument = (doc: ContentPageDocument): MinimalContentDocument => {
     return {
         id: /*doc._id ?? */contentIdFromPath(doc.path),
         title: doc.title ?? 'Page title',
-        layout: doc.layout ? clonePlain(doc.layout) : undefined,
+        layout: doc.layout ? {
+            ...clonePlain(doc.layout),
+            spacing: normalizeSpacing(doc.layout.spacing),
+        } : undefined,
         body: {
             type: 'minimal',
             value: clonePlain(doc.body?.value ?? [])

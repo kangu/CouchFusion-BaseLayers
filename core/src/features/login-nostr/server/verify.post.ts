@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRequestURL, readBody } from 'h3'
+import { createError, defineEventHandler, getRequestURL, readBody } from '#core/server/http'
 import { assertCookieMutation, issueSignedSession } from '#core/server/auth'
 import { getCouchDBSettings } from '#core/server/settings'
 import { challengeStore, nostrBackend } from './backend'

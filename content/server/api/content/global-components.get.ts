@@ -1,4 +1,4 @@
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { getEffectiveGlobalComponentEntries } from "../../utils/global-components-settings";
 
 export default defineEventHandler(async () => {

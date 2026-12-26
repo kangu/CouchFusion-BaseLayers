@@ -69,6 +69,7 @@ const select = (row: any) => {
   if (props.clickable === false || row.value === "(other)") return;
   if (active.value === "prop") {
     const [event, key, value] = String(row.value).split("\u001f");
+    if (!event || !key || value === undefined) return;
     props.state.addFilters(
       { dim: "event", op: "eq", value: event },
       { dim: "prop", op: "eq", value: `${key}=${value}` },

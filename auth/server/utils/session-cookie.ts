@@ -1,5 +1,4 @@
-import type { H3Event } from "h3";
-import { setHeader } from "h3";
+import { setHeader, type H3Event, useRuntimeConfig } from "#database/http";
 import { generateAuthSessionCookie, getSession } from "#database/utils/couchdb";
 import {
   buildCouchEnvSection,
@@ -183,7 +182,8 @@ export const couchAccepts = async (
   name: string,
   session: typeof getSession = getSession,
 ): Promise<boolean> => {
-  const value = setCookie.split(";")[0];
+  const [value] = setCookie.split(";");
+  if (!value) return false;
   const response = await session({ authSessionCookie: value }).catch(() => null);
   return response?.userCtx?.name === name;
 };

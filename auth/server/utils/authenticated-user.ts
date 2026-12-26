@@ -1,4 +1,4 @@
-import { createError, getCookie, type H3Event } from "h3";
+import { createError, getCookie, type H3Event } from "#database/http";
 import { getDocument, getSession } from "#database/utils/couchdb";
 
 export interface AuthenticatedUserDoc extends Record<string, any> {

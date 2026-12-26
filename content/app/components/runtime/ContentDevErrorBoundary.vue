@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<Props>(), {
   context: 'content',
 })
 
-const isDev = process.dev
+const isDev = import.meta.dev
 const capturedError = ref<Error | null>(null)
 const capturedInfo = ref<string | null>(null)
 

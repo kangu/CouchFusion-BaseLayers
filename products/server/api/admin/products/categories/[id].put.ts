@@ -1,5 +1,5 @@
 // PUT /api/admin/products/categories/:id — edit a category. Admins only.
-import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
+import { createError, defineEventHandler, getRouterParam, readBody } from "#database/http";
 import { categoryWithDescendants, normalizeCategory } from "../../../../../utils/product";
 import {
   getCategoryDocument,

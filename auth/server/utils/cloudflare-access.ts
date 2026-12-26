@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import { couchDBRequest, getDocument } from '#database/utils/couchdb'
 
 export function normalizeAccessEmail(input: unknown) {

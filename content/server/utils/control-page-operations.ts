@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { createError } from 'h3'
-import { useRuntimeConfig } from '#imports'
+import { useRuntimeConfig, createError } from '#database/http'
 import { getAllDocs } from '#database/utils/couchdb'
 import type { ContentI18nConfig } from '#content/utils/i18n'
 import { normalizeLocaleCode, resolveContentLocalePath } from '#content/utils/i18n'
@@ -1255,7 +1254,7 @@ export const applyPageOperations = async (request: PageOperationsRequest): Promi
   const applied: AppliedOperation[] = []
 
   for (let index = 0; index < operations.length; index += 1) {
-    const op = operations[index]
+    const op = operations[index]!
     try {
       const ids = Array.from(new Set(involvedPaths(op).flatMap((path) => pageDocumentIds(path, config))))
       const before = await readDocs(ids)

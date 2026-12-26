@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readMultipartFormData } from 'h3'
+import { createError, defineEventHandler, readMultipartFormData } from '#database/http'
 import { assertImagekitSession } from '../../utils/assert-imagekit-session'
 import { getImageKitService } from '#imagekit/utils/imagekit'
 import { assertImageKitConfig } from '../../utils/imagekit-config'

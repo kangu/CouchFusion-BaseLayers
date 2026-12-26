@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import {
   CONTENT_COMPONENT_PICKER_CATEGORIES_DOC_ID,

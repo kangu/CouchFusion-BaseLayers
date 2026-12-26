@@ -2,7 +2,7 @@
  * CORS for the public collection endpoint: echoes the Origin only when it
  * belongs to a registered site's domains (or the request is same-origin).
  */
-import { getRequestHeader, setResponseHeaders, type H3Event } from "h3";
+import { getRequestHeader, setResponseHeaders, type H3Event } from "#database/http";
 import type { EngineConfig } from "./config";
 import { listSites } from "./sites";
 

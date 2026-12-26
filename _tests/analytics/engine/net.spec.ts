@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createEvent } from "h3";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
-import { buildEngineConfig } from "./config";
-import { isCloudflareIp, resolveClient } from "./net";
+import { testRequest } from "../../utils/http";
+import { buildEngineConfig } from "../../../analytics/server/engine/config";
+import { isCloudflareIp, resolveClient } from "../../../analytics/server/engine/net";
 
 /** A request whose TCP peer is `peer`, carrying `headers`. */
-const request = (peer: string | null, headers: Record<string, string> = {}) => {
-  const socket = new Socket();
-  if (peer) Object.defineProperty(socket, "remoteAddress", { value: peer });
-  const req = new IncomingMessage(socket);
-  req.headers = headers;
-  return createEvent(req, new ServerResponse(req));
-};
+const request = (peer: string | null, headers: Record<string, string> = {}) =>
+  testRequest({ peer, headers }).event;
 
 const forged = { "cf-connecting-ip": "1.2.3.4", "cf-ipcountry": "US" };
 

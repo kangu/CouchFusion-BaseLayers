@@ -8,7 +8,7 @@ export const decompressTree = (input: MinimarkTree): HastRoot => {
 };
 
 export const compressTree = (root: HastRoot): MinimarkTree => {
-    return fromHast(root) as MinimarkTree;
+    return fromHast(root as Parameters<typeof fromHast>[0]) as MinimarkTree;
 };
 
 export const visit = (

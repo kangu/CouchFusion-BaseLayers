@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { nip19 } from "nostr-tools";
 
 export interface DecodedNostrIdentity {

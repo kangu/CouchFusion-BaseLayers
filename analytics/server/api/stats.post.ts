@@ -1,6 +1,6 @@
 // Ingestion endpoint: validates the body and stores the hit in the app's
 // self-hosted analytics database. Needs no CouchDB `_config` keys.
-import { defineEventHandler, createError } from "h3";
+import { useRuntimeConfig, defineEventHandler, createError } from "#database/http";
 
 import { collectHit } from "../engine/collector";
 import { applyCollectCors } from "../engine/cors";

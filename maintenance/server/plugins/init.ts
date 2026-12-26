@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from "#database/http";
 import {
   bulkDocs,
   getAllDocs,

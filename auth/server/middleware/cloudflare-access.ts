@@ -1,4 +1,14 @@
-import { createError, defineEventHandler, getHeader, sendRedirect, setHeader } from 'h3'
+import {
+  createError,
+  defineEventHandler,
+  getHeader,
+  getMethod,
+  getRequestURL,
+  sendRedirect,
+  setHeader,
+  setRequestCookieHeader,
+  useRuntimeConfig,
+} from '#database/http'
 import { generateAuthSessionCookie } from '#database/utils/couchdb'
 import { accessSettings, mappedAccessUser, verifiedAccessEmail } from '../utils/cloudflare-access'
 import { resolveCookieSecret, resolveCookieSalt } from '../utils/session-cookie'
@@ -13,7 +23,7 @@ export default defineEventHandler(async event => {
   if (!assertion) return
   const email = await verifiedAccessEmail(assertion, settings.issuer, settings.audience)
   const user = await mappedAccessUser(settings, email)
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(event.method)) {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(getMethod(event))) {
     const origin = getHeader(event, 'origin')
     if (getHeader(event, 'sec-fetch-site') === 'cross-site' || (origin && origin !== 'https://' + getHeader(event, 'host')))
       throw createError({ statusCode: 403, statusMessage: 'Cross-origin request denied' })
@@ -27,10 +37,10 @@ export default defineEventHandler(async event => {
   const cookie = generateAuthSessionCookie(name, secret, salt, 0).split(';')[0]
   const others = (getHeader(event, 'cookie') || '').split(';').map(part => part.trim())
     .filter(part => part && !part.startsWith('AuthSession='))
-  event.node.req.headers.cookie = [...others, cookie].join('; ')
+  setRequestCookieHeader(event, [...others, cookie].join('; '))
   event.context.cloudflareAccess = true
   setHeader(event, 'cache-control', 'private, no-store')
-  const path = event.path.split('?')[0]
-  if (event.method === 'GET' && (path === '/login' || (path === '/' && config.cloudflareAccessRedirectHome)))
+  const path = getRequestURL(event).pathname
+  if (getMethod(event) === 'GET' && (path === '/login' || (path === '/' && config.cloudflareAccessRedirectHome)))
     return sendRedirect(event, config.public.authDefaultRedirectPath || '/admin', 302)
 })

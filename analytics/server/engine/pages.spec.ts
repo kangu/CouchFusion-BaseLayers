@@ -49,7 +49,7 @@ it("keeps all new paths after raw retention and reads the attachment at the summ
   const stored = vi.mocked(putDoc).mock.calls[0]![1] as DayRollup;
   const data = Buffer.from(stored._attachments![PAGE_OVERFLOW_FILE]!.data!, "base64");
   const overflow = JSON.parse(data.toString());
-  expect(Object.keys(stored.dims.page)).toHaveLength(DIM_CAP);
+  expect(Object.keys(stored.dims.page!)).toHaveLength(DIM_CAP);
   expect(overflow).toHaveLength(28);
   const stub = { ...stored, _rev: "2-new", _attachments: { [PAGE_OVERFLOW_FILE]: {
     content_type: "application/json", digest: "md5-" + createHash("md5").update(data).digest("base64"),
@@ -72,7 +72,7 @@ it("reports unidentified historical views separately and retains imported named 
   vi.mocked(couch).mockResolvedValue({ rows: [{ doc: compacted }, { doc: imported }] });
   const result = await getPages(config, site, query);
   expect(result.rows[0]).toEqual({ path: "/legacy", views: 21, visitors: 3 });
-  expect(result.unidentifiedViews).toBe(compacted.dims.page[OTHER].pv);
+  expect(result.unidentifiedViews).toBe(compacted.dims.page![OTHER]!.pv);
   expect(result.total).toBe(500);
   expect(readRawEvents).not.toHaveBeenCalled();
 });

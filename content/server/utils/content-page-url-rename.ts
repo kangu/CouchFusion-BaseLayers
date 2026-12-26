@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import { getAllDocs, putDocument } from '#database/utils/couchdb'
 import { clonePlain, contentIdFromPath, deriveStem } from '#content/utils/page-documents'
 import { normalizePagePath } from '#content/utils/page'
@@ -42,12 +42,11 @@ export const renameContentPageUrl = async (input: ContentPageUrlRenameInput) => 
   }
 
   const now = new Date().toISOString()
-  const targetBySourceId = new Map<string, Record<string, any>>()
+  const targetBySourceId = new Map<string, Record<string, any> & { _id: string }>()
   for (const source of sourceDocuments) {
     const locale = parseLocaleFromDocumentId(source._id, config.defaultLocale)
     const targetId = getLocaleDocumentId(targetPath, locale, config)
-    const target = clonePlain(source)
-    target._id = targetId
+    const target = Object.assign(clonePlain(source), { _id: targetId })
     delete target._rev
     target.path = normalizePagePath(targetPath)
     target.stem = deriveStem(targetPath)

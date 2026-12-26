@@ -1,6 +1,6 @@
 # CouchFusion Core
 
-A Nuxt 4 layer combining CouchDB database access, native sessions, optional login and a system-wide admin workspace. Existing layers remain migration sources; this package has no runtime dependency on them.
+A Nuxt 4 and 5 layer combining CouchDB database access, native sessions, optional login and a system-wide admin workspace. Existing layers remain migration sources; this package has no runtime dependency on them.
 
 ## Database-only default
 

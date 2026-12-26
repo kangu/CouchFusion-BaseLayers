@@ -25,9 +25,6 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    experimental: {
-      websocket: true,
-    },
     routeRules: {
       "/api/**": { cors: true },
       // '/**': {headers: {'x-powered-by': 'my-org'}}
@@ -85,16 +82,7 @@ export default defineNuxtConfig({
         process.env.NUXT_PROOF_OF_WORK_SECRET ||
         process.env.PROOF_OF_WORK_SECRET ||
         "",
-      difficulty:
-        process.env.NUXT_PROOF_OF_WORK_DIFFICULTY ||
-        process.env.PROOF_OF_WORK_DIFFICULTY
-          ? Number.parseInt(
-              process.env.NUXT_PROOF_OF_WORK_DIFFICULTY ||
-                process.env.PROOF_OF_WORK_DIFFICULTY ||
-                "",
-              10,
-            )
-          : undefined,
+      difficulty: process.env.NUXT_PROOF_OF_WORK_DIFFICULTY || process.env.PROOF_OF_WORK_DIFFICULTY || undefined,
       difficultyBits:
         process.env.NUXT_PROOF_OF_WORK_DIFFICULTY_BITS ||
         process.env.PROOF_OF_WORK_DIFFICULTY_BITS

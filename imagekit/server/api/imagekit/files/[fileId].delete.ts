@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { createError, defineEventHandler, getRouterParam } from '#database/http'
 import { assertImagekitSession } from '../../../utils/assert-imagekit-session'
 import { getImageKitService } from '#imagekit/utils/imagekit'
 

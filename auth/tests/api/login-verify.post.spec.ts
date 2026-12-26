@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createServer, type Server } from "node:http";
-import { createApp, toNodeListener } from "h3";
+import type { Server } from "node:http";
+import { listenTestHandler } from "../../../_tests/utils/http";
 
 const tokens = new Map<string, any>();
 const user = {
@@ -54,19 +54,15 @@ beforeAll(async () => {
   (globalThis as any).useRuntimeConfig = () => ({
     dbLoginPrefix: "bv",
   });
-  const handler = (await import("./login-verify.post")).default;
-  const app = createApp();
-  app.use(handler);
-  server = createServer(toNodeListener(app));
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const handler = (await import("../../server/api/login-verify.post")).default;
+  ({ server, url } = await listenTestHandler(handler));
 });
 afterAll(() => {
   server.close();
   delete (globalThis as any).useRuntimeConfig;
 });
 beforeEach(async () => {
-  (await import("../utils/login-limits")).resetLoginLimits();
+  (await import("../../server/utils/login-limits")).resetLoginLimits();
   tokens.clear();
   tokens.set("maria@example.com--ABCDEF", {
     _id: "maria@example.com--ABCDEF",

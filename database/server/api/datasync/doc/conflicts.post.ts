@@ -1,3 +1,4 @@
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from '#database/http';
 import { assertAdminSession } from '#auth/server/utils/assert-admin-session';
 import { isValidDbName, isValidDocId } from '#database/utils/conflict-resolution';
 import { normalizeRemoteHost } from '#database/utils/remote-host';
@@ -5,10 +6,14 @@ import { readConflictLeaves, resolveConflict, type ConflictRequest } from '#data
 /** Admin-only inspection and reviewed resolution of one document on one server. */
 export default defineEventHandler(async event => {
   await assertAdminSession(event);
-  const body = await readBody(event);
+  const body = await readBody<{
+    side: string; dbName: string; docId: string;
+    host?: string; username?: string; password?: string;
+    action: string; expected?: string[]; selectedRev?: string; merged?: Record<string, unknown>;
+  }>(event);
   if (!body || !['local', 'remote'].includes(body.side) || !isValidDbName(body.dbName) || !isValidDocId(body.docId)) throw createError({ statusCode: 400, statusMessage: 'Server, database and ordinary document required.' });
   const config = useRuntimeConfig();
-  const base = body.side === 'remote' ? normalizeRemoteHost(body.host) : String(config.couchUrl ?? '').replace(/\/+$/, '');
+  const base = body.side === 'remote' ? normalizeRemoteHost(body.host ?? '') : String(config.couchUrl ?? '').replace(/\/+$/, '');
   const auth = body.side === 'remote' && typeof body.username === 'string' && typeof body.password === 'string' && body.username && body.password ? Buffer.from(`${body.username}:${body.password}`).toString('base64') : body.side === 'local' ? process.env.COUCHDB_ADMIN_AUTH : '';
   if (!base || !auth) throw createError({ statusCode: 400, statusMessage: 'Connection configuration missing.' });
   const db = `${base}/${encodeURIComponent(body.dbName)}`;

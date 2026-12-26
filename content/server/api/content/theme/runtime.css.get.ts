@@ -1,4 +1,4 @@
-import { defineEventHandler, setHeader } from "h3";
+import { defineEventHandler, setHeader } from "#database/http";
 import { getRuntimeThemeCss } from "../../../utils/content-theme";
 import { assertContentRuntimeThemeEnabled } from "../../../utils/content-runtime-styling";
 

@@ -1,4 +1,4 @@
-import { defineEventHandler, createError } from 'h3'
+import { createError, defineEventHandler, useRuntimeConfig } from '#database/http'
 import { getDocument } from '#database/utils/couchdb'
 import { assertAdminSession } from '#auth/server/utils/assert-admin-session'
 import {

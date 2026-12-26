@@ -64,7 +64,7 @@ function matchItems(before: unknown[], after: unknown[], nodes: boolean) {
             else available.set(key, [index])
         }
         after.forEach((value, index) => {
-            if (matches[index] >= 0) return
+            if (matches[index]! >= 0) return
             const previous = available.get(keyOf(value))?.pop()
             if (previous === undefined) return
             used.add(previous)
@@ -83,7 +83,7 @@ const fieldNames: Record<string, string> = {
 export function formatExperimentField(field: string): string {
     const [, raw = field, position] = /^(.*?) \((\d+)\)$/.exec(field) ?? []
     const words = raw.replace(/^:/, '').replace(/[-_]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    const title = Object.hasOwn(fieldNames, raw) ? fieldNames[raw] : words.charAt(0).toUpperCase() + words.slice(1)
+    const title = Object.hasOwn(fieldNames, raw) ? fieldNames[raw]! : words.charAt(0).toUpperCase() + words.slice(1)
     return position ? title + ' ' + position : title
 }
 
@@ -163,7 +163,7 @@ export function diffExperimentBodies(before: Body, after: Body): Change[] {
         let rank = 0
         right.forEach((value, index) => {
             const label = join(path, describeEntry(value, index, nodes))
-            const previous = matches[index]
+            const previous = matches[index] ?? -1
             if (previous < 0) {
                 record(label + ' added', undefined, nodes ? displayNode(value) : value)
                 return

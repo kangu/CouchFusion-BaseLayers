@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from 'h3'
+import { createError, defineEventHandler, readBody } from '#database/http'
 import { assertAdminSession } from '#auth/server/utils/assert-admin-session'
 import { extractEditableMjmlTexts } from '../../utils/email-templates'
 

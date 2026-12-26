@@ -7,6 +7,7 @@ import {
     onBeforeUnmount,
     reactive,
     ref,
+    shallowRef,
     toRaw,
     watch,
 } from "vue";
@@ -184,7 +185,7 @@ const extractParagraphAlignFromStyle = (
     return null;
 };
 
-const stripParagraphAlignFromStyle = (style: unknown): unknown => {
+const stripParagraphAlignFromStyle = (style: BuilderValue | undefined): BuilderValue | undefined => {
     if (typeof style === "string") {
         const filtered = style
             .split(";")
@@ -434,7 +435,7 @@ const getSectionNamesById = (): Record<string, string> => {
 
 const isAssistiveSectionSnapToggleEnabled = computed(() => {
     return (
-        runtimeConfig.public?.content?.builder?.assistiveSectionSnapToggle ===
+        (runtimeConfig.public?.content as { builder?: { assistiveSectionSnapToggle?: boolean } } | undefined)?.builder?.assistiveSectionSnapToggle ===
         true
     );
 });
@@ -701,7 +702,7 @@ const nodePropFocusRequest = ref<{
     propPath: Array<string | number>;
     token: number;
 } | null>(null);
-const focusedEditSession = ref<{
+const focusedEditSession = shallowRef<{
     uidPath: string[];
     targetUid: string;
     builderPath: number[];
@@ -853,7 +854,7 @@ const parseMarginClasses = (
         if (!value) {
             continue;
         }
-        let side: keyof BuilderNode["margins"] | undefined;
+        let side: keyof NonNullable<BuilderNode["margins"]> | undefined;
         if (axis === "pt") {
             side = "top";
         } else if (axis === "pr") {
@@ -925,7 +926,7 @@ const deserializeEntry = (entry: any): BuilderNodeChild | null => {
                 registry.lookup,
             ),
             registry.lookup,
-        );
+        ) as BuilderNode["props"];
 
         if (component === "p") {
             const alignFromProp = normaliseParagraphAlignment(node.props.align);
@@ -1082,7 +1083,7 @@ const findNodeEntry = (
     node: BuilderNodeChild;
 } | null => {
     for (let index = 0; index < nodes.length; index += 1) {
-        const candidate = nodes[index];
+        const candidate = nodes[index]!;
         if (candidate.uid === uid) {
             return { parent: nodes, index, node: candidate };
         }
@@ -1456,7 +1457,7 @@ const applyGlobalAliasPendingPatches = () => {
         if (entryIndex === -1) {
             continue;
         }
-        const target = nextEntries[entryIndex];
+        const target = nextEntries[entryIndex]!;
         const nextProps = { ...(target.defaultProps ?? {}) };
         for (const [propKey, propValue] of Object.entries(
             patch.defaultProps ?? {},
@@ -1632,7 +1633,7 @@ const toSuggestedGlobalAlias = (componentId: string): string => {
     const pascal = componentId
         .split(/[-_\s]+/)
         .filter((part) => part.length > 0)
-        .map((part) => part[0].toUpperCase() + part.slice(1))
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
         .join("");
 
     if (!pascal) {
@@ -1655,9 +1656,9 @@ const sanitizeGlobalDefaultProps = (
 };
 
 const sanitizeLocalAliasProps = (
-    input: Record<string, unknown> | undefined,
-): Record<string, unknown> => {
-    const result: Record<string, unknown> = {};
+    input: Record<string, BuilderValue> | undefined,
+): Record<string, BuilderValue> => {
+    const result: Record<string, BuilderValue> = {};
     for (const [key, value] of Object.entries(input ?? {})) {
         if (key.startsWith("__builder") || key.startsWith("__content")) {
             result[key] = cloneNodeData(value);
@@ -1858,7 +1859,7 @@ const moveRootNode = (dragUid: string | null, targetUid: string | null) => {
         ? items.findIndex((node) => node.uid === targetUid)
         : items.length;
     const insertIndex = targetIndex === -1 ? items.length : targetIndex;
-    items.splice(insertIndex, 0, moved);
+    items.splice(insertIndex, 0, moved!);
 };
 
 const handleDragStart = (uid: string) => {
@@ -1942,7 +1943,7 @@ const findBuilderNodePathByUid = (
     currentPath: number[] = [],
 ): number[] | null => {
     for (let index = 0; index < nodes.length; index += 1) {
-        const node = nodes[index];
+        const node = nodes[index]!;
         const nextPath = [...currentPath, index];
 
         if (node.uid === uid) {
@@ -2135,7 +2136,7 @@ const restoreTreeFocusAfterFocusedEdit = async (
     const resolvedUidPath = resolveUidPathByBuilderPath(session.builderPath);
     const uidPath = resolvedUidPath.length ? resolvedUidPath : session.uidPath;
     const targetUid = uidPath[uidPath.length - 1] ?? session.targetUid;
-    const rootUid = uidPath[0];
+    const rootUid = uidPath[0]!;
     if (rootUid) {
         expandedRootNodes[rootUid] = true;
     }
@@ -2272,7 +2273,7 @@ const focusNodeProp = (payload: {
 
     // Ensure node remains visible while applying prop focus.
     searchQuery.value = "";
-    const rootUid = uidPath[0];
+    const rootUid = uidPath[0]!;
     expandedRootNodes[rootUid] = true;
 
     openFocusedEditSession({
@@ -2291,7 +2292,7 @@ const toBodyNodePointerSegments = (
     }
 
     const [rootIndex, ...childIndices] = builderPath;
-    const bodySegments: Array<string | number> = [rootIndex];
+    const bodySegments: Array<string | number> = [rootIndex!];
     childIndices.forEach((index) => {
         bodySegments.push(index + 2);
     });
@@ -2705,7 +2706,7 @@ const typographyFamilyWithFallback = (value: string, fallback: string) => {
     return trimmed.length > 0 ? trimmed : fallback;
 };
 
-const previewStyles = computed(() => {
+const previewStyles = computed<Array<"normal" | "italic">>(() => {
     const settings = contentFontSettings.settings.value;
     return styleDraft.value.length > 0
         ? styleDraft.value
@@ -2833,7 +2834,7 @@ const waitForPreviewFonts = async () => {
     isPreviewFontLoading.value = true;
 
     const loadJobs: Array<Promise<FontFace[]>> = [];
-    const selectedStyles = previewStyles.value.length > 0 ? previewStyles.value : ["normal"];
+    const selectedStyles: Array<"normal" | "italic"> = previewStyles.value.length > 0 ? previewStyles.value : ["normal"];
     const selectedWeights = previewWeights.value.length > 0 ? previewWeights.value : [400];
     const buildFontLoadValue = (style: "normal" | "italic", weight: number, label: string) =>
         `${style} ${weight} 1rem "${label}"`;

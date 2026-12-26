@@ -88,10 +88,10 @@ export default defineNuxtPlugin(async () => {
     link: [
       ...preloadDescriptors.value.map((entry) => ({
         id: `content-runtime-font-preload-${entry.id}`,
-        rel: "preload",
-        as: "font",
+        rel: "preload" as const,
+        as: "font" as const,
         type: "font/woff2",
-        crossorigin: "anonymous",
+        crossorigin: "anonymous" as const,
         href: entry.href,
       })),
       {

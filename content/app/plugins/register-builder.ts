@@ -11,7 +11,7 @@ export default defineNuxtPlugin(({ vueApp }) => {
 
   for (const [name, loader] of Object.entries(components)) {
     if (!vueApp.component(name)) {
-      vueApp.component(name, defineAsyncComponent(loader));
+      vueApp.component(name, defineAsyncComponent<import("vue").Component>(loader));
     }
   }
 });

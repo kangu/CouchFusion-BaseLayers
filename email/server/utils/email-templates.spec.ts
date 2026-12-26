@@ -44,7 +44,13 @@ describe('extractEditableMjmlTexts', () => {
     const result = extractEditableMjmlTexts(mjml)
 
     expect(result.texts).toEqual(['Hello', ', welcome to Bitvocation'])
-    expect(result.transformedMjml).toBe('<mj-text>[hello]{{ firstName }}[welcome-to-bitvocation]</mj-text>')
+    expect(result.transformedMjml).toBe('<mj-text>[hello] {{ firstName }}[welcome-to-bitvocation]</mj-text>')
+  })
+
+  it('preserves spaces around a dynamic value between editable words', () => {
+    const result = extractEditableMjmlTexts('<mj-text>Hi {{name}} and welcome</mj-text>')
+    expect(result.texts).toEqual(['Hi', 'and welcome'])
+    expect(result.transformedMjml).toBe('<mj-text>[hi] {{name}} [and-welcome]</mj-text>')
   })
 
   it('uses distinct placeholders for repeated identical text occurrences', () => {

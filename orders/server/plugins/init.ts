@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#database/http'
 import { initializeDatabase, validateCouchDBEnvironment } from '#database/utils/couchdb'
 import { ordersDesignDocument } from '../../utils/design-documents'
 import { resolveOrdersDatabaseName } from '../utils/orders-database'

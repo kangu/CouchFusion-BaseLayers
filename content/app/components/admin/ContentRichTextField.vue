@@ -511,10 +511,10 @@ const createEditor = () => {
                 "aria-label": props.ariaLabel ?? "Rich text",
             },
         },
-        onUpdate: ({ editor }) => {
+        onUpdate: ({ editor }: { editor: import("@tiptap/core").Editor }) => {
             emitSanitizedChange(editor.getHTML());
         },
-        onCreate: ({ editor }) => {
+        onCreate: ({ editor }: { editor: import("@tiptap/core").Editor }) => {
             const queued = pendingExternalContent.value;
             if (queued === null) {
                 return;

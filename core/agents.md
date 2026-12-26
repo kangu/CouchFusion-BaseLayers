@@ -1,6 +1,6 @@
 # Layer: core
 
-Unified Nuxt 4.6.2 CouchDB integration. Default database-only; features are explicitly registered in module.ts. Read README.md and docs/configuration.md before changing behavior.
+Unified Nuxt 4.6.2 and Nuxt 5 CouchDB integration. Default database-only; features are explicitly registered in module.ts. Read README.md and docs/configuration.md before changing behavior.
 
 - Canonical alias #core -> src/. Database operations are server-only under src/server.
 - Do not import old database/auth/admin_workspace layers at runtime.

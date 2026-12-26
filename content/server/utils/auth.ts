@@ -1,5 +1,4 @@
-import type { H3Event } from 'h3'
-import { createError, getHeader } from 'h3'
+import { createError, getHeader, type H3Event } from '#database/http'
 import { getDocument, getSession } from '#database/utils/couchdb'
 
 function extractAuthSessionCookie(cookieHeader: string | undefined): string | null {
@@ -27,7 +26,7 @@ async function getCurrentUserDocumentRoles(username: string | null | undefined):
     }
 
     try {
-        const userDocument = await getDocument<{ roles?: unknown }>(
+        const userDocument = await getDocument<{ _id: string; roles?: unknown }>(
             '_users',
             `org.couchdb.user:${username}`
         )

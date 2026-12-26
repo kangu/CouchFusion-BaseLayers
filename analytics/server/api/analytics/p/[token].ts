@@ -1,5 +1,5 @@
 // Tracking pixel: <img src="https://host/api/analytics/p/<token>.gif">
-import { defineEventHandler, getRouterParam, setResponseHeaders } from "h3";
+import { useRuntimeConfig, defineEventHandler, getRouterParam, setResponseHeaders } from "#database/http";
 import { resolveEngineConfig } from "../../../engine/config";
 import { getDoc } from "../../../engine/couch";
 import { recordServerHit, type PixelDoc } from "../../../engine/platform";

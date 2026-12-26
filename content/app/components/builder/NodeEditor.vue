@@ -333,7 +333,7 @@
                         "
                         :is-translate-field-selected="
                             showTranslateSection
-                                ? isTranslateFieldSelected
+                                ? props.isTranslateFieldSelected
                                 : undefined
                         "
                     />
@@ -1278,7 +1278,7 @@ const nestedArrayKey = (
         : `${propKey}:${parentIndex}:${fieldKey}:${childKey}`;
 
 const PROP_UPDATE_DEBOUNCE_MS = 500;
-const propUpdateTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const propUpdateTimers = new Map<string, number>();
 
 const timerKeyForProp = (key: string) => `${props.node.uid}:${key}`;
 
@@ -2107,7 +2107,7 @@ const moveArrayItemStringArrayItem = (
     }
     const next = [...items];
     const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+    next.splice(toIndex, 0, moved!);
     setArrayItemStringArrayItems(propKey, parentIndex, field, next);
 };
 
@@ -2255,7 +2255,7 @@ const moveNestedArrayItem = (
     }
     const next = items.map((entry) => cloneValue(entry));
     const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+    next.splice(toIndex, 0, moved!);
     setNestedArrayItems(propKey, parentIndex, field, next);
 };
 
@@ -2288,7 +2288,7 @@ const moveNestedArrayItemStringArrayItem = (
     }
     const next = [...items];
     const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+    next.splice(toIndex, 0, moved!);
     setNestedArrayItemStringArrayItems(
         propKey,
         parentIndex,
@@ -2309,7 +2309,7 @@ const isNestedArrayCollapsed = (
     if (!(key in collapsedNestedArrays)) {
         collapsedNestedArrays[key] = true;
     }
-    return collapsedNestedArrays[key];
+    return collapsedNestedArrays[key]!;
 };
 
 const toggleNestedArray = (
@@ -2957,7 +2957,7 @@ const reorderArrayItems = (
             return;
         }
         const [moved] = current.splice(fromIndex, 1);
-        current.splice(toIndex, 0, moved);
+        current.splice(toIndex, 0, moved!);
         propDraft[propKey] = current;
         commitPropChange(propKey, current, "jsonarray");
         return;
@@ -2968,7 +2968,7 @@ const reorderArrayItems = (
         return;
     }
     const [moved] = current.splice(fromIndex, 1);
-    current.splice(toIndex, 0, moved);
+    current.splice(toIndex, 0, moved!);
     propDraft[propKey] = current;
     commitPropChange(propKey, current, "stringarray");
 
@@ -2986,7 +2986,7 @@ const reorderArrayItems = (
     }
     const [companionMoved] = companion.splice(fromIndex, 1);
     const targetIndex = Math.min(toIndex, companion.length);
-    companion.splice(targetIndex, 0, companionMoved);
+    companion.splice(targetIndex, 0, companionMoved!);
     propDraft[companionKey] = companion;
     commitPropChange(companionKey, companion, "stringarray");
 };
@@ -3086,7 +3086,6 @@ watch(
             uidPath: [props.node.uid],
             targetUid: props.node.uid,
             propPath: request.path,
-            token: request.token,
         }).finally(() => {
             clearInsertFocusRequest();
         });

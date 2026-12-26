@@ -41,7 +41,7 @@ const getBrowserDomPurify = (): DOMPurifyInstance | null => {
   }
 
   if (!browserDomPurify) {
-    browserDomPurify = createDOMPurify(window as unknown as Window)
+    browserDomPurify = createDOMPurify(window)
     browserDomPurify.setConfig?.(DOMPURIFY_CONFIG)
     browserDomPurify.addHook?.('afterSanitizeAttributes', (node) => {
       if (node.tagName === 'A') {

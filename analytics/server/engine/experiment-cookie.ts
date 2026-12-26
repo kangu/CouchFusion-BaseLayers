@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import type { H3Event } from 'h3'
+import { useRuntimeConfig, type H3Event } from '#database/http'
 import { CouchError, getDoc, putDoc } from './couch'
 import { resolveEngineConfig } from './config'
 import { mainDb } from './storage'
@@ -52,7 +52,7 @@ function signature(id: string, payload: string, secret: string) {
 export function issueExperimentAssignment(id: string, secret: string, now = Date.now()) {
     if (!uuid.test(id) || !secret) throw new Error('Invalid experiment assignment')
     const bytes = randomBytes(16)
-    const variant = bytes[0] % 2 ? 'B' as const : 'A' as const
+    const variant = bytes[0]! % 2 ? 'B' as const : 'A' as const
     const unit = bytes.toString('hex')
     const payload = [variant, unit, Math.floor(now / 1000) + assignmentLifetime].join('.')
     return { variant, value: payload + '.' + signature(id, payload, secret) }
@@ -64,14 +64,14 @@ export function readExperimentAssignments(header: string, secret: string, now = 
     if (!secret) return result
     for (const part of header.split(';')) {
         const [name, value] = part.trim().split('=')
-        if (!name.startsWith(experimentCookiePrefix) || !value) continue
+        if (!name?.startsWith(experimentCookiePrefix) || !value) continue
         const id = name.slice(experimentCookiePrefix.length)
         if (!uuid.test(id)) continue
         const match = /^([AB])\.([a-f0-9]{32})\.(\d{10})\.([\w-]{43})$/.exec(value)
         if (!match || Number(match[3]) <= now / 1000) continue
         const signed = signature(id, value.slice(0, -44), secret)
-        if (timingSafeEqual(Buffer.from(signed), Buffer.from(match[4]))) {
-            result.push({id, variant: match[1] as 'A' | 'B', unit: match[2],
+        if (timingSafeEqual(Buffer.from(signed), Buffer.from(match[4]!))) {
+            result.push({id, variant: match[1] as 'A' | 'B', unit: match[2]!,
                 issuedAt: (Number(match[3]) - assignmentLifetime) * 1000})
         }
     }

@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import { deleteDocument, getDocument } from "#database/utils/couchdb";
 import { assertEventsAdminSession } from "../../../utils/assert-events-admin-session";
 import { ensureEventsDatabase } from "../../../utils/events-db";

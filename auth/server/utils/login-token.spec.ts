@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const putDocument = vi.fn(async (_db: string, doc: { _id: string }) => ({ ok: true, id: doc._id, rev: "1-x" }));
+const putDocument = vi.fn(async (_db: string, doc: { _id: string; expires: string; used: boolean; code: string }) => ({ ok: true, id: doc._id, rev: "1-x" }));
 vi.mock("#database/utils/couchdb", () => ({ putDocument: (db: string, doc: any) => putDocument(db, doc) }));
 
 import { createLoginCode, createLoginToken, LOGIN_CODE_LENGTH, loginTokenTtlMs } from "./login-token";
@@ -58,7 +58,7 @@ describe("createLoginToken", () => {
       funnel: "lab",
       fields: { affiliate_friend_code: "friend1" },
     });
-    const [db, doc] = putDocument.mock.calls[0];
+    const [db, doc] = putDocument.mock.calls[0]!;
     expect(db).toBe("bv-logins");
     expect(doc).toMatchObject({
       _id: `maria@example.com--${token.code}`,
@@ -75,7 +75,7 @@ describe("createLoginToken", () => {
 
   it("extra fields cannot override the token's own fields", async () => {
     await createLoginToken({ email: "a@b.ro", fields: { used: true, _id: "x", code: "AAAAAA" } });
-    const [, doc] = putDocument.mock.calls[0];
+    const [, doc] = putDocument.mock.calls[0]!;
     expect(doc.used).toBe(false);
     expect(doc._id).toBe(`a@b.ro--${doc.code}`);
     expect(doc.code).not.toBe("x");

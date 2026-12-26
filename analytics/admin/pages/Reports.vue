@@ -4,6 +4,7 @@
  * attribution, revenue and breakdown reports, plus saved reports.
  */
 import { computed, reactive, ref, watch } from "vue";
+import type { funnelReport } from "../../server/engine/reports";
 import AnalyticsFrame from "../components/AnalyticsFrame.vue";
 import AnalyticsToolbar from "../components/AnalyticsToolbar.vue";
 import SiteGate from "../components/SiteGate.vue";
@@ -12,6 +13,8 @@ import TimeChart from "../components/TimeChart.vue";
 import { createAnalyticsApi, errorMessage } from "../composables/useAnalyticsApi";
 import { useAnalyticsState } from "../composables/useAnalyticsState";
 import { DIMENSION_LABELS, formatDimValue, formatDuration, formatMoney, formatNumber, formatPercent } from "../utils/format";
+
+type FunnelSteps = ReturnType<typeof funnelReport>["steps"];
 
 definePageMeta({ middleware: ["auth", "role-auth"], authAllowedRoles: ["admin", "analytics_viewer"] });
 useHead({ title: "Reports · Analytics" });
@@ -205,7 +208,7 @@ watch(() => state.siteId.value, () => void loadSaved(), { immediate: true });
             <!-- funnel -->
             <template v-else-if="type === 'funnel'">
               <div class="cfa-funnel">
-                <div v-for="(step, index) in result.steps" :key="index" class="cfa-funnel-step">
+                <div v-for="(step, index) in result.steps as FunnelSteps" :key="index" class="cfa-funnel-step">
                   <div class="cfa-small cfa-muted">Step {{ index + 1 }} · {{ step.type === "event" ? "⚡" : "" }}{{ step.value }}</div>
                   <div class="cfa-funnel-bar"><span :style="{ width: `${Math.max(1, step.conversionRate)}%` }" /></div>
                   <div class="cfa-row cfa-small"><strong>{{ formatNumber(step.visitors) }} visitors</strong> <span>{{ formatPercent(step.conversionRate) }} of start</span>

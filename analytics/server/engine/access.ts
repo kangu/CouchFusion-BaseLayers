@@ -3,7 +3,7 @@
  * `admin` (or `_admin`) sees everything; other users see sites whose
  * `allowedRoles` intersect their roles. Denials are 404, like the auth layer.
  */
-import { createError, getHeader, type H3Event } from "h3";
+import { createError, getHeader, type H3Event } from "#database/http";
 import { getSession } from "#database/utils/couchdb";
 import type { SiteDoc } from "./types";
 
@@ -27,7 +27,8 @@ export const notFound = () => createError({ statusCode: 404, statusMessage: "Not
 
 /** Resolves the logged-in CouchDB user, or null. */
 export const getAnalyticsUser = async (event: H3Event): Promise<AnalyticsUser | null> => {
-  if (event.context.analyticsUser !== undefined) return event.context.analyticsUser;
+  const cached = event.context.analyticsUser as AnalyticsUser | null | undefined;
+  if (cached !== undefined) return cached;
   const token = sessionCookie(event);
   let user: AnalyticsUser | null = null;
   if (token) {

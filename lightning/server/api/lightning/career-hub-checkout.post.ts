@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, readBody } from "h3";
+import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
 import { randomBytes } from "node:crypto";
 import { putDocument } from "#database/utils/couchdb";
 import { assertInvisibleFormShield, type InvisibleFormShieldPayload } from "#auth/server/utils/invisible-form-shield";

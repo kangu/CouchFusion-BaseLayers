@@ -1,5 +1,5 @@
 // Tracked short link: /l/<slug> records a link-click event and redirects.
-import { createError, defineEventHandler, getRouterParam, sendRedirect } from "h3";
+import { useRuntimeConfig, createError, defineEventHandler, getRouterParam, sendRedirect } from "#database/http";
 import { resolveEngineConfig } from "../../engine/config";
 import { getDoc } from "../../engine/couch";
 import { recordServerHit, SLUG_PATTERN, type LinkDoc } from "../../engine/platform";

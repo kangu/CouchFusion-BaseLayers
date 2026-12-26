@@ -1,9 +1,4 @@
-import {
-  createError,
-  defineEventHandler,
-  getRouterParam,
-  readBody,
-} from "h3";
+import { createError, defineEventHandler, getRouterParam, readBody, useRuntimeConfig } from "#database/http";
 import { getDocument, putDocument } from "#database/utils/couchdb";
 import {
   addMonthsToIsoDate,

@@ -3,6 +3,7 @@
  * Runs on server startup to ensure required design documents exist
  */
 
+import { useRuntimeConfig } from '#database/http';
 import {initializeDatabase, validateCouchDBEnvironment} from '#database/utils/couchdb';
 import {authDesignDocument} from '../../utils/design-documents';
 import {resolveCookieSecret} from '../utils/session-cookie';

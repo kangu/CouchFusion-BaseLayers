@@ -68,7 +68,7 @@ const collectFixedValuePaths = (
       return;
     }
 
-    const fields = schema.fields ?? [];
+    const fields = schema?.fields ?? [];
     if (!fields.length) {
       output.add(toPointer(path));
       return;
@@ -99,7 +99,7 @@ const collectFixedValuePaths = (
       return;
     }
 
-    const fields = schema.items ?? [];
+    const fields = schema?.items ?? [];
     if (!fields.length) {
       output.add(toPointer(path));
       return;

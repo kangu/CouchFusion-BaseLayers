@@ -1,7 +1,7 @@
 // GET /api/admin/products/orders?status=&search=&product=
 // The Orders list, newest first, with the counts for the status tabs. `product` keeps the orders
 // that contain that product. Admins only.
-import { defineEventHandler, getQuery } from "h3";
+import { defineEventHandler, getQuery } from "#database/http";
 import { ORDER_STATUSES, customerName, orderTotals } from "../../../../../utils/order";
 import { matchesSearch } from "../../../../../utils/product";
 import { requireProductsAdmin } from "../../../../utils/products-db";

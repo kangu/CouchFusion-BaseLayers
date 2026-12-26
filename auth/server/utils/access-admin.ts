@@ -1,4 +1,4 @@
-import { createError, setHeader, type H3Event } from 'h3'
+import { createError, setHeader, type H3Event, useRuntimeConfig } from '#database/http'
 import { accessSettings, eligibleAccessUser } from './cloudflare-access'
 import { assertAdminSession } from './assert-admin-session'
 

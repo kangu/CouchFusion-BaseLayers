@@ -1,6 +1,5 @@
-import { defineEventHandler, getRouterParam, createError } from 'h3'
+import { createError, defineEventHandler, getRouterParam, useRuntimeConfig } from '#database/http'
 import { getDocument } from '#database/utils/couchdb'
-import { useRuntimeConfig } from '#imports'
 
 export default defineEventHandler(async (event) => {
   const invoiceId = getRouterParam(event, 'invoiceId')

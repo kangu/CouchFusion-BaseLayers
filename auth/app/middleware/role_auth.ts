@@ -1,11 +1,12 @@
 import { createError } from '#app'
 import { useAuthStore } from '#imports'
+import type { AuthUser } from '../stores/auth'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const authStore = useAuthStore()
 
   if (!authStore.user) {
-    const { data } = await useFetch('/api/login', {
+    const { data } = await useFetch<AuthUser>('/api/login', {
       query: { cache: Date.now() }
     })
 

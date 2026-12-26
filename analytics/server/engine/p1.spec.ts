@@ -37,8 +37,8 @@ describe("visits", () => {
     const visits = buildVisits(events);
     expect(visits).toHaveLength(3);
     expect(visits.map((v) => v.visitor)).toEqual(["a", "b", "a"]);
-    expect(visits[0].pageviews).toHaveLength(2);
-    expect(visits[0].customs).toHaveLength(1);
+    expect(visits[0]!.pageviews).toHaveLength(2);
+    expect(visits[0]!.customs).toHaveLength(1);
   });
 });
 
@@ -53,13 +53,13 @@ describe("rollups", () => {
   });
 
   it("computes dimensions", () => {
-    expect(day.dims.page["/pricing"]).toEqual({ pv: 2, v: 2 });
-    expect(day.dims.entry["/"]).toMatchObject({ vi: 1, v: 1, pv: 2, d: 180 });
-    expect(day.dims.exit["/pricing"]).toMatchObject({ vi: 2 });
-    expect(day.dims.referrer).toEqual({ Google: { v: 1, vi: 1, pv: 2, d: 180 }, "Hacker News": { v: 1, vi: 1, pv: 1, b: 1 } });
-    expect(day.dims.channel.direct).toMatchObject({ vi: 1, b: 1 });
-    expect(day.dims.event.signup).toEqual({ v: 1, c: 1 });
-    expect(day.dims.prop["signup\u001fplan\u001fpro"]).toEqual({ v: 1, c: 1 });
+    expect(day.dims.page!["/pricing"]).toEqual({ pv: 2, v: 2 });
+    expect(day.dims.entry!["/"]).toMatchObject({ vi: 1, v: 1, pv: 2, d: 180 });
+    expect(day.dims.exit!["/pricing"]).toMatchObject({ vi: 2 });
+    expect(day.dims.referrer!).toEqual({ Google: { v: 1, vi: 1, pv: 2, d: 180 }, "Hacker News": { v: 1, vi: 1, pv: 1, b: 1 } });
+    expect(day.dims.channel!.direct).toMatchObject({ vi: 1, b: 1 });
+    expect(day.dims.event!.signup).toEqual({ v: 1, c: 1 });
+    expect(day.dims.prop!["signup\u001fplan\u001fpro"]).toEqual({ v: 1, c: 1 });
     expect(day.dims.device).toMatchObject({ desktop: { vi: 2 }, mobile: { vi: 1 } });
   });
 
@@ -68,7 +68,7 @@ describe("rollups", () => {
     expect(us.totals).toMatchObject({ visitors: 1, visits: 1, pageviews: 1 });
     const pricing = computeRollups(events, { timeZone: "Europe/Bucharest", filters: [{ dim: "page", op: "eq", value: "/pricing" }] }).get("20261009")!;
     expect(pricing.totals).toMatchObject({ visits: 2, pageviews: 2, visitors: 2 });
-    expect(Object.keys(pricing.dims.page)).toEqual(["/pricing"]);
+    expect(Object.keys(pricing.dims.page!)).toEqual(["/pricing"]);
     const signup = computeRollups(events, { timeZone: "Europe/Bucharest", filters: [{ dim: "event", op: "eq", value: "signup" }] }).get("20261009")!;
     expect(signup.totals.visits).toBe(1);
   });
@@ -86,8 +86,8 @@ describe("rollups", () => {
     expect(capped["(other)"]).toEqual({ pv: 0 + 1 + 2 + 3 + 4 + 5 + 6, v: 21 });
     const merged = mergeRollups([day, day]);
     expect(merged.totals.visitors).toBe(4);
-    expect(merged.dims.page["/pricing"]).toEqual({ pv: 4, v: 4 });
-    expect(toRows(merged.dims.referrer)[0]).toMatchObject({ value: "Google", bounceRate: 0, avgDuration: 180 });
+    expect(merged.dims.page!["/pricing"]).toEqual({ pv: 4, v: 4 });
+    expect(toRows(merged.dims.referrer!)[0]).toMatchObject({ value: "Google", bounceRate: 0, avgDuration: 180 });
   });
 });
 

@@ -132,7 +132,7 @@ const stripExistingTransformSegment = (segments: string[]): string[] => {
     return segments.slice(1)
   }
   if (segments[1]?.startsWith(TRANSFORM_PREFIX)) {
-    return [segments[0], ...segments.slice(2)]
+    return [segments[0]!, ...segments.slice(2)]
   }
   return segments
 }
@@ -254,7 +254,7 @@ export const extractImageKitTransformations = (
       }
     }
 
-    const transformSegment = segments[transformIndex]
+    const transformSegment = segments[transformIndex]!
     const transformations = splitImageKitTransformations(transformSegment.slice(TRANSFORM_PREFIX.length))
     segments.splice(transformIndex, 1)
     return {

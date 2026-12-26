@@ -1,6 +1,6 @@
 // DELETE /api/admin/products/orders/:number — delete permanently. Only orders that hold no
 // stock (Pending payment, Cancelled, Refunded), so deleting never loses track of stock.
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { createError, defineEventHandler, getRouterParam } from "#database/http";
 import { holdsStock } from "../../../../../utils/order";
 import { removeProductsDocument, requireProductsAdmin } from "../../../../utils/products-db";
 import { getOrderDocument } from "../../../../utils/products-orders";

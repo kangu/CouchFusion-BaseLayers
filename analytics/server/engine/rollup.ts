@@ -39,20 +39,20 @@ export const buildVisits = (events: RawEvent[]): Visit[] => {
       const tracked = current.filter((e) => e.t !== "id");
       if (tracked.length) {
         visits.push({
-          id: `${visitor}-${current[0].ts.toString(36)}`,
+          id: `${visitor}-${current[0]!.ts.toString(36)}`,
           visitor,
-          start: current[0].ts,
-          end: current[current.length - 1].ts,
+          start: current[0]!.ts,
+          end: current[current.length - 1]!.ts,
           events: current,
           pageviews: tracked.filter((e) => e.t === "pv"),
           customs: tracked.filter((e) => e.t === "ev"),
-          first: tracked[0],
+          first: tracked[0]!,
         });
       }
       current = [];
     };
     for (const event of list) {
-      if (current.length && event.ts - current[current.length - 1].ts > VISIT_GAP_MS) close();
+      if (current.length && event.ts - current[current.length - 1]!.ts > VISIT_GAP_MS) close();
       current.push(event);
     }
     close();
@@ -107,13 +107,13 @@ export const visitAttribute = (visit: Visit, dim: string): string | null => {
   }
 };
 
-const PAGE_ATTR: Record<string, (e: RawEvent) => string | null | undefined> = {
+const PAGE_ATTR = {
   page: (e) => e.p,
   title: (e) => e.ti,
   host: (e) => e.h,
-};
+} satisfies Record<string, (e: RawEvent) => string | null | undefined>;
 
-export const isPageDimension = (dim: string) => dim in PAGE_ATTR;
+export const isPageDimension = (dim: string): dim is keyof typeof PAGE_ATTR => Object.hasOwn(PAGE_ATTR, dim);
 
 const matches = (actual: string | null | undefined, filter: Filter): boolean => {
   const value = (actual ?? "").toLowerCase();
@@ -142,13 +142,14 @@ export const filterVisit = (visit: Visit, filters: Filter[]): FilteredVisit | nu
   let customs = visit.customs;
   for (const filter of filters) {
     if (isPageDimension(filter.dim)) {
-      pageviews = pageviews.filter((e) => matches(PAGE_ATTR[filter.dim](e), filter));
+      const attribute = PAGE_ATTR[filter.dim];
+      pageviews = pageviews.filter((e) => matches(attribute(e), filter));
       if (!pageviews.length) return null;
     } else if (filter.dim === "event") {
       customs = customs.filter((e) => matches(e.n, filter));
       if (!customs.length) return null;
     } else if (filter.dim === "prop") {
-      const [key, ...rest] = filter.value.split("=");
+      const [key = "", ...rest] = filter.value.split("=");
       const propFilter = { ...filter, value: rest.join("=") };
       customs = customs.filter((e) => e.d && key in e.d && matches(String(e.d[key]), propFilter));
       if (!customs.length) return null;
@@ -260,13 +261,13 @@ export const computeRollups = (events: RawEvent[], options: ComputeOptions): Map
     acc.totals.duration += duration;
     acc.totals.events += filtered.customs.length;
     acc.visitors.add(visit.visitor);
-    acc.hours[localHour(visit.start, timeZone)].vi += 1;
+    acc.hours[localHour(visit.start, timeZone)]!.vi += 1;
 
     for (const pv of filtered.pageviews) {
-      const hour = acc.hours[localHour(pv.ts, timeZone)];
+      const hour = acc.hours[localHour(pv.ts, timeZone)]!;
       hour.pv += 1;
       hour.visitors.add(visit.visitor);
-      for (const dim of ["page", "title", "host"]) {
+      for (const dim of ["page", "title", "host"] as const) {
         const value = PAGE_ATTR[dim](pv);
         if (!value) continue;
         const entry = dimEntry(acc, dim, value);
@@ -275,7 +276,7 @@ export const computeRollups = (events: RawEvent[], options: ComputeOptions): Map
       }
     }
     if (!filtered.pageviews.length) {
-      acc.hours[localHour(visit.start, timeZone)].visitors.add(visit.visitor);
+      acc.hours[localHour(visit.start, timeZone)]!.visitors.add(visit.visitor);
     }
 
     for (const dim of VISIT_DIMS) {

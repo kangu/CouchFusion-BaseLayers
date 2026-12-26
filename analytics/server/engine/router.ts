@@ -1,7 +1,7 @@
 /**
  * Minimal path router used by the catch-all analytics API handlers.
  */
-import { createError, getMethod, getQuery, type H3Event } from "h3";
+import { createError, getMethod, getQuery, type H3Event } from "#database/http";
 import { API_BODY_LIMIT, readLimitedBody } from "./body";
 import { CouchError } from "./couch";
 import { QueryError } from "./query";
@@ -26,9 +26,9 @@ const matchPath = (pattern: string, path: string): Record<string, string> | null
   const b = path.split("/").filter(Boolean);
   if (a.length !== b.length) return null;
   const params: Record<string, string> = {};
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i].startsWith(":")) params[a[i].slice(1)] = decodeURIComponent(b[i]);
-    else if (a[i] !== b[i]) return null;
+  for (const [i, segment] of a.entries()) {
+    if (segment.startsWith(":")) params[segment.slice(1)] = decodeURIComponent(b[i]!);
+    else if (segment !== b[i]) return null;
   }
   return params;
 };

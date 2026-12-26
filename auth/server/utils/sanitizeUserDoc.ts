@@ -1,6 +1,6 @@
 /**
  * User Document Sanitization
- * Removes sensitive fields from user documents before sending over WebSocket
+ * Removes sensitive fields from user documents before sending over the user changes stream
  */
 
 /**

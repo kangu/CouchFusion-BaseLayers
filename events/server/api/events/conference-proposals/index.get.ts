@@ -1,4 +1,4 @@
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "#database/http";
 import { getAllDocs } from "#database/utils/couchdb";
 import { assertEventsAdminSession } from "../../../utils/assert-events-admin-session";
 import { ensureEventsDatabase } from "../../../utils/events-db";

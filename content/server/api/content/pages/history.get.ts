@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery, createError, setResponseHeader } from 'h3'
+import { defineEventHandler, getQuery, createError, setResponseHeader } from '#database/http'
 import { requireAdminSession } from '../../../utils/auth'
 import { fetchPageHistory } from '../../../utils/page-history'
 import { normalizePagePath } from '#content/utils/page'

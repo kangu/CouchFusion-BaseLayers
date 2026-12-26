@@ -1,4 +1,4 @@
-import { defineEventHandler, setHeader } from "h3";
+import { defineEventHandler, setHeader } from "#database/http";
 import { resolveActiveRuntimeFontAsset } from "../../../utils/content-fonts";
 import { assertContentRuntimeFontsEnabled } from "../../../utils/content-runtime-styling";
 

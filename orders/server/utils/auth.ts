@@ -1,4 +1,4 @@
-import { createError, getHeader } from 'h3'
+import { createError, getHeader } from '#database/http'
 import { getSession } from '#database/utils/couchdb'
 
 const extractAuthSessionCookie = (cookieHeader?: string | null): string | null => {

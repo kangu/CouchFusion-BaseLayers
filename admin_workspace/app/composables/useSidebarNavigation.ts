@@ -42,7 +42,7 @@ export const useSidebarNavigation = (options: SidebarNavigationOptions = {}) => 
     const mergedSections = dedupeSections([...baseSections, ...configuredSections]);
     const sectionsWithIconOverrides = applyIconOverrides(
       mergedSections,
-      appConfig.adminWorkspace?.iconOverrides,
+      (appConfig.adminWorkspace as { iconOverrides?: unknown } | undefined)?.iconOverrides,
     );
 
     return filterSectionsByRole(sectionsWithIconOverrides, hasRole);

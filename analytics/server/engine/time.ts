@@ -50,12 +50,12 @@ export const localParts = (ts: number, timeZone: string): LocalParts => {
     if (part.type !== "literal") parts[part.type] = Number(part.value);
   }
   return {
-    year: parts.year,
-    month: parts.month,
-    day: parts.day,
-    hour: parts.hour === 24 ? 0 : parts.hour,
-    minute: parts.minute,
-    second: parts.second,
+    year: parts.year!,
+    month: parts.month!,
+    day: parts.day!,
+    hour: parts.hour === 24 ? 0 : parts.hour!,
+    minute: parts.minute!,
+    second: parts.second!,
   };
 };
 

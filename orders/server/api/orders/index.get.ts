@@ -1,4 +1,4 @@
-import { defineEventHandler, createError } from 'h3'
+import { defineEventHandler, createError } from '#database/http'
 import { getView } from '#database/utils/couchdb'
 import { assertOrdersAdminSession } from '../../utils/auth'
 import { getOrdersDatabaseName } from '../../utils/orders-database'

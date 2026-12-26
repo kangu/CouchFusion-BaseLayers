@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from "#database/http";
 import {
   getDocument,
   getView,
@@ -102,7 +103,7 @@ const publishExpiredInvoiceEvent = (
 /**
  * Starts the hourly pending lightning invoice expiration heartbeat.
  */
-export default defineNitroPlugin(() => {
+export default () => {
   const heartbeatState = getHeartbeatState();
   if (heartbeatState.timer) {
     return;
@@ -149,4 +150,4 @@ export default defineNitroPlugin(() => {
   heartbeatState.timer = setInterval(runHeartbeat, HEARTBEAT_INTERVAL_MS);
   heartbeatState.timer.unref?.();
   void runHeartbeat();
-});
+};

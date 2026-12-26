@@ -1,4 +1,4 @@
-import { defineEventHandler, setResponseHeader } from 'h3'
+import { defineEventHandler, setResponseHeader } from '#database/http'
 import { listContentExperiments, requireContentExperimentsEnabled } from '../../utils/content-experiments'
 import { readExperimentAnalyticsSite } from '../../utils/content-experiment-goals'
 

@@ -1,5 +1,5 @@
 <template>
-    <template v-if="schema.fields?.length">
+    <template v-if="fields?.length">
         <div
             class="node-panel__object"
             :class="{ 'node-panel__object--nested': isNested }"
@@ -833,6 +833,7 @@
 </template>
 
 <script setup lang="ts">
+import type { VisibleWhenRule } from "./composables/useNodeEditorFieldVisibility";
 import { computed, nextTick, ref } from "vue";
 import type { ComponentArrayItemField, ComponentPropSchema } from "~/types/builder";
 import NodeBooleanToggle from "./NodeBooleanToggle.vue";
@@ -861,7 +862,7 @@ type JsonChangeHandler = (
 type FieldKeyHandler = (field: ComponentArrayItemField) => string;
 
 type FilterVisibleFields = <
-    T extends { key: string; visibleWhen?: unknown },
+    T extends { key: string; visibleWhen?: VisibleWhenRule | VisibleWhenRule[] },
 >(
     fields: T[] | undefined,
     context: Record<string, any> | undefined,
@@ -921,8 +922,9 @@ const withSearchContext = (context: Record<string, any>) => ({
 const toPropPathAttr = (segments: Array<string | number>) =>
     segments.map((segment) => String(segment)).join(".");
 
+const fields = computed(() => "fields" in props.schema ? props.schema.fields : undefined);
 const visibleFields = computed(() =>
-    props.filterVisibleFields(props.schema.fields, objectValue.value),
+    props.filterVisibleFields(fields.value, objectValue.value),
 );
 
 const collapsedArrays = ref<Record<string, boolean>>({});
@@ -1165,7 +1167,7 @@ const updateArrayField = (
 
 const buildArrayItem = (field: ComponentArrayItemField) => {
     const item: Record<string, unknown> = {};
-    (field.items || []).forEach((entry) => {
+    (field.type === "jsonarray" ? field.items : []).forEach((entry) => {
         if (entry.type === "number") {
             item[entry.key] = 0;
             return;

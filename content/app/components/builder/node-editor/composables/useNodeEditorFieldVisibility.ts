@@ -1,6 +1,6 @@
 import type { ComputedRef } from "vue";
 
-type VisibleWhenRule = { prop: string; equals: unknown };
+export type VisibleWhenRule = { prop: string; equals: unknown };
 type MatchesSearch = (value: unknown) => boolean;
 
 export const useNodeEditorFieldVisibility = ({

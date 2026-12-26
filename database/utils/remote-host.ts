@@ -17,7 +17,7 @@ const isTailnetIPv4 = (hostname: string): boolean => {
   if (octets.some((octet) => octet > 255)) {
     return false;
   }
-  return octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127;
+  return octets[0] === 100 && octets[1] !== undefined && octets[1] >= 64 && octets[1] <= 127;
 };
 
 /** True for `*.ts.net` MagicDNS names and tailnet IPs. */

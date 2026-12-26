@@ -31,7 +31,7 @@ const groupedProps = computed(() => {
   const groups = new Map<string, Array<{ value: string; c: number; v: number }>>();
   for (const row of props.value) {
     const [, key, value] = String(row.value).split("\u001f");
-    if (!key) continue;
+    if (!key || value === undefined) continue;
     const list = groups.get(key) ?? [];
     list.push({ value, c: row.c ?? 0, v: row.v ?? 0 });
     groups.set(key, list);

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { createAdminWorkspaceTailwindSourcePlugin } from "./vite/tailwind-source";
+import { createAdminWorkspaceTailwindSourcePlugin } from "./vite/tailwind-source.ts";
 
 const adminWorkspaceAppDirectory = fileURLToPath(new URL("./app", import.meta.url));
 

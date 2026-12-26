@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import { normalizePagePath } from '#content/utils/page'
 import type { ContentPageDocument } from '#content/types/content-page'
 import {
@@ -53,7 +53,7 @@ export const sanitiseIncomingDocument = (
     const normalizedPath = normalizePagePath(raw.path ?? existing.path ?? payload.path ?? '/')
     const id = options.documentId ?? raw._id ?? existing._id ?? contentIdFromPath(normalizedPath)
     const layout = raw.layout && typeof raw.layout === 'object' ? ensureLayout(raw.layout) : ensureLayout(existing.layout)
-    const body = raw.body && typeof raw.body === 'object' ? ensureMinimalBody(raw.body) : (existing.body ? ensureMinimalBody(existing.body) : { type: 'minimal', value: [] })
+    const body = raw.body && typeof raw.body === 'object' ? ensureMinimalBody(raw.body) : (existing.body ? ensureMinimalBody(existing.body) : ensureMinimalBody(null))
     const seo = raw.seo && typeof raw.seo === 'object'
         ? {
             title: raw.seo.title ?? existing.seo?.title ?? raw.title ?? existing.title ?? 'Page title',

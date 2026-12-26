@@ -7,6 +7,7 @@ import {
     onMounted,
     reactive,
     ref,
+    shallowRef,
     watch,
     type ComponentPublicInstance,
     type CSSProperties,
@@ -338,21 +339,21 @@ const hasRestoredSaveBarPosition = ref(false);
 let saveBarResizeObserver: ResizeObserver | null = null;
 let saveBarDragPointerId: number | null = null;
 let saveBarDragOffset = { left: 0, top: 0 };
-let saveBarBounceTimer: ReturnType<typeof setTimeout> | null = null;
-let saveBarSnapTimer: ReturnType<typeof setTimeout> | null = null;
+let saveBarBounceTimer: number | null = null;
+let saveBarSnapTimer: number | null = null;
 const isSavePending = ref(false);
 const isSaveConfirmed = ref(false);
 const isDiscardChangesConfirmOpen = ref(false);
-let saveConfirmationTimer: ReturnType<typeof setTimeout> | null = null;
+let saveConfirmationTimer: number | null = null;
 const isDeletePending = ref(false);
 const saveError = ref<string | null>(null);
 const lastSavedAt = ref<string | null>(null);
 const selectedHistoryId = ref<string | null>(null);
-const latestDocument = ref<MinimalContentDocument | null>(null);
+const latestDocument = shallowRef<MinimalContentDocument | null>(null);
 const hasUnsavedChanges = ref(false);
-const savedSourceBody = ref<MinimalContentDocument["body"] | null>(null);
+const savedSourceBody = shallowRef<MinimalContentDocument["body"] | null>(null);
 const lastSavedExperiment = ref<ContentExperiment | null>(null);
-const experimentReview = ref<{
+const experimentReview = shallowRef<{
     reviewBaseBody: MinimalContentDocument["body"];
     baseBody: MinimalContentDocument["body"];
     editedBody: MinimalContentDocument["body"];
@@ -423,7 +424,7 @@ const pendingDocumentChanges = computed<PendingDocumentChange[]>(() => {
                             "createdAt",
                             "updatedAt",
                             "publicationState",
-                        ].includes(rootKey) &&
+                        ].includes(rootKey ?? "") &&
                         savedValues.get(path) !== currentValues.get(path)
                     );
                 },
@@ -538,7 +539,7 @@ type DuplicateNodeEntry = {
 };
 
 const duplicateNodes = ref<DuplicateNodeEntry[]>([]);
-const duplicateSourceDocument = ref<MinimalContentDocument | null>(null);
+const duplicateSourceDocument = shallowRef<MinimalContentDocument | null>(null);
 
 const hasLoadedInitialDocument = ref(false);
 const isHistoryMenuOpen = ref(false);
@@ -592,7 +593,7 @@ const selectedSummary = computed<ContentPageSummary | null>(() => {
     if (!selectedPath.value) {
         return null;
     }
-    return contentStore.getPage(selectedPath.value, activeLocale.value);
+    return contentStore.getPage(selectedPath.value, activeLocale.value) ?? null;
 });
 const canRenameSelectedUrl = computed(
     () =>
@@ -896,7 +897,7 @@ watch(
         }
 
         hasBootstrappedSelection.value = true;
-        openPageForEditing(pages[0].path);
+        openPageForEditing(pages[0]!.path);
     },
     { immediate: true },
 );
@@ -972,7 +973,7 @@ watch(
             !selectedTranslationResultLocale.value ||
             !locales.includes(selectedTranslationResultLocale.value)
         ) {
-            selectedTranslationResultLocale.value = locales[0];
+            selectedTranslationResultLocale.value = locales[0] ?? null;
         }
     },
     { immediate: true },
@@ -2393,7 +2394,7 @@ function parseJsonString(value: string): unknown | null {
 function readPointerValue(container: unknown, segments: string[]): unknown {
     let cursor: any = container;
     for (let index = 0; index < segments.length; index += 1) {
-        const key = resolveContainerSegment(cursor, segments[index]);
+        const key = resolveContainerSegment(cursor, segments[index]!);
         if (Array.isArray(cursor)) {
             if (
                 typeof key !== "number" ||
@@ -2425,7 +2426,7 @@ function writePointerValue(
 
     let cursor: any = container;
     for (let index = 0; index < segments.length - 1; index += 1) {
-        const key = resolveContainerSegment(cursor, segments[index]);
+        const key = resolveContainerSegment(cursor, segments[index]!);
         if (Array.isArray(cursor)) {
             if (
                 typeof key !== "number" ||
@@ -2444,7 +2445,7 @@ function writePointerValue(
         cursor = cursor[key];
     }
 
-    const leafKey = resolveContainerSegment(cursor, segments[segments.length - 1]);
+    const leafKey = resolveContainerSegment(cursor, segments[segments.length - 1]!);
     if (Array.isArray(cursor)) {
         if (
             typeof leafKey !== "number" ||
@@ -2474,7 +2475,7 @@ function resolveEncodedPointerWriteTarget(
     segments: string[],
 ): EncodedPointerWriteTarget | null {
     for (let index = 0; index < segments.length; index += 1) {
-        const segment = segments[index];
+        const segment = segments[index]!;
         if (segment.startsWith(":")) {
             continue;
         }
@@ -2687,7 +2688,7 @@ function handleTranslationDraftInput(
 }
 
 function getTranslationLocalePersistState(
-    entry: LlmTranslationLocaleReportEntry,
+    entry: Pick<LlmTranslationLocaleReportEntry, "locale" | "status">,
 ): {
     label: string;
     className: string;
@@ -3489,7 +3490,7 @@ async function handleDeletePage(): Promise<void> {
         resetTranslationState();
         lastSavedAt.value = null;
         if (remaining.length) {
-            await openPageForEditing(remaining[0].path, true);
+            await openPageForEditing(remaining[0]!.path, true);
         } else {
             selectedTranslationPointers.value = [];
             selectedPath.value = null;

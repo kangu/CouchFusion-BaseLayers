@@ -2,13 +2,19 @@
  * Starts the in-app aggregator unless `analytics_aggregator_enabled` is false. Runs every 60 s; a CouchDB
  * lease keeps multiple instances from writing concurrently.
  */
+import { useRuntimeConfig } from "#database/http";
 import { resolveEngineConfig } from "../engine/config";
 import { releaseLease, runAggregatorTick } from "../engine/aggregator";
 import { flushRawEvents } from "../engine/queue";
 
 const TICK_MS = 60_000;
 
-export default defineNitroPlugin((nitroApp) => {
+// Both Nitro versions pass the app and its hook registry to a plugin.
+interface ServerApp {
+  hooks: { hook(name: "close", handler: () => Promise<void>): void };
+}
+
+export default (nitroApp: ServerApp) => {
   if (import.meta.prerender) return;
   let running = false;
   let stopped = false;
@@ -48,4 +54,4 @@ export default defineNitroPlugin((nitroApp) => {
     const config = await resolveEngineConfig(useRuntimeConfig()).catch(() => null);
     if (config?.loaded) await releaseLease(config).catch(() => undefined);
   });
-});
+};

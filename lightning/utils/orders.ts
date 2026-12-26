@@ -4,7 +4,7 @@
  */
 
 import {putDocument, getSession, getDocument} from '#database/utils/couchdb'
-import {getHeader} from 'h3'
+import {getHeader} from '#database/http'
 import crypto from 'crypto'
 import type {InvoiceResponse} from '../types/lightning'
 import { createInvoicePaymentState } from '../server/utils/payment-state'

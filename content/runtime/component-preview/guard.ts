@@ -4,7 +4,7 @@ import {
   defineEventHandler,
   getQuery,
   getRequestURL,
-} from "h3";
+} from "#database/http";
 
 const PREVIEW_PATH_PREFIX = "/__couchfusion/components/";
 

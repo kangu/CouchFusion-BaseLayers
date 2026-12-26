@@ -1,4 +1,4 @@
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import { getAllDocs, putDocument, type CouchDBDocument } from '#database/utils/couchdb'
 import { normalizePagePath, pageIdFromPath } from '#content/utils/page'
 import { normalizePublicationState, normalizeSeoImage } from '#content/utils/page-documents'

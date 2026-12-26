@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getQuery, setHeader } from "h3";
+import { createError, defineEventHandler, getQuery, setHeader } from "#database/http";
 import { getControlPageDocuments } from "#content/server/utils/control-page-operations";
 import { assertControlToken } from "./token";
 

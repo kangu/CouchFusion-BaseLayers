@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from "#database/http";
 import { getDocument, getView, putDocument, type CouchDBDocument } from "#database/utils/couchdb";
 import { createLightningService } from "../../services/lightning";
 import { applyInvoicePaidFulfillment } from "../utils/order-fulfillment";
@@ -17,7 +18,7 @@ const getState = (): RuntimeState => {
   return globalState[STATE_KEY] ||= { running: false };
 };
 
-export default defineNitroPlugin(async () => {
+export default async () => {
   const runtimeConfig = useRuntimeConfig();
   if (!runtimeConfig.dbLoginPrefix) return;
   const config = await resolveLightningConfig(runtimeConfig);
@@ -74,4 +75,4 @@ export default defineNitroPlugin(async () => {
   state.timer.unref?.();
   console.info("[lightning][nwc] reconciliation started", { intervalMs: interval });
   void reconcile();
-});
+};

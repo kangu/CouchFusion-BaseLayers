@@ -7,7 +7,7 @@
  * The time zone gives a country only; region and city come from headers.
  * No IP lookup and no third party: the zone name is already in the payload.
  */
-import type { H3Event } from "h3";
+import type { H3Event } from "#database/http";
 import { geoFromHeaders, type GeoHeaders, type GeoInfo } from "./net";
 import { TZ_COUNTRY_DATA } from "./tz-country";
 
@@ -21,6 +21,7 @@ const zoneTable = (): Map<string, string> => {
     zones = new Map();
     for (const group of TZ_COUNTRY_DATA.split(";")) {
       const [country, names] = group.split(":");
+      if (!country || !names) continue;
       for (const name of names.split("|")) zones.set(name, country);
     }
   }

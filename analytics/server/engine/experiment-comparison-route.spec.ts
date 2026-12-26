@@ -28,7 +28,7 @@ describe("scenario comparison API", () => {
     expect((await request(ids.slice(0, 2))).combinations).toHaveLength(4);
   });
   it("rejects invalid selections and scopes every run and goal to the authorized site", async () => {
-    for (const runs of [[ids[0]], [ids[0], ids[0]], [...ids, ids[0]]]) {
+    for (const runs of [[ids[0]!], [ids[0]!, ids[0]!], [...ids, ids[0]!]]) {
       await expect(request(runs)).rejects.toMatchObject({ statusCode: 400 });
     }
     await expect(request(ids, "unknown")).rejects.toMatchObject({ statusCode: 400 });

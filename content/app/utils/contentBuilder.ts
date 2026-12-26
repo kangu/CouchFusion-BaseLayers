@@ -10,7 +10,7 @@ import type {
 } from '~/types/builder'
 
 export type MinimalContentNode = [string, Record<string, any>, ...MinimalContentEntry[]]
-export type MinimalContentEntry = MinimalContentNode | string
+export type MinimalContentEntry = MinimalContentNode | [string] | string
 
 export type SpacingPresetId = 'none' | 'tight' | 'cozy' | 'roomy'
 
@@ -33,7 +33,9 @@ export interface PageConfigInput {
   publicationState?: 'published' | 'draft'
 }
 
-export interface MinimalContentDocument {
+export interface MinimalContentDocument extends Record<string, unknown> {
+  createdAt?: string
+  updatedAt?: string
   id: string
   title: string
   layout?: {

@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery, setResponseHeader } from 'h3'
+import { defineEventHandler, getQuery, setResponseHeader } from '#database/http'
 import { requireContentEditorSession } from '../../utils/auth'
 import { getContentExperimentForEditor, listContentExperiments, resolveActiveContentExperiment, requireContentExperimentsEnabled } from '../../utils/content-experiments'
 

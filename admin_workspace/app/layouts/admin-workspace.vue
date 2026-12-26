@@ -8,7 +8,7 @@ const nuxtApp = useNuxtApp();
 const authStore = useAuthStore();
 const { user } = storeToRefs(authStore);
 
-const adminWorkspaceConfig = computed(() => appConfig.adminWorkspace ?? {});
+const adminWorkspaceConfig = computed(() => (appConfig.adminWorkspace ?? {}) as { themeClass?: string; footerText?: string; brandName?: string; siteName?: string });
 const themeClass = computed(() =>
   typeof adminWorkspaceConfig.value.themeClass === "string"
     ? adminWorkspaceConfig.value.themeClass
@@ -165,7 +165,7 @@ const sectionTabs = computed(() => {
 const headerTitleOverride = useAdminWorkspaceHeaderState();
 /** Page-provided title, else the folded section title, else the navigation label. */
 const headerTitle = computed(() => {
-  if (headerTitleOverride.value?.path === route.path && headerTitleOverride.value.title) {
+  if (headerTitleOverride.value && headerTitleOverride.value.path === route.path && headerTitleOverride.value.title) {
     return headerTitleOverride.value.title;
   }
   if (!currentNavigation.value) {
@@ -175,7 +175,7 @@ const headerTitle = computed(() => {
 });
 /** Page-provided parent; when set, the header reads `← Parent / Title`. */
 const headerParent = computed(() => (
-  headerTitleOverride.value?.path === route.path ? headerTitleOverride.value.parent : null
+  headerTitleOverride.value && headerTitleOverride.value.path === route.path ? headerTitleOverride.value.parent : null
 ));
 const brandInitial = computed(() => brandName.value.trim().charAt(0).toUpperCase());
 

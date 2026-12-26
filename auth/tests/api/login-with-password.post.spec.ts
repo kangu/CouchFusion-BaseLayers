@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createServer, type Server } from "node:http";
-import { createApp, toNodeListener } from "h3";
+import type { Server } from "node:http";
+import { listenTestHandler } from "../../../_tests/utils/http";
 
 // One account: "bv" prefix + "maria", password "right".
 const authenticate = vi.fn(async (name: string, password: string) =>
@@ -12,7 +12,7 @@ vi.mock("#database/utils/couchdb", () => ({
   getDocument: async () => ({ _id: "org.couchdb.user:bvmaria", name: "bvmaria", salt: "s" }),
 }));
 
-vi.mock("../utils/session-cookie", () => ({
+vi.mock("../../server/utils/session-cookie", () => ({
   issueSessionCookie: async () => true,
 }));
 
@@ -20,19 +20,15 @@ let server: Server;
 let url = "";
 beforeAll(async () => {
   (globalThis as any).useRuntimeConfig = () => ({ dbLoginPrefix: "bv" });
-  const handler = (await import("./login-with-password.post")).default;
-  const app = createApp();
-  app.use(handler);
-  server = createServer(toNodeListener(app));
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const handler = (await import("../../server/api/login-with-password.post")).default;
+  ({ server, url } = await listenTestHandler(handler));
 });
 afterAll(() => {
   server.close();
   delete (globalThis as any).useRuntimeConfig;
 });
 beforeEach(async () => {
-  (await import("../utils/login-limits")).resetLoginLimits();
+  (await import("../../server/utils/login-limits")).resetLoginLimits();
   authenticate.mockClear();
 });
 

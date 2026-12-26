@@ -1,16 +1,16 @@
-import {defineEventHandler, readBody, createError} from "h3"
+import { createError, defineEventHandler, readBody, setHeader, useRuntimeConfig } from "#database/http"
 import { getDocument, authenticate } from '#database/utils/couchdb';
 import { issueSessionCookie } from '../utils/session-cookie';
 import { clientAddress, passwordFailuresByAddress, passwordFailuresByUser } from '../utils/login-limits';
 
 // Helper function so not to import anything external
-function isValidEmail (email) {
+function isValidEmail (email: unknown) {
     // simple RFC 5322-ish check — good enough for most APIs
     return typeof email === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
 }
 
 export default defineEventHandler(async (event) => {
-    const body = await readBody(event)
+    const body = await readBody<{ username?: string; password?: string }>(event)
 
     if (!body || typeof body.username !== 'string') {
         throw createError({
@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
     // CouchDB's own cookie lasts only its 600 s timeout; issue the layer's long-lived one.
     // A server admin may have no _users document; the helper then uses the admin salt.
     const userDoc = result.name
-        ? await getDocument('_users', `org.couchdb.user:${result.name}`).catch(() => null)
+        ? await getDocument<{ _id: string; name: string; salt?: string }>('_users', `org.couchdb.user:${result.name}`).catch(() => null)
         : null
     const issued = await issueSessionCookie(event, userDoc ?? (result.name ? { name: result.name } : null), config)
     if (!issued && result.setCookie) {

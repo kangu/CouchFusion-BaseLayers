@@ -1,4 +1,4 @@
-import { defineEventHandler, setHeader } from "h3";
+import { defineEventHandler, setHeader } from "#database/http";
 import { listControlPages } from "#content/server/utils/control-page-operations";
 import { assertControlToken } from "./token";
 

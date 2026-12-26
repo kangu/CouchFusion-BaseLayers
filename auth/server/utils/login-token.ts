@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from "#database/http";
 import { randomInt } from "node:crypto";
 import { putDocument } from "#database/utils/couchdb";
 

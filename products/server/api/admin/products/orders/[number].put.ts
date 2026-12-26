@@ -1,6 +1,6 @@
 // PUT /api/admin/products/orders/:number — save the order (status, customer, lines, note).
 // Stock moves with the change; the body carries the loaded `_rev`. Admins only.
-import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
+import { createError, defineEventHandler, getRouterParam, readBody } from "#database/http";
 import { requireProductsAdmin } from "../../../../utils/products-db";
 import { getOrderDocument, saveOrderFromBody } from "../../../../utils/products-orders";
 

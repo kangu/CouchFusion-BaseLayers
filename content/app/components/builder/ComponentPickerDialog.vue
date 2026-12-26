@@ -820,7 +820,7 @@ const deleteSelectedDraftCategory = () => {
             .map(([componentId, categoryIds]) => [
                 componentId,
                 categoryIds.filter((categoryId) => categoryId !== category.id),
-            ])
+            ] as const)
             .filter(([, categoryIds]) => categoryIds.length > 0),
     );
     selectedManageCategoryId.value = draftCategories.value[0]?.id ?? "";
@@ -952,7 +952,7 @@ const getDefaultProps = (def: ComponentDefinition) => {
                     break;
                 case "select":
                     if (prop.options && prop.options.length > 0) {
-                        defaults[prop.key] = prop.options[0].value;
+                        defaults[prop.key] = prop.options[0]!.value;
                     }
                     break;
                 case "jsonarray":
@@ -1011,9 +1011,6 @@ const interpolatePreviewScale = (
     maxScale: number
 ): number => {
     const clampedColumns = clampThumbnailColumns(columns);
-    if (THUMBNAIL_COLUMNS_MAX === THUMBNAIL_COLUMNS_MIN) {
-        return minScale;
-    }
     const normalized =
         (clampedColumns - THUMBNAIL_COLUMNS_MIN) /
         (THUMBNAIL_COLUMNS_MAX - THUMBNAIL_COLUMNS_MIN);
@@ -1182,7 +1179,7 @@ watch(
         if (tabs.some((tab) => tab.id === selectedCategory.value)) {
             return;
         }
-        selectedCategory.value = tabs[0].id;
+        selectedCategory.value = tabs[0]!.id;
     },
     { immediate: true },
 );

@@ -20,8 +20,8 @@ const exposure = (ts: number, assignment: ExperimentAssignment) =>
 describe("content experiment attribution", () => {
   it("keeps a passive exposure from counting as an engaged visit", () => {
     const rows = [hit(start, a, { t: "pv" }), exposure(start + 1, a)];
-    expect(isBounce(buildVisits(rows)[0])).toBe(true);
-    expect(isBounce(buildVisits([...rows, hit(start + 2, a, { n: "cta-click" })])[0])).toBe(false);
+    expect(isBounce(buildVisits(rows)[0]!)).toBe(true);
+    expect(isBounce(buildVisits([...rows, hit(start + 2, a, { n: "cta-click" })])[0]!)).toBe(false);
   });
 
   it("counts signed browsers once across duplicate exposures, visits, midnight and delayed delivery", () => {
@@ -43,7 +43,7 @@ describe("content experiment attribution", () => {
       { arm: "A", exposed: 1, converted: 1 }, { arm: "B", exposed: 1, converted: 0 },
     ]);
     expect(result.events).toHaveLength(1);
-    expect(result.events[0].n).toBe(EXPOSURE_EVENT);
+    expect(result.events[0]!.n).toBe(EXPOSURE_EVENT);
   });
 
   it("keeps zero-traffic arms and applies date, dimension and path-goal filters", () => {
@@ -82,7 +82,7 @@ describe("combined experiment results", () => {
     }
     // A browser sharing the same visitor hash and carrying every cookie saw only the first test.
     const partial = ids.map((id, i) => ({ ...a, id, unit: "partial-" + i }));
-    rows.push(hit(start + 2, a, { n: EXPOSURE_EVENT, d: { experimentId: ids[0], variant: "A" }, experiments: partial }));
+    rows.push(hit(start + 2, a, { n: EXPOSURE_EVENT, d: { experimentId: ids[0]!, variant: "A" }, experiments: partial }));
     rows.push(hit(start + 9, a, { n: "signup", experiments: partial }));
     const { combinations } = compareExperimentCohorts(rows.reverse(), ids, start, start + 8 * day, [], goal);
     expect(combinations).toHaveLength(2 ** count);

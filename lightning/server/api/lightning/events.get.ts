@@ -1,10 +1,12 @@
 import {
   createError,
+  createEventStream,
   defineEventHandler,
   getCookie,
   getQuery,
   setHeaders,
-} from "h3";
+  useRuntimeConfig,
+} from "#database/http";
 import {
   getDocument,
   getSession,
@@ -21,15 +23,6 @@ const firstQueryValue = (value: unknown): string => {
   }
 
   return typeof value === "string" ? value.trim() : "";
-};
-
-const sendSseEvent = (
-  event: any,
-  name: string,
-  payload: Record<string, unknown>,
-): void => {
-  event.node.res.write(`event: ${name}\n`);
-  event.node.res.write(`data: ${JSON.stringify(payload)}\n\n`);
 };
 
 const getOrdersDatabase = (): string => {
@@ -145,34 +138,24 @@ export default defineEventHandler(async (event) => {
     "X-Accel-Buffering": "no",
   });
 
+  const stream = createEventStream(event);
+  const send = (event: string, payload: unknown) => {
+    void stream.push({ event, data: JSON.stringify(payload) }).catch(() => stream.close());
+  };
   const unsubscribe = paymentEventBus.subscribe(
     scope,
-    (paymentEvent: PaymentEvent) => {
-      sendSseEvent(event, "payment", paymentEvent as unknown as Record<string, unknown>);
-    },
+    (paymentEvent: PaymentEvent) => send("payment", paymentEvent),
     { replay: true },
   );
-
-  sendSseEvent(event, "ready", {
+  send("ready", {
     ok: true,
     invoiceId: scope.invoiceId || null,
     orderId: scope.orderId || null,
   });
-
-  const heartbeat = setInterval(() => {
-    try {
-      event.node.res.write(": heartbeat\n\n");
-    } catch {
-      clearInterval(heartbeat);
-      unsubscribe();
-    }
-  }, HEARTBEAT_INTERVAL_MS);
-
-  const cleanup = () => {
+  const heartbeat = setInterval(() => send("ping", {}), HEARTBEAT_INTERVAL_MS);
+  stream.onClosed(() => {
     clearInterval(heartbeat);
     unsubscribe();
-  };
-
-  event.node.req.on("close", cleanup);
-  event.node.req.on("aborted", cleanup);
+  });
+  return stream.send();
 });

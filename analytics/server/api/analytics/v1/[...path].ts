@@ -1,5 +1,5 @@
 // Public REST API (Bearer API key). Read-only, for the app's single website.
-import { createError, defineEventHandler, getRouterParam } from "h3";
+import { useRuntimeConfig, createError, defineEventHandler, getRouterParam } from "#database/http";
 import { resolveEngineConfig, type EngineConfig } from "../../../engine/config";
 import { bearerToken, verifyApiKey, type ApiKeyDoc } from "../../../engine/platform";
 import { getMetrics, getOverview, getRealtime } from "../../../engine/query";
@@ -24,7 +24,7 @@ const routes: Route<V1Context>[] = [
     handler: ({ site }) => ({ site: { id: site.id, name: site.name, domains: site.domains, timezone: site.timezone } }),
   },
   { method: "GET", path: "stats", handler: (ctx) => getOverview(ctx.config, ctx.site, ctx.query) },
-  { method: "GET", path: "metrics/:dim", handler: (ctx) => getMetrics(ctx.config, ctx.site, ctx.params.dim, ctx.query) },
+  { method: "GET", path: "metrics/:dim", handler: (ctx) => getMetrics(ctx.config, ctx.site, ctx.params.dim!, ctx.query) },
   { method: "GET", path: "realtime", handler: (ctx) => getRealtime(ctx.config, ctx.site) },
   {
     method: "GET",

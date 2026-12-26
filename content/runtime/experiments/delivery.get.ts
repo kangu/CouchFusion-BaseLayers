@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery, getRequestHeader, getRequestProtocol, setCookie, setResponseHeader } from 'h3'
+import { useRuntimeConfig, defineEventHandler, getQuery, getRequestHeader, getRequestProtocol, setCookie, setResponseHeader } from '#database/http'
 import { resolveExperimentDelivery } from '#content/server/utils/content-experiments'
 import { getEffectiveContentI18nConfig } from '#content/server/utils/content-i18n-settings'
 import { resolveContentLocalePath } from '#content/utils/i18n'

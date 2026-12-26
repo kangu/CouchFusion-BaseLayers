@@ -1,10 +1,10 @@
-import { createError, type H3Event } from 'h3'
+import { fetchInternal, createError, type H3Event } from '#database/http'
 import type { ContentExperimentGoal } from '#content/types/content-experiment'
 
 /** Use the installed site's authenticated read endpoint without a hard dependency on the analytics layer. */
 export async function readExperimentAnalyticsSite(event: H3Event) {
-    const response = await event.$fetch<{ site?: { id?: string; goals?: ContentExperimentGoal[] } }>(
-        '/api/analytics/admin/site',
+    const response = await fetchInternal<{ site?: { id?: string; goals?: ContentExperimentGoal[] } }>(
+        event, '/api/analytics/admin/site',
     )
     if (typeof response?.site?.id !== 'string' || !Array.isArray(response.site.goals)) {
         throw createError({ statusCode: 404, statusMessage: 'Analytics site unavailable' })

@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getHeader } from "h3";
+import { createError, defineEventHandler, getHeader, useRuntimeConfig } from "#database/http";
 import { recreateConferencesForNextYear } from "../../utils/conference-next-year-recreation";
 
 export default defineEventHandler(async (event) => {

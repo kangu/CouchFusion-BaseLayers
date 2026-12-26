@@ -1,7 +1,7 @@
 import type { CouchDBDocument } from '#database/utils/couchdb'
 import { getDocument, putDocument } from '#database/utils/couchdb'
 import { readCouchConfigValue } from '#database/utils/couch-config'
-import { createError } from 'h3'
+import { createError } from '#database/http'
 import { getContentDatabaseName } from './database'
 
 const LLM_TRANSLATIONS_DOC_ID = 'llm-translations'

@@ -1,6 +1,6 @@
 import { CoreConfigurationError } from '../config-schema'
 import options from '#core-options'
-import { createError } from 'h3'
+import { createError } from '#core/server/http'
 import { loadSettings } from './config-resolver'
 import type { ResolvedCouchDBSettings } from '../shared/types'
 let snapshot: Promise<ResolvedCouchDBSettings> | undefined

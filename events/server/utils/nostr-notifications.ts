@@ -1,4 +1,4 @@
-import { createError } from "h3";
+import { createError } from "#database/http";
 import { getView } from "#database/utils/couchdb";
 import { finalizeEvent, getPublicKey, nip04, nip17, nip19, SimplePool } from "nostr-tools";
 import { getNostrConfigValues } from "#auth/server/utils/nostr-config";

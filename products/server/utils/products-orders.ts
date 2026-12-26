@@ -1,6 +1,6 @@
 // Orders storage and the stock bookkeeping that goes with them. Orders live in the products
 // database next to the products they sell: `order:<number>` documents.
-import { createError } from "h3";
+import { createError, useRuntimeConfig } from "#database/http";
 import { getAllDocs, getDocument, putDocument } from "#database/utils/couchdb";
 import { type ProductDocument } from "../../utils/product";
 import {
