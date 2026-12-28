@@ -26,6 +26,8 @@ async function initializeAuthLayer(): Promise<void> {
 
         const loginDatabaseName = `${dbLoginPrefix}-logins`;
         await initializeDatabase(loginDatabaseName, []);
+        const loginLimitsDatabaseName = `${dbLoginPrefix}-login-limits`;
+        await initializeDatabase(loginLimitsDatabaseName, []);
 
         // Session cookies, Nostr and proof-of-work challenges use CouchDB's own secret.
         if (!(await resolveCookieSecret())) {

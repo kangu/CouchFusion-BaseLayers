@@ -381,6 +381,36 @@ export async function getDocument<T extends CouchDBDocument = CouchDBDocument>(
   }
 }
 
+/**
+ * Get a document, distinguishing a missing document from a failed request.
+ * Returns null only for HTTP 404; network and server failures throw.
+ */
+export async function getDocumentStrict<
+  T extends CouchDBDocument = CouchDBDocument,
+>(
+  databaseName: string,
+  documentId: string,
+  config?: CouchDBConfig,
+): Promise<T | null> {
+  const { baseUrl } = getCouchDBConfig(config);
+  const response = await couchDBRequest(
+    `${baseUrl}/${databaseName}/${encodeURIComponent(documentId)}`,
+    {},
+    config,
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+  if (response.ok) {
+    return (await response.json()) as T;
+  }
+  const error = (await response.json().catch(() => null)) as CouchDBError | null;
+  throw new Error(
+    `CouchDB document fetch error: ${error?.error ?? response.status} - ${error?.reason ?? "unknown reason"}`,
+  );
+}
+
 const normalizeLocalDocumentName = (documentId: string): string =>
   documentId.startsWith("_local/") ? documentId.slice("_local/".length) : documentId;
 
@@ -707,6 +737,70 @@ export async function putDocument<T extends CouchDBDocument>(
   }
 
   return (await response.json()) as CouchDBResponse;
+}
+
+export interface AtomicDocumentUpdateOptions {
+  /** Maximum read-modify-write attempts before giving up on write conflicts. */
+  maxAttempts?: number;
+  /** Optional pause between conflict retries, in milliseconds. */
+  retryDelayMs?: number;
+}
+
+/**
+ * Read-modify-write a document using CouchDB's revision check as an atomic
+ * compare-and-swap. `mutate` receives the latest document (or null when it
+ * does not exist) and returns the document to write, or null to skip the
+ * write. HTTP 409 conflicts re-read and run `mutate` again.
+ */
+export async function updateDocumentAtomically<T extends CouchDBDocument>(
+  databaseName: string,
+  documentId: string,
+  mutate: (current: T | null) => T | null | Promise<T | null>,
+  options: AtomicDocumentUpdateOptions = {},
+  config?: CouchDBConfig,
+): Promise<T | null> {
+  const { baseUrl } = getCouchDBConfig(config);
+  const url = `${baseUrl}/${databaseName}/${encodeURIComponent(documentId)}`;
+  const maxAttempts = Math.max(1, Math.floor(options.maxAttempts ?? 8));
+  const retryDelayMs = Math.max(0, options.retryDelayMs ?? 0);
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const current = await getDocumentStrict<T>(databaseName, documentId, config);
+    const next = await mutate(current);
+    if (!next) return null;
+
+    const document = {
+      ...next,
+      _id: documentId,
+      ...(current?._rev ? { _rev: current._rev } : {}),
+    } as T;
+    if (!current) delete (document as CouchDBDocument)._rev;
+
+    const response = await couchDBRequest(
+      url,
+      {
+        method: "PUT",
+        body: JSON.stringify(document),
+      },
+      config,
+    );
+    if (response.ok) {
+      const result = (await response.json().catch(() => null)) as CouchDBResponse | null;
+      return result?.rev ? { ...document, _rev: result.rev } : document;
+    }
+    if (response.status === 409) {
+      if (retryDelayMs && attempt + 1 < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+      }
+      continue;
+    }
+    const error = (await response.json().catch(() => null)) as CouchDBError | null;
+    throw new Error(
+      `CouchDB atomic update error: ${error?.error ?? response.status} - ${error?.reason ?? "unknown reason"}`,
+    );
+  }
+
+  throw new Error("CouchDB atomic update conflict: too many attempts");
 }
 
 /**

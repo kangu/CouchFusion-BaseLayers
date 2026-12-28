@@ -37,6 +37,10 @@ export default defineNuxtConfig({
     cloudflareAccessIssuer: "",
     cloudflareAccessAudience: "",
     cloudflareAccessUsers: "",
+    // Comma-separated IPs/CIDRs whose X-Real-IP header is trusted for login
+    // limits and audit logs. Unset uses loopback/private proxy ranges; `none`
+    // ignores X-Real-IP entirely.
+    authTrustedProxies: process.env.NUXT_AUTH_TRUSTED_PROXIES || "",
     couchUrl: process.env.COUCHDB_URL || "http://localhost:5984",
     couchAdminAuth: process.env.COUCHDB_ADMIN_AUTH,
     // No cookie secret here: session cookies, Nostr and proof-of-work challenges use

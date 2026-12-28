@@ -1,7 +1,15 @@
 import { createError, defineEventHandler, readBody, setHeader, useRuntimeConfig } from "#database/http"
 import { getDocument, authenticate } from '#database/utils/couchdb';
 import { issueSessionCookie } from '../utils/session-cookie';
-import { clientAddress, passwordFailuresByAddress, passwordFailuresByUser } from '../utils/login-limits';
+import {
+    clientAddress,
+    logLoginAudit,
+    logLoginLimitStoreError,
+    passwordFailuresByAddress,
+    passwordFailuresByUser,
+    throwLoginRateLimited,
+    throwLoginStoreUnavailable,
+} from '../utils/login-limits';
 
 // Helper function so not to import anything external
 function isValidEmail (email: unknown) {
@@ -40,11 +48,16 @@ export default defineEventHandler(async (event) => {
     const userKey = dbLoginPrefix && lowered.startsWith(dbLoginPrefix.toLowerCase())
         ? lowered.slice(dbLoginPrefix.length)
         : lowered
-    if (passwordFailuresByAddress.blocked(address) || passwordFailuresByUser.blocked(userKey)) {
-        throw createError({
-            statusCode: 429,
-            statusMessage: 'Too many attempts. Try again later.',
-        })
+    const auditBase = { route: 'login-with-password' as const, address, subject: userKey };
+    let blocked = false;
+    try {
+        blocked = await passwordFailuresByAddress.blocked(address);
+        if (!blocked) blocked = await passwordFailuresByUser.blocked(userKey);
+    } catch (error) {
+        throwLoginStoreUnavailable(auditBase, 'password-blocked-check', error);
+    }
+    if (blocked) {
+        throwLoginRateLimited(event, auditBase);
     }
 
     let result = await authenticate(fullUsername, body.password).catch(() => null)
@@ -61,14 +74,23 @@ export default defineEventHandler(async (event) => {
     }
 
     if (!result?.ok) {
-        passwordFailuresByAddress.fail(address)
-        passwordFailuresByUser.fail(userKey)
+        try {
+            await passwordFailuresByAddress.fail(address)
+            await passwordFailuresByUser.fail(userKey)
+        } catch (error) {
+            throwLoginStoreUnavailable(auditBase, 'password-failure-record', error);
+        }
+        logLoginAudit({ ...auditBase, outcome: 'invalid-credentials', status: 401, reason: 'invalid-credentials' });
         throw createError({
             statusCode: 401,
             statusMessage: 'Invalid username or password',
         })
     }
-    passwordFailuresByUser.reset(userKey)
+    try {
+        await passwordFailuresByUser.reset(userKey)
+    } catch (error) {
+        logLoginLimitStoreError('password-success-reset', error);
+    }
 
     // CouchDB's own cookie lasts only its 600 s timeout; issue the layer's long-lived one.
     // A server admin may have no _users document; the helper then uses the admin salt.

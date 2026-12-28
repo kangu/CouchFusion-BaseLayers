@@ -3,6 +3,10 @@ import type { Server } from "node:http";
 import { listenTestHandler } from "../../../_tests/utils/http";
 
 const tokens = new Map<string, any>();
+const limitState = vi.hoisted(() => ({
+  docs: new Map<string, any>(),
+  fail: false,
+}));
 const user = {
   _id: "org.couchdb.user:maria",
   _rev: "3-u",
@@ -29,13 +33,50 @@ vi.mock("#database/utils/couchdb", () => ({
   getView: async (_db: string, _ddoc: string, _view: string, { key }: { key: string }) => ({
     rows: user.email.toLowerCase() === key ? [{ id: user._id, key, value: user }] : [],
   }),
-  // _all_docs over an id range, as used to cancel an email's pending codes.
-  getAllDocs: async (_db: string, { startkey, endkey }: { startkey: string; endkey: string }) => ({
-    rows: [...tokens.values()]
-      .filter((doc) => doc._id >= startkey && doc._id <= endkey)
-      .sort((a, b) => (a._id < b._id ? -1 : 1))
-      .map((doc) => ({ id: doc._id, key: doc._id, value: { rev: doc._rev }, doc })),
-  }),
+  // _all_docs over an id range for pending codes, or prefix listing for limit docs.
+  getAllDocs: async (db: string, { startkey, endkey, include_docs }: { startkey?: string; endkey?: string; include_docs?: boolean }) => {
+    if (db.endsWith("-login-limits")) {
+      const prefix = `${db}/`;
+      return {
+        rows: [...limitState.docs.entries()]
+          .filter(([key]) => key.startsWith(prefix))
+          .map(([, doc]) => ({ id: doc._id, key: doc._id, ...(include_docs ? { doc: { ...doc } } : {}) })),
+      };
+    }
+    return {
+      rows: [...tokens.values()]
+        .filter((doc) => doc._id >= startkey! && doc._id <= endkey!)
+        .sort((a, b) => (a._id < b._id ? -1 : 1))
+        .map((doc) => ({ id: doc._id, key: doc._id, value: { rev: doc._rev }, doc })),
+    };
+  },
+  getDocumentStrict: async (db: string, id: string) => {
+    if (limitState.fail) throw new Error("CouchDB unavailable");
+    const doc = limitState.docs.get(`${db}/${id}`);
+    return doc ? { ...doc } : null;
+  },
+  updateDocumentAtomically: async (
+    db: string,
+    id: string,
+    mutate: (current: any | null) => any | null | Promise<any | null>,
+  ) => {
+    if (limitState.fail) throw new Error("CouchDB unavailable");
+    const key = `${db}/${id}`;
+    const current = limitState.docs.get(key) ?? null;
+    const next = await mutate(current ? { ...current } : null);
+    if (!next) return null;
+    const revision = (Number(String(current?._rev ?? "0").split("-")[0]) || 0) + 1;
+    const saved = { ...next, _id: id, _rev: `${revision}-test` };
+    limitState.docs.set(key, saved);
+    return { ...saved };
+  },
+  deleteDocument: async (db: string, id: string, rev: string) => {
+    const key = `${db}/${id}`;
+    const doc = limitState.docs.get(key);
+    if (!doc || doc._rev !== rev) throw new Error("CouchDB delete error: conflict");
+    limitState.docs.delete(key);
+    return { ok: true };
+  },
   getSession: async () => ({ ok: true, userCtx: { name: "maria", roles: [] } }),
   generateAuthSessionCookie: (name: string) =>
     `AuthSession=${Buffer.from(`${name}:stamp:sig`).toString("base64")}; Version=1; Path=/; HttpOnly`,
@@ -62,7 +103,8 @@ afterAll(() => {
   delete (globalThis as any).useRuntimeConfig;
 });
 beforeEach(async () => {
-  (await import("../../server/utils/login-limits")).resetLoginLimits();
+  limitState.fail = false;
+  await (await import("../../server/utils/login-limits")).resetLoginLimits();
   tokens.clear();
   tokens.set("maria@example.com--ABCDEF", {
     _id: "maria@example.com--ABCDEF",
@@ -93,6 +135,11 @@ const pendingCode = (email: string, code: string) => {
   });
 };
 
+const auditLines = (spy: { mock: { calls: unknown[][] } }): string[] =>
+  spy.mock.calls
+    .map(([line]) => (typeof line === "string" ? line : ""))
+    .filter((line) => line.startsWith("[auth:login-audit]"));
+
 describe("POST /api/login-verify: wrong-code limits", () => {
   it("allows four wrong codes, and a right one then resets the count", async () => {
     for (const code of ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD"]) {
@@ -112,7 +159,9 @@ describe("POST /api/login-verify: wrong-code limits", () => {
     pendingCode("other@example.com", "OTHERS");
     const statuses = [];
     for (const code of ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE"]) {
-      statuses.push((await verify("maria@example.com", code)).status);
+      const response = await verify("maria@example.com", code);
+      statuses.push(response.status);
+      if (code === "EEEEEE") expect(response.headers.get("retry-after")).toBe("900");
     }
     expect(statuses).toEqual([404, 404, 404, 404, 429]);
     expect(tokens.get("maria@example.com--ABCDEF")).toMatchObject({ used: true, cancelled: "too-many-wrong-codes" });
@@ -144,10 +193,35 @@ describe("POST /api/login-verify: wrong-code limits", () => {
     }
     const blocked = await verify("maria@example.com", "ABCDEF", "198.51.100.7");
     expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).toBe("900");
     expect(blocked.headers.get("set-cookie")).toBeNull();
     expect(tokens.get("maria@example.com--ABCDEF").used).toBe(false);
     // Another address is unaffected.
     expect((await verify("maria@example.com", "ABCDEF", "203.0.113.99")).status).toBe(200);
+  });
+
+  it("emits structured audit lines for invalid, rate-limited and store-error attempts", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await verify("maria@example.com", "AAAAAA")).status).toBe(404);
+      for (const code of ["BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE"]) {
+        await verify("maria@example.com", code);
+      }
+      limitState.fail = true;
+      expect((await verify("maria@example.com", "ABCDEF")).status).toBe(503);
+
+      const lines = auditLines(warn);
+      expect(lines.some((line) => line.includes('"outcome":"invalid-login"') && line.includes('"status":404'))).toBe(true);
+      expect(lines.some((line) => line.includes('"outcome":"rate-limited"') && line.includes('"status":429'))).toBe(true);
+      expect(lines.some((line) => line.includes('"outcome":"store-error"') && line.includes('"status":503'))).toBe(true);
+      // Submitted codes are never written to the audit log.
+      expect(lines.join("\n")).not.toContain("AAAAAA");
+    } finally {
+      limitState.fail = false;
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 });
 
