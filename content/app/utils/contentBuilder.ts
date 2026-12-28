@@ -8,6 +8,7 @@ import type {
   BuilderTree,
   ComponentDefinition
 } from '~/types/builder'
+import type { ContentPagePublicationState } from '#content/types/content-page'
 
 export type MinimalContentNode = [string, Record<string, any>, ...MinimalContentEntry[]]
 export type MinimalContentEntry = MinimalContentNode | [string] | string
@@ -30,7 +31,7 @@ export interface PageConfigInput {
   extension: string
   meta?: Record<string, any>
   /** Publication state retained while editing an existing page. */
-  publicationState?: 'published' | 'draft'
+  publicationState?: ContentPagePublicationState
 }
 
 export interface MinimalContentDocument extends Record<string, unknown> {
@@ -48,7 +49,7 @@ export interface MinimalContentDocument extends Record<string, unknown> {
   extension: string
   meta: Record<string, any>
   navigation: boolean
-  publicationState?: 'published' | 'draft'
+  publicationState?: ContentPagePublicationState
   path: string
   seo: {
     title: string

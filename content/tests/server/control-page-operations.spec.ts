@@ -345,7 +345,7 @@ describe("check problems", () => {
       [1, "page.update needs at least one of title, seo, body, layout"],
       [2, 'Unknown locale "de" (locales: en, ro)'],
       [3, 'path /ro/about includes the locale prefix "ro"; use the base path /about'],
-      [4, 'state must be "published" or "draft"'],
+      [4, 'state must be "published", "draft" or "internal"'],
       [5, "Invalid tag at value[0]"],
     ]);
   });
@@ -464,7 +464,7 @@ describe("check problems", () => {
       [4, "page.create needs a title"],
       [4, "page.create needs a body"],
       [5, 'Unknown field "state" for page.create'],
-      [5, 'publicationState must be "published" or "draft"'],
+      [5, 'publicationState must be "published", "draft" or "internal"'],
       [6, "Body is larger than 1 MB"],
       [7, "layout is too large"],
       [8, "Page /gone already exists"],
@@ -476,6 +476,16 @@ describe("check problems", () => {
       { op: "page.create", path: "/new", title: "New", body: body(["HeroBanner", {}], ["retired-widget", {}], ["div", {}, ["SiteFooter", {}]]) },
     ]);
     expect(result.problems).toEqual([{ index: 0, message: "Unknown component retired-widget in body" }]);
+  });
+
+  it("accepts internal building blocks on creation and publication changes", async () => {
+    const result = await check([
+      { op: "page.create", path: "/section", title: "Section", body: body(), publicationState: "internal" },
+      { op: "page.publication", path: "/draft", state: "internal" },
+    ]);
+    expect(result.problems).toEqual([]);
+    expect(result.preview[0].changes).toContainEqual({ field: "publicationState", before: null, after: "internal" });
+    expect(result.preview[1].changes).toContainEqual({ field: "publicationState", before: "draft", after: "internal" });
   });
 
   it("tracks created pages in the simulated state", async () => {

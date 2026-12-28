@@ -23,6 +23,7 @@ import type {
     Renderable,
 } from "./types";
 import { HTML_TAGS } from "./utils/htmlTags";
+import { sanitizeHrefProps } from "#content/utils/safe-href";
 import {
     CONTENT_NODE_I18N_KEY,
     mergeLocalizedValue,
@@ -472,13 +473,16 @@ function renderNode(
         const globalDefaults = globalEntry
             ? resolveGlobalDefaultsForLocale(globalEntry, ctx.locale)
             : {};
-        const props = globalEntry
+        const mergedProps = globalEntry
             ? mergeGlobalAndLocalProps(
                   rawTag,
                   globalDefaults,
                   localProps,
               )
             : localProps;
+        // Runs after bound JSON parsing and locale merging, so every URL prop
+        // that reaches a component or HTML element has passed safeHref().
+        const props = sanitizeHrefProps(mergedProps);
         const isTemplate =
             typeof rawTag === "string" && rawTag.toLowerCase() === "template";
 

@@ -5,6 +5,13 @@
  * Remote servers must use https://. The one exception is a Tailscale address
  * (MagicDNS `*.ts.net` name or a 100.64.0.0/10 tailnet IP): that traffic is
  * already encrypted end to end by WireGuard, so plain http:// is allowed there.
+ *
+ * On the server, the address must also appear in the admin-configured
+ * `runtimeConfig.datasync.allowedHosts` allowlist (env
+ * `NUXT_DATASYNC_ALLOWED_HOSTS`, comma or whitespace separated). An entry is a
+ * hostname or IP with an optional port (`db.example.com:5984`); an entry
+ * without a port permits any port on that host. The allowlist is empty by
+ * default, so remote sync is disabled until an admin opts in.
  */
 
 /** True for IPv4 addresses in the Tailscale CGNAT range 100.64.0.0/10. */
@@ -25,6 +32,9 @@ export const isTailscaleHost = (hostname: string): boolean => {
   const name = hostname.toLowerCase().replace(/\.$/, "");
   return name.endsWith(".ts.net") || isTailnetIPv4(name);
 };
+
+const normalizeHostname = (value: string): string =>
+  value.trim().toLowerCase().replace(/\.$/, "");
 
 /**
  * Returns the cleaned address (no trailing slash) or "" when it is not allowed.
@@ -47,12 +57,16 @@ export const normalizeRemoteHost = (value: string): string => {
     return "";
   }
 
+  if (url.username || url.password || url.search || url.hash || !/^\/+$/.test(url.pathname)) {
+    return "";
+  }
+
   if (url.protocol === "https:") {
-    return withScheme.replace(/\/+$/, "");
+    return url.origin;
   }
 
   if (url.protocol === "http:" && isTailscaleHost(url.hostname)) {
-    return withScheme.replace(/\/+$/, "");
+    return url.origin;
   }
 
   return "";
@@ -60,3 +74,92 @@ export const normalizeRemoteHost = (value: string): string => {
 
 export const REMOTE_HOST_ERROR =
   "Remote host must use https:// (http:// is only allowed for Tailscale addresses).";
+
+export const REMOTE_HOST_ALLOWLIST_ERROR =
+  "Remote host is not in the configured datasync allowlist (NUXT_DATASYNC_ALLOWED_HOSTS).";
+
+export interface AllowedRemoteHost {
+  hostname: string;
+  /** Empty means any port on this host is allowed. */
+  port: string;
+}
+
+const splitAllowlistEntries = (value: unknown): string[] => {
+  const raw = Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : typeof value === "string"
+      ? [value]
+      : [];
+  return raw.flatMap((entry) => entry.split(/[\s,]+/)).map((entry) => entry.trim()).filter(Boolean);
+};
+
+/** Parses the runtime-config allowlist; malformed entries are ignored (fail closed). */
+export const parseAllowedRemoteHosts = (value: unknown): AllowedRemoteHost[] => {
+  const allowed: AllowedRemoteHost[] = [];
+  for (const entry of splitAllowlistEntries(value)) {
+    const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(entry);
+    if (scheme && !/^https?$/i.test(scheme[1]!)) {
+      continue;
+    }
+    const hostPart = scheme ? entry.slice(scheme[0].length) : entry;
+    let url: URL;
+    try {
+      // Parse with a neutral scheme so an explicit :443 is preserved as a port.
+      url = new URL(`http://${hostPart}`);
+    } catch {
+      continue;
+    }
+    if (
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !/^\/+$/.test(url.pathname) ||
+      !url.hostname
+    ) {
+      continue;
+    }
+    const hostname = normalizeHostname(url.hostname);
+    const port = url.port;
+    if (!hostname) {
+      continue;
+    }
+    allowed.push({ hostname, port });
+  }
+  return allowed;
+};
+
+/** True when a normalized remote host matches the configured allowlist. */
+export const isRemoteHostAllowed = (normalizedHost: string, allowedHosts: unknown): boolean => {
+  const allowed = parseAllowedRemoteHosts(allowedHosts);
+  if (!allowed.length) {
+    return false;
+  }
+  let url: URL;
+  try {
+    url = new URL(normalizedHost);
+  } catch {
+    return false;
+  }
+  const hostname = normalizeHostname(url.hostname);
+  const effectivePort = url.port || (url.protocol === "https:" ? "443" : "80");
+  return allowed.some((entry) =>
+    entry.hostname === hostname && (entry.port === "" || entry.port === effectivePort),
+  );
+};
+
+export type RemoteHostValidation =
+  | { ok: true; url: string }
+  | { ok: false; statusMessage: string };
+
+/** Validates syntax, scheme and the admin allowlist for a remote sync host. */
+export const validateRemoteHost = (value: string, allowedHosts: unknown): RemoteHostValidation => {
+  const url = normalizeRemoteHost(value);
+  if (!url) {
+    return { ok: false, statusMessage: REMOTE_HOST_ERROR };
+  }
+  if (!isRemoteHostAllowed(url, allowedHosts)) {
+    return { ok: false, statusMessage: REMOTE_HOST_ALLOWLIST_ERROR };
+  }
+  return { ok: true, url };
+};

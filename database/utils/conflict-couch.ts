@@ -20,6 +20,7 @@ import {
     pickConflictCandidates,
     type ConnectionFailure,
 } from "./replication-preview";
+import { remoteErrorLogFields, remoteFetch } from "./remote-fetch";
 import {
     buildBulkDeleteRounds,
     buildWriteDocument,
@@ -47,6 +48,8 @@ export interface CouchTarget {
     baseUrl: string;
     /** Full Authorization header value. */
     auth: string;
+    /** Required on the remote side unless a custom `fetch` is injected. */
+    allowedHosts?: unknown;
     fetch?: FetchLike;
     timeoutMs?: number;
 }
@@ -113,24 +116,37 @@ const readLeaves = (doc: Record<string, unknown> | null) => {
  * Conflict-resolution client for one CouchDB server.
  */
 export const createConflictCouch = (target: CouchTarget) => {
-    const doFetch: FetchLike = target.fetch ?? ((input, init) => fetch(input, init));
     const timeoutMs = target.timeoutMs ?? 30_000;
 
     /** One JSON request. Network failures throw; HTTP failures come back with `ok: false`. */
     const call = async <T>(method: string, path: string, body?: unknown): Promise<CallResult<T>> => {
+        const headers: Record<string, string> = {
+            Authorization: target.auth,
+            Accept: "application/json",
+            ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        };
+        const bodyText = body !== undefined ? JSON.stringify(body) : undefined;
+        const signal = AbortSignal.timeout(timeoutMs);
         let response: Response;
         try {
-            response = await doFetch(`${target.baseUrl}${path}`, {
-                method,
-                headers: {
-                    Authorization: target.auth,
-                    Accept: "application/json",
-                    ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-                },
-                body: body !== undefined ? JSON.stringify(body) : undefined,
-                signal: AbortSignal.timeout(timeoutMs),
-            });
+            if (target.fetch) {
+                response = await target.fetch(`${target.baseUrl}${path}`, { method, headers, body: bodyText, signal });
+            } else if (target.side === "remote") {
+                response = await remoteFetch(`${target.baseUrl}${path}`, {
+                    method,
+                    headers,
+                    body: bodyText,
+                    signal,
+                    timeoutMs,
+                    allowedHosts: target.allowedHosts ?? "",
+                });
+            } else {
+                response = await fetch(`${target.baseUrl}${path}`, { method, headers, body: bodyText, signal });
+            }
         } catch (error) {
+            if (target.side === "remote") {
+                console.error("[datasync:conflicts] remote request failed", remoteErrorLogFields(error));
+            }
             throw new ConflictCouchError(0, describeFetchFailure(error, target.side));
         }
         const text = await response.text().catch(() => "");
@@ -141,6 +157,10 @@ export const createConflictCouch = (target: CouchTarget) => {
             data = null;
         }
         if (!response.ok) {
+            // Remote error details are logged by the route, never echoed to the client.
+            if (target.side === "remote") {
+                return { status: response.status, ok: false, data: null, error: null, reason: null };
+            }
             const parsed = (data ?? {}) as { error?: string; reason?: string };
             return { status: response.status, ok: false, data: null, error: parsed.error ?? null, reason: parsed.reason ?? (text.slice(0, 200) || null) };
         }

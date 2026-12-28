@@ -1,5 +1,6 @@
 import { createError } from '#database/http'
 import { normalizePagePath } from '#content/utils/page'
+import { findUnsafeHrefs } from '#content/utils/safe-href'
 import type { ContentPageDocument } from '#content/types/content-page'
 import {
     clonePlain,
@@ -54,6 +55,14 @@ export const sanitiseIncomingDocument = (
     const id = options.documentId ?? raw._id ?? existing._id ?? contentIdFromPath(normalizedPath)
     const layout = raw.layout && typeof raw.layout === 'object' ? ensureLayout(raw.layout) : ensureLayout(existing.layout)
     const body = raw.body && typeof raw.body === 'object' ? ensureMinimalBody(raw.body) : (existing.body ? ensureMinimalBody(existing.body) : ensureMinimalBody(null))
+    const unsafeHrefs = findUnsafeHrefs(body.value)
+    if (unsafeHrefs.length > 0) {
+        const first = unsafeHrefs[0]!
+        throw createError({
+            statusCode: 400,
+            statusMessage: `Invalid URL in content at ${first.path || 'body'}`
+        })
+    }
     const seo = raw.seo && typeof raw.seo === 'object'
         ? {
             title: raw.seo.title ?? existing.seo?.title ?? raw.title ?? existing.title ?? 'Page title',

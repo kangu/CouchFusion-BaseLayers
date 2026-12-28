@@ -103,6 +103,7 @@ export type ConnectionFailureKind =
     | "timeout"
     | "auth"
     | "http"
+    | "blocked"
     | "config";
 
 export interface ConnectionFailure {
@@ -465,6 +466,7 @@ export const buildPreviewReport = (input: PreviewReportInput): PreviewReport => 
             timeout: `${failure.side === "remote" ? "The remote" : "The local CouchDB"} did not answer in time`,
             auth: `${failure.side === "remote" ? "The remote" : "The local CouchDB"} refused the login`,
             http: `${failure.side === "remote" ? "The remote" : "The local CouchDB"} returned an error`,
+            blocked: `${failure.side === "remote" ? "The remote" : "The local CouchDB"} address is not allowed`,
             config: "Local CouchDB configuration is missing",
         };
         add({
@@ -690,11 +692,11 @@ export const describeFetchFailure = (
     side: "remote" | "local",
 ): ConnectionFailure => {
     const name = (error as { name?: string })?.name;
-    if (name === "TimeoutError" || name === "AbortError") {
+    const code = (error as { code?: string })?.code;
+    if (name === "TimeoutError" || name === "AbortError" || code === "timeout" || code === "aborted") {
         return { side, kind: "timeout", message: "No answer before the time limit." };
     }
-    const cause = (error as { cause?: { code?: string; message?: string } })?.cause;
-    const code = cause?.code;
+
     const reasons: Record<string, string> = {
         ENOTFOUND: "The host name does not resolve.",
         ECONNREFUSED: "The connection was refused (is CouchDB running on that port?).",
@@ -705,11 +707,30 @@ export const describeFetchFailure = (
         DEPTH_ZERO_SELF_SIGNED_CERT: "The server uses a self-signed TLS certificate.",
         UNABLE_TO_VERIFY_LEAF_SIGNATURE: "The server's TLS certificate cannot be verified.",
     };
+    const cause = (error as { cause?: { code?: string; message?: string } })?.cause;
+    const causeCode = cause?.code;
+
+    if (side === "remote") {
+        if (code === "blocked-address" || code === "host-not-allowed" || code === "invalid-url") {
+            return { side, kind: "blocked", message: "The remote address is not permitted." };
+        }
+        if (code === "redirect") {
+            return { side, kind: "http", message: "The remote server returned an unexpected redirect." };
+        }
+        if (code === "too-large") {
+            return { side, kind: "http", message: "The remote response was too large." };
+        }
+        const message =
+            (causeCode && reasons[causeCode]) ||
+            (code === "dns" ? "The host name does not resolve." : "The remote server could not be reached.");
+        return { side, kind: causeCode === "ETIMEDOUT" ? "timeout" : "unreachable", message };
+    }
+
     const message =
-        (code && reasons[code]) ||
+        (causeCode && reasons[causeCode]) ||
         cause?.message ||
         (error instanceof Error ? error.message : "The request failed.");
-    return { side, kind: code === "ETIMEDOUT" ? "timeout" : "unreachable", message };
+    return { side, kind: causeCode === "ETIMEDOUT" ? "timeout" : "unreachable", message };
 };
 
 /** Maps a non-OK CouchDB status to a connection failure (401/403 are login problems). */
@@ -718,6 +739,16 @@ export const describeHttpFailure = (
     body: string,
     side: "remote" | "local",
 ): ConnectionFailure => {
+    if (side === "remote") {
+        if (status === 401 || status === 403) {
+            return {
+                side,
+                kind: "auth",
+                message: "The remote server refused the username or password.",
+            };
+        }
+        return { side, kind: "http", message: `The remote server returned HTTP ${status}.` };
+    }
     let reason = "";
     try {
         const parsed = JSON.parse(body) as { reason?: string; error?: string };

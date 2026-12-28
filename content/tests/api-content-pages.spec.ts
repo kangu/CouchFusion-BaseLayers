@@ -197,6 +197,31 @@ describe('content pages API handlers', () => {
     expect(response.page.doc.publicationState).toBe('published')
   })
 
+  it('keeps internal building blocks out of standalone anonymous reads and lists', async () => {
+    const { saveLocalizedPageDocument } = await import('../server/utils/content-pages-save')
+    const { setContentPagePublicationState } = await import('../server/utils/content-page-publication')
+    const { contentToMinimalDocument, minimalToContentDocument } = await import('../utils/page-documents')
+    const handler = (await import('../server/api/content/pages.get')).default
+    const path = '/section'
+    const original = buildContentPageDocument({ path, title: 'Section' })
+    const saved = await saveLocalizedPageDocument(
+      { document: { ...original, publicationState: 'internal' } }, { isCreate: true },
+    )
+    expect(saved.page.publicationState).toBe('internal')
+    const edited = minimalToContentDocument(contentToMinimalDocument({ ...original, publicationState: 'internal' }))
+    expect(edited.publicationState).toBe('internal')
+    await saveLocalizedPageDocument({ document: edited }, { isCreate: false })
+    await expect(handler(createMockEvent({ query: { path } }))).rejects.toMatchObject({ statusCode: 404 })
+    expect((await handler(createMockEvent())).pages).toEqual([])
+
+    await setContentPagePublicationState({ path, publicationState: 'published' })
+    expect((await handler(createMockEvent({ query: { path } }))).page.title).toBe('Section')
+    const updated = await setContentPagePublicationState({ path, publicationState: 'internal' })
+    expect(updated.page.doc.publicationState).toBe('internal')
+    await expect(handler(createMockEvent({ query: { path } }))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(setContentPagePublicationState({ path, publicationState: 'unknown' })).rejects.toMatchObject({ statusCode: 400 })
+  })
+
   it('returns 404 for anonymous draft page fetches', async () => {
     await seedContentPages(contentHarness, {
       path: '/draft-preview',

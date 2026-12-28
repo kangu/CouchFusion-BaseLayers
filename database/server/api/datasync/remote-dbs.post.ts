@@ -1,9 +1,13 @@
 import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
 import {
-  normalizeRemoteHost,
-  REMOTE_HOST_ERROR,
-} from "#database/utils/remote-host";
+  assertDatasyncAdmin,
+  datasyncRemoteFetch,
+  readLocalJson,
+  readRemoteJson,
+  requireLocalCouch,
+  resolveDatasyncRemoteHost,
+  throwRemoteResponseError,
+} from "#database/server/utils/datasync-remote";
 
 interface RemoteDbsPayload {
   host: string;
@@ -21,14 +25,9 @@ const matchesManagedDbName = (name: string, dbLoginPrefix: string): boolean => {
 };
 
 export default defineEventHandler(async (event) => {
-  await assertAdminSession(event);
+  await assertDatasyncAdmin(event, { mutation: true });
 
   const runtimeConfig = useRuntimeConfig();
-  const localCouchUrl =
-    typeof runtimeConfig.couchUrl === "string"
-      ? runtimeConfig.couchUrl.replace(/\/+$/, "")
-      : "";
-  const localAdminAuth = process.env.COUCHDB_ADMIN_AUTH;
   const dbLoginPrefix =
     typeof runtimeConfig.dbLoginPrefix === "string"
       ? runtimeConfig.dbLoginPrefix
@@ -47,14 +46,7 @@ export default defineEventHandler(async (event) => {
   const username = typeof body.username === "string" ? body.username : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  const normalizedHost = normalizeRemoteHost(host);
-
-  if (!normalizedHost) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: REMOTE_HOST_ERROR,
-    });
-  }
+  const normalizedHost = resolveDatasyncRemoteHost(host, runtimeConfig);
 
   if (!username || !password) {
     throw createError({
@@ -67,57 +59,48 @@ export default defineEventHandler(async (event) => {
     "base64",
   )}`;
 
-  // A host that does not resolve or answer is a readable 502, not a bare 500.
-  let remoteResponse: Response;
-  try {
-    remoteResponse = await fetch(`${normalizedHost}/_all_dbs`, {
+  const remoteResponse = await datasyncRemoteFetch(
+    `${normalizedHost}/_all_dbs`,
+    {
       headers: {
         Authorization: authHeader,
       },
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch (error) {
-    const reason =
-      error instanceof Error && error.name === "TimeoutError"
-        ? "it did not answer within 15 seconds"
-        : "the address could not be reached";
-    throw createError({
-      statusCode: 502,
-      statusMessage: `No answer from ${new URL(normalizedHost).host}: ${reason}.`,
-    });
-  }
+      timeoutMs: 15_000,
+    },
+    runtimeConfig,
+    "remote-dbs",
+  );
 
   if (!remoteResponse.ok) {
-    const detail = await remoteResponse.text();
-    throw createError({
-      statusCode: remoteResponse.status,
-      statusMessage: detail || "Remote CouchDB request failed.",
-    });
+    throwRemoteResponseError(remoteResponse, "remote-dbs");
   }
 
-  if (!localCouchUrl || !localAdminAuth) {
+  const { url: localCouchUrl, auth: localAdminAuth } = requireLocalCouch(runtimeConfig);
+
+  let localResponse: Response;
+  try {
+    localResponse = await fetch(`${localCouchUrl}/_all_dbs`, {
+      headers: {
+        Authorization: `Basic ${localAdminAuth}`,
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
     throw createError({
-      statusCode: 500,
-      statusMessage: "Local CouchDB configuration missing.",
+      statusCode: 502,
+      statusMessage: "Local CouchDB could not be reached.",
     });
   }
-
-  const localResponse = await fetch(`${localCouchUrl}/_all_dbs`, {
-    headers: {
-      Authorization: `Basic ${localAdminAuth}`,
-    },
-  });
 
   if (!localResponse.ok) {
-    const detail = await localResponse.text();
     throw createError({
       statusCode: localResponse.status,
-      statusMessage: detail || "Local CouchDB request failed.",
+      statusMessage: "Local CouchDB request failed.",
     });
   }
 
-  const remotePayload = await remoteResponse.json();
-  const localPayload = await localResponse.json();
+  const remotePayload = await readRemoteJson<unknown>(remoteResponse, "remote-dbs");
+  const localPayload = await readLocalJson<unknown>(localResponse);
 
   if (!Array.isArray(remotePayload) || !Array.isArray(localPayload)) {
     throw createError({
@@ -126,11 +109,11 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const remoteDatabases = remotePayload.filter((name: string) =>
-    matchesManagedDbName(name, dbLoginPrefix)
+  const remoteDatabases = remotePayload.filter((name: unknown): name is string =>
+    typeof name === "string" && matchesManagedDbName(name, dbLoginPrefix),
   );
-  const localDatabases = localPayload.filter((name: string) =>
-    matchesManagedDbName(name, dbLoginPrefix)
+  const localDatabases = localPayload.filter((name: unknown): name is string =>
+    typeof name === "string" && matchesManagedDbName(name, dbLoginPrefix),
   );
   const databases = Array.from(new Set([...remoteDatabases, ...localDatabases]))
     .sort((a, b) => a.localeCompare(b));

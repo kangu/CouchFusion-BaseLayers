@@ -368,11 +368,42 @@ describe("failure descriptions", () => {
     });
 
     it("turns 401 into a login problem", () => {
-        expect(describeHttpFailure(401, '{"error":"unauthorized","reason":"Name or password is incorrect."}', "remote")).toEqual({
-            side: "remote",
+        expect(describeHttpFailure(401, '{"error":"unauthorized","reason":"Name or password is incorrect."}', "local")).toEqual({
+            side: "local",
             kind: "auth",
             message: "CouchDB says: Name or password is incorrect.",
         });
         expect(describeHttpFailure(500, "boom", "local")).toEqual({ side: "local", kind: "http", message: "HTTP 500: boom" });
+    });
+
+    it("never echoes remote HTTP error bodies", () => {
+        expect(describeHttpFailure(401, '{"error":"unauthorized","reason":"Name or password is incorrect."}', "remote")).toEqual({
+            side: "remote",
+            kind: "auth",
+            message: "The remote server refused the username or password.",
+        });
+        expect(describeHttpFailure(500, "secret upstream body", "remote")).toEqual({
+            side: "remote",
+            kind: "http",
+            message: "The remote server returned HTTP 500.",
+        });
+    });
+
+    it("describes safe-transport failures without leaking details", () => {
+        expect(describeFetchFailure(Object.assign(new Error("x"), { code: "blocked-address" }), "remote")).toEqual({
+            side: "remote",
+            kind: "blocked",
+            message: "The remote address is not permitted.",
+        });
+        expect(describeFetchFailure(Object.assign(new Error("x"), { code: "redirect" }), "remote")).toEqual({
+            side: "remote",
+            kind: "http",
+            message: "The remote server returned an unexpected redirect.",
+        });
+        expect(describeFetchFailure(Object.assign(new Error("secret"), { cause: { code: "ECONNREFUSED", message: "secret" } }), "remote")).toEqual({
+            side: "remote",
+            kind: "unreachable",
+            message: "The connection was refused (is CouchDB running on that port?).",
+        });
     });
 });

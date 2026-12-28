@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs'
 import { basename, extname, join, parse } from 'node:path'
+import { videoSignatureMatchesExtension } from './media-signatures'
 
 /**
  * Local video store for the builder's og:video field: files under `<app>/public/videos`, served as
@@ -34,6 +35,11 @@ export const sanitizeVideoFileName = (input: string) => {
 
 /** MIME type for an allowed video file name, or null when the extension is not a supported video. */
 export const localVideoType = (fileName: string): string | null => VIDEO_TYPES[extname(fileName).toLowerCase()] ?? null
+
+/** True when the upload bytes match the format implied by the video extension. */
+export const videoContentMatchesExtension = (fileName: string, data: Buffer) => {
+    return videoSignatureMatchesExtension(fileName, data)
+}
 
 export const toPublicVideoUrl = (relativePath: string) => {
     const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '')

@@ -1,9 +1,11 @@
 import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
 import {
-    normalizeRemoteHost,
-    REMOTE_HOST_ERROR,
-} from "#database/utils/remote-host";
+    assertDatasyncAdmin,
+    getDatasyncAllowedHosts,
+    logDatasyncRemoteFailure,
+    resolveDatasyncRemoteHost,
+} from "#database/server/utils/datasync-remote";
+import { remoteFetch } from "#database/utils/remote-fetch";
 import {
     buildPreviewReport,
     buildRevsDiffBody,
@@ -77,33 +79,49 @@ interface Side {
     auth: string;
 }
 
-const createCaller = (overall: AbortSignal) => {
+const createCaller = (overall: AbortSignal, allowedHosts: unknown) => {
     const call = async <T>(
         side: Side,
         path: string,
         init: { method?: string; body?: unknown; allow404?: boolean } = {},
     ): Promise<T | null> => {
+        const method = init.method ?? "GET";
+        const headers: Record<string, string> = {
+            Authorization: side.auth,
+            Accept: "application/json",
+            ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        };
+        const body = init.body !== undefined ? JSON.stringify(init.body) : undefined;
+        const signal = AbortSignal.any([overall, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
         let response: Response;
         try {
-            response = await fetch(`${side.baseUrl}${path}`, {
-                method: init.method ?? "GET",
-                headers: {
-                    Authorization: side.auth,
-                    Accept: "application/json",
-                    ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
-                },
-                body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-                signal: AbortSignal.any([overall, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
-            });
+            if (side.side === "remote") {
+                response = await remoteFetch(`${side.baseUrl}${path}`, {
+                    method,
+                    headers,
+                    body,
+                    signal,
+                    timeoutMs: REQUEST_TIMEOUT_MS,
+                    allowedHosts,
+                });
+            } else {
+                response = await fetch(`${side.baseUrl}${path}`, {
+                    method,
+                    headers,
+                    body,
+                    signal,
+                });
+            }
         } catch (error) {
+            if (side.side === "remote") logDatasyncRemoteFailure("replicate-preview", error);
             throw new CouchCallError(describeFetchFailure(error, side.side));
         }
         if (response.status === 404 && init.allow404) {
             return null;
         }
         if (!response.ok) {
-            const body = await response.text().catch(() => "");
-            throw new CouchCallError(describeHttpFailure(response.status, body, side.side));
+            const errorBody = side.side === "local" ? await response.text().catch(() => "") : "";
+            throw new CouchCallError(describeHttpFailure(response.status, errorBody, side.side));
         }
         try {
             return (await response.json()) as T;
@@ -131,7 +149,7 @@ const mapLimit = async <T, R>(items: T[], limit: number, task: (item: T) => Prom
 const SCHEDULER_ACTIVE = new Set(["initializing", "running", "pending", "crashing"]);
 
 export default defineEventHandler(async (event) => {
-    await assertAdminSession(event);
+    await assertDatasyncAdmin(event, { mutation: true });
     const startedAt = Date.now();
 
     const runtimeConfig = useRuntimeConfig();
@@ -150,10 +168,7 @@ export default defineEventHandler(async (event) => {
     const dbName = typeof body.dbName === "string" ? body.dbName : "";
     const direction: ReplicationDirection = body.direction === "up" ? "up" : "down";
 
-    const normalizedHost = normalizeRemoteHost(host);
-    if (!normalizedHost) {
-        throw createError({ statusCode: 400, statusMessage: REMOTE_HOST_ERROR });
-    }
+    const normalizedHost = resolveDatasyncRemoteHost(host, runtimeConfig);
     if (!username || !password) {
         throw createError({ statusCode: 400, statusMessage: "Username and password are required." });
     }
@@ -180,7 +195,7 @@ export default defineEventHandler(async (event) => {
 
     const controller = new AbortController();
     const overallTimer = setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), OVERALL_TIMEOUT_MS);
-    const call = createCaller(controller.signal);
+    const call = createCaller(controller.signal, getDatasyncAllowedHosts(runtimeConfig));
 
     let connectionFailure: ConnectionFailure | null = null;
     let sourceInfo: DbInfo | null = null;

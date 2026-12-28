@@ -7,6 +7,12 @@ export default defineNuxtConfig({
   alias: {
     "#database": fileURLToPath(new URL(".", import.meta.url)),
   },
+  runtimeConfig: {
+    datasync: {
+      // Comma/whitespace-separated allowed remote sync hosts. Empty = disabled.
+      allowedHosts: "",
+    },
+  },
   modules: [
     fileURLToPath(new URL("./register-http.ts", import.meta.url)),
     fileURLToPath(new URL("./utils/register-layout", import.meta.url)),

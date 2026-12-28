@@ -2,6 +2,7 @@ import { createError } from '#database/http'
 import { type CouchDBDocument, bulkDocs, getAllDocs, putDocument } from '#database/utils/couchdb'
 import { CONTENT_META_I18N_KEY } from '#content/utils/i18n'
 import { normalizePagePath } from '#content/utils/page'
+import { normalizePublicationState } from '#content/utils/page-documents'
 import { buildLocalizedPath, resolveContentLocalePath } from '#content/utils/i18n'
 import { sanitiseIncomingDocument } from './content-documents'
 import { savePageHistory } from './page-history'
@@ -551,6 +552,9 @@ export const saveLocalizedPageDocument = async (
   const responseLocaleDocument = latestLocale && latestMaster
     ? (() => {
         const responseDoc = clonePageDocument(latestLocale)
+        // Match GET and the publication endpoint. A translation may still
+        // contain a status from before the master became an internal block.
+        responseDoc.publicationState = normalizePublicationState(latestMaster.publicationState)
         const mergedBody = buildLocalizedBodyForRead(
           getBodyValue(latestMaster),
           getBodyValue(latestLocale),

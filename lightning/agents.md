@@ -36,7 +36,7 @@ Bitcoin Lightning payment layer for Nuxt 4 apps. Provides invoice creation, stat
   - `POST /api/webhooks/strike`
 
 ## Conventions
-- Route rules force `cors: true` on `/api/**` and `x-powered-by: btc` header — do not strip.
+- Route rules set the `x-powered-by: btc` header on `/**` — keep it. Do not add blanket CORS on `/api/**`; use an explicit origin allowlist in the consuming app if cross-origin access is required.
 - All provider implementations must satisfy the `LightningProvider` interface in `types/lightning.ts`.
 - Provider names are the lowercase string keys `'strike' | 'alby' | 'blink' | 'nwc' | 'blink_nc'`; never invent new keys without updating `LightningConfig` and `services/lightning.ts` switch.
 - Invoice currency defaults to `sats`; BTC conversion lives in `providers/strike.ts` (`satsToBtc`) — keep precision at 8 decimals.

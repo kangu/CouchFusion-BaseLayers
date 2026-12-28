@@ -1,9 +1,13 @@
 import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
 import {
-  normalizeRemoteHost,
-  REMOTE_HOST_ERROR,
-} from "#database/utils/remote-host";
+  assertDatasyncAdmin,
+  datasyncRemoteFetch,
+  readLocalJson,
+  readRemoteJson,
+  requireLocalCouch,
+  resolveDatasyncRemoteHost,
+  throwRemoteResponseError,
+} from "#database/server/utils/datasync-remote";
 
 interface CompareDocsPayload {
   host: string;
@@ -32,18 +36,22 @@ interface AllDocsRow {
   };
 }
 
-const fetchAllDocs = async (
+const fetchRemoteAllDocs = async (
   baseUrl: string,
   authHeader: string,
   dbName: string,
+  runtimeConfig: Record<string, unknown>,
 ): Promise<AllDocsRow[]> => {
-  const response = await fetch(
+  const response = await datasyncRemoteFetch(
     `${baseUrl}/${encodeURIComponent(dbName)}/_all_docs`,
     {
       headers: {
         Authorization: authHeader,
       },
+      timeoutMs: 15_000,
     },
+    runtimeConfig,
+    "compare-docs",
   );
 
   if (response.status === 404) {
@@ -51,26 +59,53 @@ const fetchAllDocs = async (
   }
 
   if (!response.ok) {
-    const detail = await response.text();
+    throwRemoteResponseError(response, "compare-docs");
+  }
+
+  const payload = await readRemoteJson<{ rows?: unknown }>(response, "compare-docs");
+  return Array.isArray(payload?.rows) ? (payload.rows as AllDocsRow[]) : [];
+};
+
+const fetchLocalAllDocs = async (
+  baseUrl: string,
+  authHeader: string,
+  dbName: string,
+): Promise<AllDocsRow[]> => {
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/${encodeURIComponent(dbName)}/_all_docs`, {
+      headers: {
+        Authorization: authHeader,
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
     throw createError({
-      statusCode: response.status,
-      statusMessage: detail || "Failed to read documents.",
+      statusCode: 502,
+      statusMessage: "Local CouchDB could not be reached.",
     });
   }
 
-  const payload = await response.json();
-  return Array.isArray(payload?.rows) ? payload.rows : [];
+  if (response.status === 404) {
+    return [];
+  }
+
+  if (!response.ok) {
+    throw createError({
+      statusCode: response.status,
+      statusMessage: "Local CouchDB request failed.",
+    });
+  }
+
+  const payload = await readLocalJson<{ rows?: unknown }>(response);
+  return Array.isArray(payload?.rows) ? (payload.rows as AllDocsRow[]) : [];
 };
 
 export default defineEventHandler(async (event) => {
-  await assertAdminSession(event);
+  await assertDatasyncAdmin(event, { mutation: true });
 
   const runtimeConfig = useRuntimeConfig();
-  const localCouchUrl =
-    typeof runtimeConfig.couchUrl === "string"
-      ? runtimeConfig.couchUrl.replace(/\/+$/, "")
-      : "";
-  const localAdminAuth = process.env.COUCHDB_ADMIN_AUTH;
+  const { url: localCouchUrl, auth: localAdminAuth } = requireLocalCouch(runtimeConfig);
 
   const body = (await readBody(event)) as CompareDocsPayload | null;
 
@@ -92,14 +127,7 @@ export default defineEventHandler(async (event) => {
       )
     : [];
 
-  const normalizedHost = normalizeRemoteHost(host);
-
-  if (!normalizedHost) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: REMOTE_HOST_ERROR,
-    });
-  }
+  const normalizedHost = resolveDatasyncRemoteHost(host, runtimeConfig);
 
   if (!username || !password) {
     throw createError({
@@ -115,21 +143,14 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  if (!localCouchUrl || !localAdminAuth) {
-    throw createError({
-      statusCode: 500,
-      statusMessage: "Local CouchDB configuration missing.",
-    });
-  }
-
   const remoteAuthHeader = `Basic ${Buffer.from(
     `${username}:${password}`,
   ).toString("base64")}`;
   const localAuthHeader = `Basic ${localAdminAuth}`;
 
   const [remoteRows, localRows] = await Promise.all([
-    fetchAllDocs(normalizedHost, remoteAuthHeader, dbName),
-    fetchAllDocs(localCouchUrl, localAuthHeader, dbName),
+    fetchRemoteAllDocs(normalizedHost, remoteAuthHeader, dbName, runtimeConfig),
+    fetchLocalAllDocs(localCouchUrl, localAuthHeader, dbName),
   ]);
 
   const remoteMap = new Map(

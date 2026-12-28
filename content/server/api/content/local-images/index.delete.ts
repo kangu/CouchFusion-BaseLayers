@@ -1,10 +1,10 @@
 import { createError, defineEventHandler, getQuery } from '#database/http'
 import { promises as fs } from 'node:fs'
-import { requireAuthRoleSession } from '../../../utils/auth'
+import { requireContentEditorSession } from '../../../utils/auth'
 import { resolveImagePath } from '../../../utils/local-images'
 
 export default defineEventHandler(async (event) => {
-    await requireAuthRoleSession(event)
+    await requireContentEditorSession(event)
     const query = getQuery(event)
     const filePath = typeof query.path === 'string' ? query.path : typeof query.filePath === 'string' ? query.filePath : null
 

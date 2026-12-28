@@ -1,9 +1,15 @@
 import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
 import {
-  normalizeRemoteHost,
-  REMOTE_HOST_ERROR,
-} from "#database/utils/remote-host";
+  assertDatasyncAdmin,
+  requireLocalCouch,
+  resolveDatasyncRemoteHost,
+} from "#database/server/utils/datasync-remote";
+import {
+  fetchLocalDocument,
+  fetchRemoteDocument,
+  putLocalDocument,
+  putRemoteDocument,
+} from "#database/server/utils/datasync-doc";
 
 interface SyncDocPayload {
   host: string;
@@ -14,75 +20,11 @@ interface SyncDocPayload {
   mode: "safe" | "force";
 }
 
-const fetchDoc = async (
-  baseUrl: string,
-  authHeader: string,
-  dbName: string,
-  docId: string,
-) => {
-  const response = await fetch(
-    `${baseUrl}/${encodeURIComponent(dbName)}/${encodeURIComponent(docId)}`,
-    {
-      headers: {
-        Authorization: authHeader,
-      },
-    },
-  );
-
-  if (response.status === 404) {
-    return null;
-  }
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw createError({
-      statusCode: response.status,
-      statusMessage: detail || "Failed to read document.",
-    });
-  }
-
-  return await response.json();
-};
-
-const putDoc = async (
-  baseUrl: string,
-  authHeader: string,
-  dbName: string,
-  docId: string,
-  payload: Record<string, unknown>,
-) => {
-  const response = await fetch(
-    `${baseUrl}/${encodeURIComponent(dbName)}/${encodeURIComponent(docId)}`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: authHeader,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    },
-  );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw createError({
-      statusCode: response.status,
-      statusMessage: detail || "Failed to write document.",
-    });
-  }
-
-  return await response.json();
-};
-
 export default defineEventHandler(async (event) => {
-  await assertAdminSession(event);
+  await assertDatasyncAdmin(event, { mutation: true });
 
   const runtimeConfig = useRuntimeConfig();
-  const localCouchUrl =
-    typeof runtimeConfig.couchUrl === "string"
-      ? runtimeConfig.couchUrl.replace(/\/+$/, "")
-      : "";
-  const localAdminAuth = process.env.COUCHDB_ADMIN_AUTH;
+  const { url: localCouchUrl, auth: localAdminAuth } = requireLocalCouch(runtimeConfig);
 
   const body = (await readBody(event)) as SyncDocPayload | null;
 
@@ -97,14 +39,7 @@ export default defineEventHandler(async (event) => {
   const docId = typeof body.docId === "string" ? body.docId : "";
   const mode = body.mode === "force" ? "force" : "safe";
 
-  const normalizedHost = normalizeRemoteHost(host);
-
-  if (!normalizedHost) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: REMOTE_HOST_ERROR,
-    });
-  }
+  const normalizedHost = resolveDatasyncRemoteHost(host, runtimeConfig);
 
   if (!username || !password) {
     throw createError({
@@ -120,23 +55,18 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  if (!localCouchUrl || !localAdminAuth) {
-    throw createError({
-      statusCode: 500,
-      statusMessage: "Local CouchDB configuration missing.",
-    });
-  }
-
   const remoteAuthHeader = `Basic ${Buffer.from(
     `${username}:${password}`,
   ).toString("base64")}`;
   const localAuthHeader = `Basic ${localAdminAuth}`;
 
-  const sourceDoc = await fetchDoc(
+  const sourceDoc = await fetchRemoteDocument(
     normalizedHost,
     remoteAuthHeader,
     dbName,
     docId,
+    runtimeConfig,
+    "sync-down",
   );
 
   if (!sourceDoc) {
@@ -146,7 +76,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const targetDoc = await fetchDoc(
+  const targetDoc = await fetchLocalDocument(
     localCouchUrl,
     localAuthHeader,
     dbName,
@@ -156,7 +86,7 @@ export default defineEventHandler(async (event) => {
   if (!targetDoc) {
     const payload = { ...sourceDoc } as Record<string, unknown>;
     delete payload._rev;
-    const result = await putDoc(
+    const result = await putLocalDocument(
       localCouchUrl,
       localAuthHeader,
       dbName,
@@ -184,7 +114,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const payload = { ...sourceDoc, _rev: targetRev } as Record<string, unknown>;
-  const result = await putDoc(
+  const result = await putLocalDocument(
     localCouchUrl,
     localAuthHeader,
     dbName,

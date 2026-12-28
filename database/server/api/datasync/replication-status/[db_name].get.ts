@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getQuery, getRouterParam, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
+import { assertDatasyncAdmin } from "#database/server/utils/datasync-remote";
 
 interface ReplicationStatusResponse {
   state?: string;
@@ -41,6 +41,19 @@ const normalizeSchedulerStats = (raw: Record<string, unknown> | null) => {
   };
 };
 
+/** Only expose the counters the UI needs; never the raw task (it can carry endpoints/docs). */
+const pickTaskProgress = (task: unknown) => {
+  if (!task || typeof task !== "object" || Array.isArray(task)) {
+    return null;
+  }
+  const entry = task as Record<string, unknown>;
+  return {
+    progress: toNumber(entry.progress),
+    changes_done: toNumber(entry.changes_done),
+    total_changes: toNumber(entry.total_changes),
+  };
+};
+
 const buildReplicatorId = (
   dbName: string,
   direction: ReplicationDirection,
@@ -49,7 +62,7 @@ const buildReplicatorId = (
 };
 
 export default defineEventHandler(async (event) => {
-  await assertAdminSession(event);
+  await assertDatasyncAdmin(event);
 
   const runtimeConfig = useRuntimeConfig();
   const localCouchUrl =
@@ -75,14 +88,23 @@ export default defineEventHandler(async (event) => {
   const authHeader = `Basic ${localAdminAuth}`;
   const replicatorId = buildReplicatorId(dbName, direction);
 
-  const replicatorResponse = await fetch(
-    `${localCouchUrl}/_replicator/${encodeURIComponent(replicatorId)}`,
-    {
-      headers: {
-        Authorization: authHeader,
+  let replicatorResponse: Response;
+  try {
+    replicatorResponse = await fetch(
+      `${localCouchUrl}/_replicator/${encodeURIComponent(replicatorId)}`,
+      {
+        headers: {
+          Authorization: authHeader,
+        },
+        signal: AbortSignal.timeout(15_000),
       },
-    },
-  );
+    );
+  } catch {
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Local CouchDB could not be reached.",
+    });
+  }
 
   if (replicatorResponse.status === 404) {
     return {
@@ -95,14 +117,22 @@ export default defineEventHandler(async (event) => {
   }
 
   if (!replicatorResponse.ok) {
-    const detail = await replicatorResponse.text();
+    console.error(`[datasync:replication-status] local CouchDB returned HTTP ${replicatorResponse.status}`);
     throw createError({
-      statusCode: replicatorResponse.status,
-      statusMessage: detail || "Failed to read replication job.",
+      statusCode: 502,
+      statusMessage: "Failed to read replication job.",
     });
   }
 
-  const replicatorDoc = await replicatorResponse.json();
+  let replicatorDoc: Record<string, any>;
+  try {
+    replicatorDoc = (await replicatorResponse.json()) as Record<string, any>;
+  } catch {
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Local CouchDB returned an invalid response.",
+    });
+  }
 
   // The scheduler knows the live state and counters of the job (CouchDB 3.x); the doc itself
   // only gets `_replication_state` once the job finishes. Missing scheduler info is not an error.
@@ -110,7 +140,7 @@ export default defineEventHandler(async (event) => {
   try {
     const schedulerResponse = await fetch(
       `${localCouchUrl}/_scheduler/docs/_replicator/${encodeURIComponent(replicatorId)}`,
-      { headers: { Authorization: authHeader } },
+      { headers: { Authorization: authHeader }, signal: AbortSignal.timeout(15_000) },
     );
     if (schedulerResponse.ok) {
       scheduler = (await schedulerResponse.json()) as SchedulerDoc;
@@ -121,35 +151,51 @@ export default defineEventHandler(async (event) => {
 
   const docState: string | undefined = replicatorDoc._replication_state;
   const state = scheduler?.state || docState || "unknown";
-  const schedulerError =
-    typeof scheduler?.info?.error === "string" ? scheduler.info.error : null;
-  const error =
-    state === "failed" || state === "error" || docState === "error" || docState === "failed"
-      ? replicatorDoc._replication_state_reason || schedulerError || "The replication failed."
-      : null;
-  const warning =
-    state === "crashing" && schedulerError
-      ? schedulerError
-      : Array.isArray(replicatorDoc._replication_state_info) &&
-          replicatorDoc._replication_state_info.length
-        ? JSON.stringify(replicatorDoc._replication_state_info)
-        : null;
+  const failed =
+    state === "failed" || state === "error" || docState === "error" || docState === "failed";
+  const crashing = state === "crashing";
+  if (failed || crashing) {
+    console.error(`[datasync:replication-status] replication ${replicatorId} is ${state}`, {
+      hasDocReason: Boolean(replicatorDoc._replication_state_reason),
+      hasSchedulerError: typeof scheduler?.info?.error === "string",
+    });
+  }
+  // Remote/server error text is never echoed; administrators can inspect server logs.
+  const error = failed ? "The replication failed. Check the server logs for details." : null;
+  const warning = crashing ? "The replication is retrying after an error." : null;
 
-  const activeTasksResponse = await fetch(`${localCouchUrl}/_active_tasks`, {
-    headers: {
-      Authorization: authHeader,
-    },
-  });
-
-  if (!activeTasksResponse.ok) {
-    const detail = await activeTasksResponse.text();
+  let activeTasksResponse: Response;
+  try {
+    activeTasksResponse = await fetch(`${localCouchUrl}/_active_tasks`, {
+      headers: {
+        Authorization: authHeader,
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
     throw createError({
-      statusCode: activeTasksResponse.status,
-      statusMessage: detail || "Failed to read active tasks.",
+      statusCode: 502,
+      statusMessage: "Local CouchDB could not be reached.",
     });
   }
 
-  const activeTasks = await activeTasksResponse.json();
+  if (!activeTasksResponse.ok) {
+    console.error(`[datasync:replication-status] local CouchDB returned HTTP ${activeTasksResponse.status} for _active_tasks`);
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Failed to read active tasks.",
+    });
+  }
+
+  let activeTasks: unknown;
+  try {
+    activeTasks = await activeTasksResponse.json();
+  } catch {
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Local CouchDB returned an invalid response.",
+    });
+  }
   const task = Array.isArray(activeTasks)
     ? activeTasks.find((entry) =>
         entry &&
@@ -176,7 +222,7 @@ export default defineEventHandler(async (event) => {
     state,
     error,
     warning,
-    task,
+    task: pickTaskProgress(task),
     // Added for the live view; older clients ignore these.
     stats: normalizeSchedulerStats(rawStats),
     startTime: scheduler?.start_time ?? replicatorDoc._replication_stats?.start_time ?? null,

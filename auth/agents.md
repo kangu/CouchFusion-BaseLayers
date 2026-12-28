@@ -8,7 +8,7 @@ Before changing behavior, inspect the consuming app's `nuxt.config.ts` and app-l
 
 ## Critical Paths
 
-- `nuxt.config.ts` — `#auth` alias, `@pinia/nuxt`, middleware/store auto-imports, websocket enablement, route CORS, runtime config, and startup validation.
+- `nuxt.config.ts` — `#auth` alias, `@pinia/nuxt`, middleware/store auto-imports, websocket enablement, runtime config, and startup validation. API routes intentionally do not enable blanket CORS.
 - `app/stores/auth.ts` — Pinia store exported as `useAuthStore`.
 - `app/middleware/` — `auth`, `admin_auth`, `role_auth`, and global session hydration.
 - `app/pages/login.vue` — default login UI; consumers should shadow it with their own page when they need custom UI.

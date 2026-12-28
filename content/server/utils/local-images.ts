@@ -1,5 +1,7 @@
 import { promises as fs } from 'node:fs'
-import { basename, extname, join, resolve } from 'node:path'
+import { basename, extname, join } from 'node:path'
+import { PathOutsideRootError, resolvePathInsideRoot } from '#database/utils/safe-path'
+import { imageSignatureMatchesExtension } from './media-signatures'
 
 const ALLOWED_EXTENSIONS = new Set([
     '.png',
@@ -7,12 +9,14 @@ const ALLOWED_EXTENSIONS = new Set([
     '.jpeg',
     '.gif',
     '.webp',
-    '.svg',
     '.avif',
     '.bmp'
 ])
 
 const IMAGES_SUBDIR = 'images'
+
+/** Largest local image upload. */
+export const MAX_LOCAL_IMAGE_BYTES = 10 * 1024 * 1024
 
 export const getPublicImagesDir = () => {
     return join(process.cwd(), 'public', IMAGES_SUBDIR)
@@ -34,13 +38,20 @@ export const isAllowedImage = (fileName: string) => {
     return ALLOWED_EXTENSIONS.has(ext)
 }
 
+/** True when the upload bytes match the format implied by the image extension. */
+export const imageContentMatchesExtension = (fileName: string, data: Buffer) => {
+    return imageSignatureMatchesExtension(fileName, data)
+}
+
 export const resolveImagePath = (relativePath: string) => {
-    const baseDir = getPublicImagesDir()
-    const target = resolve(baseDir, relativePath)
-    if (!target.startsWith(baseDir)) {
-        throw new Error('Invalid image path')
+    try {
+        return resolvePathInsideRoot(getPublicImagesDir(), relativePath)
+    } catch (error) {
+        if (error instanceof PathOutsideRootError) {
+            throw new Error('Invalid image path')
+        }
+        throw error
     }
-    return target
 }
 
 export const toPublicImageUrl = (relativePath: string) => {

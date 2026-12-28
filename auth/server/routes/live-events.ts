@@ -12,8 +12,6 @@ export default defineEventHandler(async (event) => {
   }
 
   setHeaders(event, {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Cache-Control',
     'X-Accel-Buffering': 'no'
   })
   const stream = createEventStream(event)

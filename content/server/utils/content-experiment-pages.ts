@@ -29,7 +29,7 @@ export function eligibleExperimentPage(
     const master = find(config.defaultLocale)
     const localized = locale === config.defaultLocale ? master : find(locale)
     for (const doc of [master, localized]) {
-        if (!doc || normalizePublicationState(doc.publicationState) === 'draft' ||
+        if (!doc || normalizePublicationState(doc.publicationState) !== 'published' ||
             parseContentRouteAccessPolicy(doc.meta, path).status !== 'public' ||
             parseContentPageRedirect(doc.meta, path).status !== 'none' || doc.redirectTo) return null
     }

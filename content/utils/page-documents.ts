@@ -1,6 +1,6 @@
 import { normalizePagePath } from '#content/utils/page'
 import type { MinimalContentDocument } from '#content/app/utils/contentBuilder'
-import type { ContentPageDocument, ContentPagePublicationState } from '#content/types/content-page'
+import { CONTENT_PAGE_PUBLICATION_STATES, type ContentPageDocument, type ContentPagePublicationState } from '#content/types/content-page'
 
 export const clonePlain = <T>(value: T): T => {
     if (value === undefined || value === null) {
@@ -98,9 +98,12 @@ export const normalizeSeoVideoFields = (seo: any): SeoVideoFields => {
     }
 }
 
-export const normalizePublicationState = (value: unknown): ContentPagePublicationState => {
-    return value === 'draft' ? 'draft' : 'published'
-}
+export const isPublicationState = (value: unknown): value is ContentPagePublicationState =>
+    CONTENT_PAGE_PUBLICATION_STATES.some(state => value === state)
+
+// Legacy pages predate publicationState and are public by default.
+export const normalizePublicationState = (value: unknown): ContentPagePublicationState =>
+    isPublicationState(value) ? value : 'published'
 
 export const contentIdFromPath = (path: string): string => {
     const normalized = normalizePagePath(path)

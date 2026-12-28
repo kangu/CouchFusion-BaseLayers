@@ -5,7 +5,8 @@ import { getAllDocs } from '#database/utils/couchdb'
 import type { ContentI18nConfig } from '#content/utils/i18n'
 import { normalizeLocaleCode, resolveContentLocalePath } from '#content/utils/i18n'
 import { normalizePagePath } from '#content/utils/page'
-import { clonePlain, normalizePublicationState, normalizeSeoImage, normalizeSeoVideo, normalizeSeoVideoDimension, normalizeSeoVideoFields, normalizeSeoVideoType, type SeoVideoFields } from '#content/utils/page-documents'
+import { clonePlain, isPublicationState, normalizePublicationState, normalizeSeoImage, normalizeSeoVideo, normalizeSeoVideoDimension, normalizeSeoVideoFields, normalizeSeoVideoType, type SeoVideoFields } from '#content/utils/page-documents'
+import type { ContentPagePublicationState } from '#content/types/content-page'
 import { parseContentPageRedirect } from '#content/utils/page-redirect'
 import { canResolveContentRouteAccessForPath, normalizeContentRoutePath } from '#content/utils/route-access'
 import { HTML_TAGS } from '#content/app/components/runtime/content/utils/htmlTags'
@@ -101,11 +102,11 @@ const SEO_PATCH_KEYS = ['title', 'description', 'image', 'video', 'videoWidth', 
 const SEO_VIDEO_META_KEYS = ['videoWidth', 'videoHeight', 'videoType'] as const
 
 type NormalizedOperation =
-  | { op: 'page.create'; path: string; title: string; seo?: SeoPatch; body: unknown[]; layout?: Doc; publicationState: 'published' | 'draft' }
+  | { op: 'page.create'; path: string; title: string; seo?: SeoPatch; body: unknown[]; layout?: Doc; publicationState: ContentPagePublicationState }
   | { op: 'page.update'; path: string; locale: string; title?: string; seo?: SeoPatch; body?: unknown[]; layout?: Doc }
   | { op: 'page.move'; from: string; to: string; keepRedirect: boolean }
   | { op: 'page.copyContent'; from: string; to: string }
-  | { op: 'page.publication'; path: string; state: 'published' | 'draft' }
+  | { op: 'page.publication'; path: string; state: ContentPagePublicationState }
 
 export interface LoadedPage {
   path: string
@@ -134,7 +135,7 @@ interface SimDoc {
 interface SimPage {
   path: string
   docs: Map<string, SimDoc>
-  publicationState: 'published' | 'draft'
+  publicationState: ContentPagePublicationState
   redirect: { to: string; status: number } | null
 }
 
@@ -698,10 +699,10 @@ const parseOperation = (
     if (raw.body === undefined) {
       errors.push('page.create needs a body')
     }
-    let publicationState: 'published' | 'draft' = 'draft'
+    let publicationState: ContentPagePublicationState = 'draft'
     if (raw.publicationState !== undefined && raw.publicationState !== null) {
-      if (raw.publicationState !== 'published' && raw.publicationState !== 'draft') {
-        errors.push('publicationState must be "published" or "draft"')
+      if (!isPublicationState(raw.publicationState)) {
+        errors.push('publicationState must be "published", "draft" or "internal"')
       } else {
         publicationState = raw.publicationState
       }
@@ -761,10 +762,10 @@ const parseOperation = (
   }
 
   const path = pathField('path')
-  if (raw.state !== 'published' && raw.state !== 'draft') {
-    errors.push('state must be "published" or "draft"')
+  if (!isPublicationState(raw.state)) {
+    errors.push('state must be "published", "draft" or "internal"')
   }
-  return errors.length ? { errors } : { op: { op: 'page.publication', path: path!, state: raw.state as 'published' | 'draft' } }
+  return errors.length ? { errors } : { op: { op: 'page.publication', path: path!, state: raw.state } }
 }
 
 /** Validate the request envelope; malformed envelopes are a 400, not a check problem. */

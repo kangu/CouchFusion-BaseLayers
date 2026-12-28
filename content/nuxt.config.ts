@@ -71,6 +71,7 @@ export default defineNuxtConfig({
     public: {
       content: {
         experiments: { enabled: false },
+        internalPages: false,
         runtimeStyling: {
           enabled: true,
           fonts: {

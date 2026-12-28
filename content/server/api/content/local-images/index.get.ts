@@ -1,5 +1,5 @@
 import { defineEventHandler, getQuery } from '#database/http'
-import { requireAuthRoleSession } from '../../../utils/auth'
+import { requireContentEditorSession } from '../../../utils/auth'
 import { listLocalImages } from '../../../utils/local-images'
 
 const clampNumber = (value: unknown, defaultValue: number, options: { min?: number; max?: number } = {}) => {
@@ -19,7 +19,7 @@ const clampNumber = (value: unknown, defaultValue: number, options: { min?: numb
 }
 
 export default defineEventHandler(async (event) => {
-    await requireAuthRoleSession(event)
+    await requireContentEditorSession(event)
 
     const query = getQuery(event)
     const search = typeof query.search === 'string' && query.search.trim() ? query.search.trim() : undefined

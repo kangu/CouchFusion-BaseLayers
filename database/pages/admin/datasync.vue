@@ -106,11 +106,11 @@ const resolvedAdminLayout =
 setPageLayout(resolvedAdminLayout);
 useHead({ title: "Data Sync" });
 
-// Saved in this browser only after a connection worked, never while typing. `verified` marks
-// a login that connected; only then does the page connect by itself on the next visit.
+// Saved in this browser only after a connection worked, never while typing. The password is
+// deliberately not persisted (an older version stored it under database-datasync-password and
+// that key is cleared on mount).
 const savedHost = useLocalStorage("database-datasync-host", "");
 const savedUsername = useLocalStorage("database-datasync-username", "");
-const savedPassword = useLocalStorage("database-datasync-password", "");
 const savedVerified = useLocalStorage("database-datasync-verified", "");
 
 // What the form holds while it is being filled in.
@@ -207,14 +207,15 @@ const compareEntries = computed(() => compareResult.value?.entries ?? []);
 // == lifecycle ==
 onMounted(() => {
     isClient.value = true;
-    // Pre-fill what was saved. Only a login that connected before (verified) connects by itself;
-    // values left behind by older versions of this page just fill the form.
+    // Never keep a CouchDB password in browser storage; drop any legacy saved value.
+    try {
+        window.localStorage.removeItem("database-datasync-password");
+    } catch {
+        // Storage can be unavailable in private modes; nothing to clean up then.
+    }
+    // Pre-fill the host and username; the password is always entered for a new connection.
     form.host = savedHost.value;
     form.username = savedUsername.value;
-    if (savedVerified.value === "1" && savedHost.value && savedUsername.value && savedPassword.value) {
-        form.password = savedPassword.value;
-        void connect();
-    }
 });
 
 onUnmounted(() => {
@@ -810,11 +811,10 @@ const fetchDatabases = async () => {
             throw new Error("Unexpected response from the server.");
         }
 
-        // The login works: remember it in this browser.
+        // The login works: remember the address and username, never the password.
         connection.value = "connected";
         savedHost.value = trimmedHost.value;
         savedUsername.value = username.value;
-        savedPassword.value = password.value;
         savedVerified.value = "1";
 
         databases.value = response.databases;
@@ -933,8 +933,12 @@ const forgetLogin = () => {
     telemetryMap.value = {};
     savedHost.value = "";
     savedUsername.value = "";
-    savedPassword.value = "";
     savedVerified.value = "";
+    try {
+        window.localStorage.removeItem("database-datasync-password");
+    } catch {
+        // ignore unavailable storage
+    }
     form.password = "";
     password.value = "";
     databases.value = [];
@@ -989,7 +993,8 @@ const getReplicationSummary = (dbName: string): string =>
                     <h2>Connect to a remote CouchDB</h2>
                     <p>
                         Compare and replicate this site's databases with another CouchDB server.
-                        The address and login are saved in this browser once the connection works.
+                        The address and username are saved in this browser once the connection works;
+                        the password is never stored in the browser.
                     </p>
                 </header>
 
@@ -1006,7 +1011,7 @@ const getReplicationSummary = (dbName: string): string =>
                         :disabled="isConnecting"
                     />
                     <span v-if="formErrors.host" class="ds-error">{{ formErrors.host }}</span>
-                    <span v-else class="ds-hint">The CouchDB server's address; it must use https:// (http:// works for Tailscale addresses).</span>
+                    <span v-else class="ds-hint">The CouchDB server's address; it must use https:// and be included in the server's NUXT_DATASYNC_ALLOWED_HOSTS allowlist.</span>
                 </label>
 
                 <div class="ds-row">
@@ -1040,7 +1045,7 @@ const getReplicationSummary = (dbName: string): string =>
                             </button>
                         </span>
                         <span v-if="formErrors.password" class="ds-error">{{ formErrors.password }}</span>
-                        <span v-else class="ds-hint">Kept in this browser only.</span>
+                        <span v-else class="ds-hint">Never saved in this browser; required again after a reload.</span>
                     </div>
                 </div>
 

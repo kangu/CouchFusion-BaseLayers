@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConflictCouchError, createConflictCouch, type FetchLike } from "#database/utils/conflict-couch";
+
+vi.mock("./remote-fetch", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("./remote-fetch")>();
+    return { ...actual, remoteFetch: vi.fn() };
+});
+
+import { RemoteFetchError, remoteFetch } from "./remote-fetch";
 import type { ResolutionPlan } from "#database/utils/conflict-resolution";
 
 const R = (generation: number, letter: string) => `${generation}-${letter.repeat(32)}`;
@@ -394,5 +401,61 @@ describe("restoreBranches (undo)", () => {
         ]);
         const result = await client(fetchMock).restoreBranches("db", "page:home", [{ originalRev: OTHER, tombstoneRev: TOMB_OTHER }]);
         expect(result.results[0]).toMatchObject({ ok: false });
+    });
+});
+
+describe("remote side (safe transport)", () => {
+    beforeEach(() => {
+        vi.mocked(remoteFetch).mockReset();
+    });
+
+    const remoteClient = () =>
+        createConflictCouch({
+            side: "remote",
+            baseUrl: "https://db.example.com",
+            auth: "Basic eA==",
+            allowedHosts: "db.example.com",
+        });
+
+    it("uses the safe transport with the allowlist and never echoes remote error bodies", async () => {
+        vi.mocked(remoteFetch).mockResolvedValue(
+            new Response(JSON.stringify({ error: "unauthorized", reason: "secret upstream detail" }), { status: 401 }),
+        );
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const error = await remoteClient().resolve("db", mergePlan).catch((caught: unknown) => caught);
+        expect(error).toMatchObject({
+            status: 401,
+            failure: {
+                side: "remote",
+                kind: "auth",
+                message: "The remote server refused the username or password.",
+            },
+        });
+        expect(JSON.stringify(error)).not.toContain("secret upstream detail");
+        expect(vi.mocked(remoteFetch).mock.calls[0]![0]).toBe("https://db.example.com/db/page%3Ahome?conflicts=true");
+        expect(vi.mocked(remoteFetch).mock.calls[0]![1]).toMatchObject({
+            allowedHosts: "db.example.com",
+            method: "GET",
+        });
+    });
+
+    it("maps a blocked remote destination to a blocked failure and generic message", async () => {
+        vi.mocked(remoteFetch).mockRejectedValue(
+            new RemoteFetchError("blocked-address", "https://db.example.com secret detail"),
+        );
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        const error = await remoteClient().resolve("db", mergePlan).catch((caught: unknown) => caught);
+        expect(error).toMatchObject({
+            status: 0,
+            failure: {
+                side: "remote",
+                kind: "blocked",
+                message: "The remote address is not permitted.",
+            },
+        });
+        expect(JSON.stringify(error)).not.toContain("secret detail");
+        expect(log).toHaveBeenCalled();
+        expect(JSON.stringify(log.mock.calls[0])).not.toContain("secret detail");
+        log.mockRestore();
     });
 });

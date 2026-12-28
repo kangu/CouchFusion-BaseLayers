@@ -128,6 +128,21 @@ describe('saveLocalizedPageDocument i18n persistence behavior', () => {
     await resetHarness()
   })
 
+  it('returns the internal master state when editing a previously published translation', async () => {
+    const masterId = contentIdFromPath('/')
+    const master = buildLocalizedDocument({ masterId, locale: 'en', headline: 'Section', globalNotice: 'Common' })
+    const localized = buildLocalizedDocument({ masterId, locale: 'fr', headline: 'Section FR', globalNotice: 'Common' })
+    await contentHarness.seedDocuments([
+      { ...master, publicationState: 'internal' },
+      { ...localized, publicationState: 'published' },
+    ])
+    const saved = await saveLocalizedPageDocument(
+      { document: { ...localized, title: 'Edited' }, locale: 'fr' }, { isCreate: false },
+    )
+    expect(saved.page.publicationState).toBe('internal')
+    expect((await getDocsById([masterId])).get(masterId)?.publicationState).toBe('internal')
+  })
+
   it('does not persist untouched sibling locales or master on locale-only changes', async () => {
     const masterId = contentIdFromPath('/')
     const master = buildLocalizedDocument({

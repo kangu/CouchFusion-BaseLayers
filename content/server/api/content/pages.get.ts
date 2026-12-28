@@ -128,7 +128,7 @@ export default defineEventHandler(async (event) => {
         const { effective: contentI18nConfig } = await getEffectiveContentI18nConfig()
         const databaseName = getContentDatabaseName()
         const contentEditorSession = await resolveContentEditorSession(event)
-        const canReadDrafts = Boolean(contentEditorSession)
+        const canReadNonPublicPages = Boolean(contentEditorSession)
 
         if (requestedPath) {
             const normalizedRequestedPath = normalizePagePath(requestedPath)
@@ -180,7 +180,7 @@ export default defineEventHandler(async (event) => {
                 })
             }
 
-            if (normalizePublicationState(masterDocument.publicationState) === 'draft' && !canReadDrafts) {
+            if (normalizePublicationState(masterDocument.publicationState) !== 'published' && !canReadNonPublicPages) {
                 throw createError({
                     statusCode: 404,
                     statusMessage: 'Page not found',
@@ -371,8 +371,8 @@ export default defineEventHandler(async (event) => {
                 }
 
                 if (
-                    normalizePublicationState(masterDocument.publicationState) === 'draft' &&
-                    !canReadDrafts
+                    normalizePublicationState(masterDocument.publicationState) !== 'published' &&
+                    !canReadNonPublicPages
                 ) {
                     return null
                 }

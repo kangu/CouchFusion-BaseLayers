@@ -113,6 +113,7 @@ export const coreAdminRoutes: AdminRoute[] = [
   {
     method: "GET",
     path: "status",
+    admin: true,
     handler: ({ config, user }) => ({
       slug: config.slug,
       section: config.section,

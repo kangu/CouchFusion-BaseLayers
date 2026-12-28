@@ -8,7 +8,8 @@ Consumed by: `apps/bitvocation`, `apps/radustanciu` (via `extends` array in thei
 
 ## Folder map
 
-- `server/api/sitemap.xml.get.ts` — main handler; builds the XML from CouchDB `content/by_path` view + app/runtime config.
+- `server/sitemap.ts` — server-only handler factory and XML generation from CouchDB, app/runtime config and optional application routes.
+- `server/api/sitemap.xml.get.ts` — default handler with no application overrides.
 - `server/routes/sitemap.xml.ts` — re-export of the handler so the route is also resolvable at `/sitemap.xml` (Nitro route alias).
 - `nuxt.config.ts` — registers the `#sitemap-xml` alias to the layer root.
 - `package.json` — only declares the `nuxt` peer dependency; no runtime deps.
@@ -17,12 +18,13 @@ Consumed by: `apps/bitvocation`, `apps/radustanciu` (via `extends` array in thei
 
 - HTTP endpoint: `GET /sitemap.xml` (and `GET /api/sitemap.xml`).
 - No auto-imported composables, components, or utilities — this is a server-only, side-effect layer.
-- Layer alias: `#sitemap-xml` (currently unused by consumers).
+- Layer alias: `#sitemap-xml`. See [the optional application API](docs/README.md).
 
 ## Conventions
 
 - Do NOT add client-side code; the layer is server-only.
 - Sitemap entries come from the `content` CouchDB view — do not introduce a second source of truth.
+- Keep any additional route providers and route policy in the consuming application.
 - Origin resolution prefers `runtimeConfig.public.siteUrl` / `siteURL`, then `x-forwarded-*` headers, then `host`. Don't hardcode origins.
 - Output is `application/xml; charset=utf-8` with `no-store` cache headers — keep that unless a caching strategy is explicitly added.
 

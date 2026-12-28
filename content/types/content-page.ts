@@ -1,4 +1,5 @@
-export type ContentPagePublicationState = 'published' | 'draft'
+export const CONTENT_PAGE_PUBLICATION_STATES = ['published', 'draft', 'internal'] as const
+export type ContentPagePublicationState = typeof CONTENT_PAGE_PUBLICATION_STATES[number]
 
 export interface ContentRouteAccessPolicy {
     mode: 'entry-session'

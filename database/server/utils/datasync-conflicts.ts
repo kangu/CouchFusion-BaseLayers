@@ -1,14 +1,18 @@
 import { createError, readBody, type H3Event, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
-import { normalizeRemoteHost, REMOTE_HOST_ERROR } from "#database/utils/remote-host";
+import {
+    assertDatasyncAdmin,
+    getDatasyncAllowedHosts,
+    requireLocalCouch,
+    resolveDatasyncRemoteHost,
+} from "#database/server/utils/datasync-remote";
 import { ConflictCouchError, createConflictCouch, type ConflictCouch } from "#database/utils/conflict-couch";
 import { isValidDbName, isValidDocId, type ConflictSide } from "#database/utils/conflict-resolution";
 
 /**
- * Shared request handling for `/api/datasync/conflicts/*`: admin session, input validation
- * (side, database name, doc id) and the CouchDB client for the chosen side. The local side
- * uses `runtimeConfig.couchUrl` + `COUCHDB_ADMIN_AUTH`; the remote side the connection's
- * address (https, or http for Tailscale) and login, like the other datasync routes.
+ * Shared request handling for `/api/datasync/conflicts/*`: admin session, same-origin
+ * mutation check, input validation (side, database name, doc id) and the CouchDB client for
+ * the chosen side. The local side uses `runtimeConfig.couchUrl` + `COUCHDB_ADMIN_AUTH`; the
+ * remote side must pass the host allowlist and uses the safe remote transport.
  */
 
 export interface ConflictRequest {
@@ -27,7 +31,7 @@ const badRequest = (statusMessage: string) => createError({ statusCode: 400, sta
  * Reads and validates a conflicts request. `needsDoc` requires a valid `docId`.
  */
 export const readConflictRequest = async (event: H3Event, options: { needsDoc?: boolean } = {}): Promise<ConflictRequest> => {
-    await assertAdminSession(event);
+    await assertDatasyncAdmin(event, { mutation: true });
 
     const raw = await readBody(event).catch(() => null);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw badRequest("Missing request body.");
@@ -44,13 +48,10 @@ export const readConflictRequest = async (event: H3Event, options: { needsDoc?: 
         docId = body.docId;
     }
 
+    const runtimeConfig = useRuntimeConfig();
+
     if (side === "local") {
-        const runtimeConfig = useRuntimeConfig();
-        const couchUrl = typeof runtimeConfig.couchUrl === "string" ? runtimeConfig.couchUrl.replace(/\/+$/, "") : "";
-        const adminAuth = process.env.COUCHDB_ADMIN_AUTH;
-        if (!couchUrl || !adminAuth) {
-            throw createError({ statusCode: 500, statusMessage: "Local CouchDB configuration missing." });
-        }
+        const { url: couchUrl, auth: adminAuth } = requireLocalCouch(runtimeConfig);
         return {
             body,
             side,
@@ -61,8 +62,7 @@ export const readConflictRequest = async (event: H3Event, options: { needsDoc?: 
         };
     }
 
-    const host = normalizeRemoteHost(typeof body.host === "string" ? body.host : "");
-    if (!host) throw badRequest(REMOTE_HOST_ERROR);
+    const host = resolveDatasyncRemoteHost(body.host, runtimeConfig);
     const username = typeof body.username === "string" ? body.username : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (!username || !password) throw badRequest("Username and password are required.");
@@ -77,7 +77,12 @@ export const readConflictRequest = async (event: H3Event, options: { needsDoc?: 
         side,
         dbName,
         docId,
-        couch: createConflictCouch({ side, baseUrl: host, auth: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}` }),
+        couch: createConflictCouch({
+            side,
+            baseUrl: host,
+            auth: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
+            allowedHosts: getDatasyncAllowedHosts(runtimeConfig),
+        }),
         serverLabel,
     };
 };
@@ -91,6 +96,10 @@ export const withConflictErrors = async <T>(side: ConflictSide, task: () => Prom
         return await task();
     } catch (error) {
         if (error instanceof ConflictCouchError) {
+            console.error(`[datasync:conflicts] ${side} CouchDB request failed`, {
+                status: error.status,
+                kind: error.failure.kind,
+            });
             const where = side === "remote" ? "The remote server" : "The local CouchDB";
             const { failure } = error;
             if (error.status === 0) {

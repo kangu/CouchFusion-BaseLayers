@@ -4061,11 +4061,7 @@ defineExpose({
                                 <td>
                                     <span
                                         class="page-picker__status"
-                                        :class="
-                                            page.publicationState === 'draft'
-                                                ? 'page-picker__status--draft'
-                                                : 'page-picker__status--published'
-                                        "
+                                        :class="'page-picker__status--' + (page.publicationState || 'published')"
                                     >
                                         {{ page.publicationState || "published" }}
                                     </span>
@@ -7081,6 +7077,12 @@ defineExpose({
     border-color: #fed7aa;
     background: #fff7ed;
     color: #c2410c;
+}
+
+.page-picker__status--internal {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #334155;
 }
 
 .page-picker__actions-col {

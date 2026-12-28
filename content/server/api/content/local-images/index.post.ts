@@ -1,14 +1,19 @@
-import { createError, defineEventHandler, getRequestHeader, getRequestURL, readMultipartFormData } from '#database/http'
+import { createError, defineEventHandler, getRequestHeader, getRequestURL } from '#database/http'
+import { readBoundedMultipartFormData } from '#database/http-multipart'
 import { promises as fs } from 'node:fs'
 import { join, parse } from 'node:path'
-import { requireAuthRoleSession } from '../../../utils/auth'
+import { requireContentEditorSession } from '../../../utils/auth'
 import {
+    MAX_LOCAL_IMAGE_BYTES,
     ensureImagesDir,
+    imageContentMatchesExtension,
     isAllowedImage,
     sanitizeFileName,
     toPublicImageUrl,
     type LocalImageEntry
 } from '../../../utils/local-images'
+
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 const isUploadDebugEnabled = () => {
     const value = process.env.CONTENT_LOCAL_UPLOAD_DEBUG
@@ -56,6 +61,11 @@ const buildUniqueFileName = async (directory: string, originalName: string) => {
     return candidate
 }
 
+const imageTooLarge = () => createError({
+    statusCode: 413,
+    statusMessage: 'Image exceeds the local upload limit (10MB)'
+})
+
 export default defineEventHandler(async (event) => {
     const requestInfo = {
         method: event.method,
@@ -70,20 +80,24 @@ export default defineEventHandler(async (event) => {
 
     try {
         logUploadDebug('request received', requestInfo)
-        await requireAuthRoleSession(event)
+        await requireContentEditorSession(event)
         logUploadDebug('auth session accepted')
 
-        const form = await readMultipartFormData(event)
+        const form = await readBoundedMultipartFormData(
+            event,
+            MAX_LOCAL_IMAGE_BYTES + MULTIPART_OVERHEAD_BYTES,
+            imageTooLarge
+        )
         logUploadDebug('multipart parsed', {
-            parts: form?.map((part) => ({
+            parts: form.map((part) => ({
                 name: part.name ?? null,
                 filename: part.filename ?? null,
                 type: part.type ?? null,
-                size: part.data?.length ?? 0
-            })) ?? []
+                size: part.data.length
+            }))
         })
 
-        if (!form || !form.length) {
+        if (!form.length) {
             throw createError({
                 statusCode: 400,
                 statusMessage: 'No form data received'
@@ -99,8 +113,18 @@ export default defineEventHandler(async (event) => {
             })
         }
 
+        if (filePart.data.length > MAX_LOCAL_IMAGE_BYTES) {
+            throw imageTooLarge()
+        }
+
         const imagesDir = await ensureImagesDir()
         const uniqueName = await buildUniqueFileName(imagesDir, filePart.filename)
+        if (!imageContentMatchesExtension(uniqueName, filePart.data)) {
+            throw createError({
+                statusCode: 400,
+                statusMessage: 'File content does not match the image type'
+            })
+        }
         const targetPath = join(imagesDir, uniqueName)
 
         logUploadDebug('writing file', {

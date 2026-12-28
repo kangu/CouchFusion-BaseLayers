@@ -1,9 +1,13 @@
 import { createError, defineEventHandler, getRouterParam, readBody, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
 import {
-  normalizeRemoteHost,
-  REMOTE_HOST_ERROR,
-} from "#database/utils/remote-host";
+  assertDatasyncAdmin,
+  datasyncRemoteFetch,
+  readLocalJson,
+  readRemoteJson,
+  requireLocalCouch,
+  resolveDatasyncRemoteHost,
+  throwRemoteResponseError,
+} from "#database/server/utils/datasync-remote";
 
 interface DbInfoPayload {
   host: string;
@@ -23,41 +27,74 @@ interface DbInfoResponse {
   doc_count?: number;
 }
 
-const fetchDbInfo = async (
+const fetchRemoteDbInfo = async (
   baseUrl: string,
   authHeader: string,
   dbName: string,
+  runtimeConfig: Record<string, unknown>,
 ): Promise<DbInfoResponse | null> => {
-  const response = await fetch(`${baseUrl}/${encodeURIComponent(dbName)}`, {
-    headers: {
-      Authorization: authHeader,
+  const response = await datasyncRemoteFetch(
+    `${baseUrl}/${encodeURIComponent(dbName)}`,
+    {
+      headers: {
+        Authorization: authHeader,
+      },
+      timeoutMs: 15_000,
     },
-  });
+    runtimeConfig,
+    "db-info",
+  );
 
   if (response.status === 404) {
     return null;
   }
 
   if (!response.ok) {
-    const detail = await response.text();
+    throwRemoteResponseError(response, "db-info");
+  }
+
+  return await readRemoteJson<DbInfoResponse>(response, "db-info");
+};
+
+const fetchLocalDbInfo = async (
+  baseUrl: string,
+  authHeader: string,
+  dbName: string,
+): Promise<DbInfoResponse | null> => {
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/${encodeURIComponent(dbName)}`, {
+      headers: {
+        Authorization: authHeader,
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
     throw createError({
-      statusCode: response.status,
-      statusMessage: detail || "Remote CouchDB request failed.",
+      statusCode: 502,
+      statusMessage: "Local CouchDB could not be reached.",
     });
   }
 
-  return (await response.json()) as DbInfoResponse;
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw createError({
+      statusCode: response.status,
+      statusMessage: "Local CouchDB request failed.",
+    });
+  }
+
+  return await readLocalJson<DbInfoResponse>(response);
 };
 
 export default defineEventHandler(async (event) => {
-  await assertAdminSession(event);
+  await assertDatasyncAdmin(event, { mutation: true });
 
   const runtimeConfig = useRuntimeConfig();
-  const localCouchUrl =
-    typeof runtimeConfig.couchUrl === "string"
-      ? runtimeConfig.couchUrl.replace(/\/+$/, "")
-      : "";
-  const localAdminAuth = process.env.COUCHDB_ADMIN_AUTH;
+  const { url: localCouchUrl, auth: localAdminAuth } = requireLocalCouch(runtimeConfig);
 
   const dbName = getRouterParam(event, "db_name");
   if (!dbName) {
@@ -74,26 +111,12 @@ export default defineEventHandler(async (event) => {
   const username = typeof body.username === "string" ? body.username : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  const normalizedHost = normalizeRemoteHost(host);
-
-  if (!normalizedHost) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: REMOTE_HOST_ERROR,
-    });
-  }
+  const normalizedHost = resolveDatasyncRemoteHost(host, runtimeConfig);
 
   if (!username || !password) {
     throw createError({
       statusCode: 400,
       statusMessage: "Username and password are required.",
-    });
-  }
-
-  if (!localCouchUrl || !localAdminAuth) {
-    throw createError({
-      statusCode: 500,
-      statusMessage: "Local CouchDB configuration missing.",
     });
   }
 
@@ -103,8 +126,8 @@ export default defineEventHandler(async (event) => {
   const localAuthHeader = `Basic ${localAdminAuth}`;
 
   const [remoteInfo, localInfo] = await Promise.all([
-    fetchDbInfo(normalizedHost, remoteAuthHeader, dbName),
-    fetchDbInfo(localCouchUrl, localAuthHeader, dbName),
+    fetchRemoteDbInfo(normalizedHost, remoteAuthHeader, dbName, runtimeConfig),
+    fetchLocalDbInfo(localCouchUrl, localAuthHeader, dbName),
   ]);
 
   return {

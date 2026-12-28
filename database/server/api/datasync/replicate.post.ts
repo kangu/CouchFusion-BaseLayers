@@ -1,9 +1,10 @@
 import { createError, defineEventHandler, readBody, useRuntimeConfig } from "#database/http";
-import { assertAdminSession } from "#auth/server/utils/assert-admin-session";
 import {
-  normalizeRemoteHost,
-  REMOTE_HOST_ERROR,
-} from "#database/utils/remote-host";
+  assertDatasyncAdmin,
+  assertDatasyncRemoteDestination,
+  requireLocalCouch,
+  resolveDatasyncRemoteHost,
+} from "#database/server/utils/datasync-remote";
 
 interface ReplicatePayload {
   host: string;
@@ -22,15 +23,30 @@ const buildReplicatorId = (
   return `datasync-${direction}-${dbName}`;
 };
 
+const localCouchRequest = async (url: string, init: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  } catch {
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Local CouchDB could not be reached.",
+    });
+  }
+};
+
+/**
+ * Creates or updates the local `_replicator` job for one remote server.
+ *
+ * CouchDB needs the endpoint credentials to run the replication, so the Basic
+ * auth header is stored in the local admin-only `_replicator` document (the same
+ * place CouchDB expects it). The document is never returned by the datasync API
+ * and its credentials never appear in logged or client-facing errors.
+ */
 export default defineEventHandler(async (event) => {
-  await assertAdminSession(event);
+  await assertDatasyncAdmin(event, { mutation: true });
 
   const runtimeConfig = useRuntimeConfig();
-  const localCouchUrl =
-    typeof runtimeConfig.couchUrl === "string"
-      ? runtimeConfig.couchUrl.replace(/\/+$/, "")
-      : "";
-  const localAdminAuth = process.env.COUCHDB_ADMIN_AUTH;
+  const { url: localCouchUrl, auth: localAdminAuth } = requireLocalCouch(runtimeConfig);
 
   const body = (await readBody(event)) as ReplicatePayload | null;
 
@@ -44,14 +60,7 @@ export default defineEventHandler(async (event) => {
   const dbName = typeof body.dbName === "string" ? body.dbName : "";
   const direction: ReplicationDirection = body.direction === "up" ? "up" : "down";
 
-  const normalizedHost = normalizeRemoteHost(host);
-
-  if (!normalizedHost) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: REMOTE_HOST_ERROR,
-    });
-  }
+  const normalizedHost = resolveDatasyncRemoteHost(host, runtimeConfig);
 
   if (!username || !password) {
     throw createError({
@@ -67,12 +76,9 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  if (!localCouchUrl || !localAdminAuth) {
-    throw createError({
-      statusCode: 500,
-      statusMessage: "Local CouchDB configuration missing.",
-    });
-  }
+  // CouchDB (not this process) will connect to the remote side; still validate the
+  // destination (allowlist, DNS, blocked address ranges) before persisting a job.
+  await assertDatasyncRemoteDestination(normalizedHost, runtimeConfig, "replicate");
 
   const remoteDbUrl = `${normalizedHost}/${encodeURIComponent(dbName)}`;
   const localDbUrl = `${localCouchUrl}/${encodeURIComponent(dbName)}`;
@@ -120,7 +126,7 @@ export default defineEventHandler(async (event) => {
 
   const authHeader = `Basic ${localAdminAuth}`;
 
-  const existingResponse = await fetch(
+  const existingResponse = await localCouchRequest(
     `${localCouchUrl}/_replicator/${encodeURIComponent(replicatorId)}`,
     {
       headers: {
@@ -130,8 +136,22 @@ export default defineEventHandler(async (event) => {
   );
 
   if (existingResponse.ok) {
-    const existingDoc = await existingResponse.json();
-    const updateResponse = await fetch(
+    let existingDoc: { _rev?: string };
+    try {
+      existingDoc = (await existingResponse.json()) as { _rev?: string };
+    } catch {
+      throw createError({
+        statusCode: 502,
+        statusMessage: "Local CouchDB returned an invalid response.",
+      });
+    }
+    if (typeof existingDoc?._rev !== "string") {
+      throw createError({
+        statusCode: 502,
+        statusMessage: "Local CouchDB returned an invalid replication job.",
+      });
+    }
+    const updateResponse = await localCouchRequest(
       `${localCouchUrl}/_replicator/${encodeURIComponent(replicatorId)}`,
       {
         method: "PUT",
@@ -147,10 +167,10 @@ export default defineEventHandler(async (event) => {
     );
 
     if (!updateResponse.ok) {
-      const detail = await updateResponse.text();
+      console.error(`[datasync:replicate] local CouchDB returned HTTP ${updateResponse.status} updating the job`);
       throw createError({
-        statusCode: updateResponse.status,
-        statusMessage: detail || "Failed to update replication job.",
+        statusCode: 502,
+        statusMessage: "Failed to update replication job.",
       });
     }
 
@@ -162,14 +182,14 @@ export default defineEventHandler(async (event) => {
   }
 
   if (existingResponse.status !== 404) {
-    const detail = await existingResponse.text();
+    console.error(`[datasync:replicate] local CouchDB returned HTTP ${existingResponse.status} reading the job`);
     throw createError({
-      statusCode: existingResponse.status,
-      statusMessage: detail || "Failed to read replication job.",
+      statusCode: 502,
+      statusMessage: "Failed to read replication job.",
     });
   }
 
-  const createResponse = await fetch(`${localCouchUrl}/_replicator`, {
+  const createResponse = await localCouchRequest(`${localCouchUrl}/_replicator`, {
     method: "POST",
     headers: {
       Authorization: authHeader,
@@ -179,10 +199,10 @@ export default defineEventHandler(async (event) => {
   });
 
   if (!createResponse.ok) {
-    const detail = await createResponse.text();
+    console.error(`[datasync:replicate] local CouchDB returned HTTP ${createResponse.status} creating the job`);
     throw createError({
-      statusCode: createResponse.status,
-      statusMessage: detail || "Failed to create replication job.",
+      statusCode: 502,
+      statusMessage: "Failed to create replication job.",
     });
   }
 

@@ -1,7 +1,8 @@
-import { createError, defineEventHandler, readMultipartFormData } from '#database/http'
+import { createError, defineEventHandler } from '#database/http'
+import { readBoundedMultipartFormData } from '#database/http-multipart'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import { requireAuthRoleSession } from '../../../utils/auth'
+import { requireContentEditorSession } from '../../../utils/auth'
 import {
     MAX_LOCAL_VIDEO_BYTES,
     buildUniqueVideoFileName,
@@ -9,18 +10,30 @@ import {
     localVideoType,
     sanitizeVideoFileName,
     toPublicVideoUrl,
+    videoContentMatchesExtension,
     type LocalVideoEntry
 } from '../../../utils/local-videos'
 
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
+const videoTooLarge = () => createError({
+    statusCode: 413,
+    statusMessage: 'Video exceeds the local upload limit (50MB)'
+})
+
 /**
  * Uploads one video (multipart field `file`) to the local store `public/videos` and returns its entry, whose
- * root-relative `url` the builder stores as the page's og:video. Admin session required.
+ * root-relative `url` the builder stores as the page's og:video. Editor or admin session required.
  */
 export default defineEventHandler(async (event) => {
-    await requireAuthRoleSession(event)
+    await requireContentEditorSession(event)
 
-    const form = await readMultipartFormData(event)
-    const filePart = form?.find((part) => part.name === 'file' && part.filename)
+    const form = await readBoundedMultipartFormData(
+        event,
+        MAX_LOCAL_VIDEO_BYTES + MULTIPART_OVERHEAD_BYTES,
+        videoTooLarge
+    )
+    const filePart = form.find((part) => part.name === 'file' && part.filename)
     if (!filePart?.data || !filePart.filename) {
         throw createError({ statusCode: 400, statusMessage: 'File upload is required' })
     }
@@ -31,7 +44,10 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, statusMessage: 'Unsupported video type (use .mp4, .m4v, .webm or .mov)' })
     }
     if (filePart.data.length > MAX_LOCAL_VIDEO_BYTES) {
-        throw createError({ statusCode: 413, statusMessage: 'Video exceeds the local upload limit (50MB)' })
+        throw videoTooLarge()
+    }
+    if (!videoContentMatchesExtension(sanitized, filePart.data)) {
+        throw createError({ statusCode: 400, statusMessage: 'File content does not match the video type' })
     }
 
     const dir = await ensureVideosDir()

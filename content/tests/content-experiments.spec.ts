@@ -87,7 +87,7 @@ describe('content experiment lifecycle', () => {
         await expect(saveContentExperiment(options, goalForSite)).rejects.toMatchObject({ statusCode: 400 })
         await page('page-/alternative', 'B', { meta: {} })
         await saveContentExperiment(options, goalForSite)
-        for (const change of [{ publicationState: 'draft' }, { meta: { redirectTo: '/elsewhere' } }, { meta: { routeAccess: false } }]) {
+        for (const change of [{ publicationState: 'draft' }, { publicationState: 'internal' }, { meta: { redirectTo: '/elsewhere' } }, { meta: { routeAccess: false } }]) {
             await page('page-/alternative', 'B', { publicationState: 'published', meta: {}, ...change })
             expect(await resolveActiveContentExperiment('/eligible', 'en')).toBeNull()
         }

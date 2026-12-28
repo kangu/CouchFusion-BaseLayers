@@ -26,7 +26,8 @@ export default defineNuxtConfig({
 
   nitro: {
     routeRules: {
-      "/api/**": { cors: true },
+      // Do not enable blanket CORS on /api/**. Admin and auth routes are same-origin;
+      // public cross-origin consumers should configure an explicit origin allowlist.
       // '/**': {headers: {'x-powered-by': 'my-org'}}
     },
   },

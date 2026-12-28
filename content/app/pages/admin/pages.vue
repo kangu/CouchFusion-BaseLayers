@@ -7,7 +7,7 @@ import type {
 import { useContentPagesStore } from "#content/app/stores/pages";
 import { resolveContentI18nConfig } from "#content/utils/i18n";
 import { normalizePagePath } from "#content/utils/page";
-import { deriveStem, normalizeSeoImage } from "#content/utils/page-documents";
+import { deriveStem, isPublicationState, normalizeSeoImage } from "#content/utils/page-documents";
 
 definePageMeta({
   middleware: ["auth", "role-auth"],
@@ -636,8 +636,7 @@ const openPublicPage = (path: string) => {
   window.open(publicRouteForPath(path), "_blank", "noopener");
 };
 
-const isPublicationState = (value: string): value is ContentPagePublicationState =>
-  value === "published" || value === "draft";
+const internalPages = runtimeConfig.public.content?.internalPages === true;
 
 const handlePublicationStateChange = async (
   page: ContentPageSummary,
@@ -656,10 +655,12 @@ const handlePublicationStateChange = async (
 
   try {
     await contentStore.updatePublicationState(page.path, value);
-    pageActionNotice.value =
-      value === "draft"
-        ? `Page "${page.title || page.path}" moved to draft.`
-        : `Page "${page.title || page.path}" published.`;
+    const action = {
+      published: "published",
+      draft: "moved to draft",
+      internal: "marked as internal and excluded from the sitemap",
+    };
+    pageActionNotice.value = `Page "${page.title || page.path}" ${action[value]}.`;
   } catch (error: any) {
     pageActionError.value =
       error?.data?.statusMessage ||
@@ -963,6 +964,7 @@ watch(totalPageCount, (value) => {
             <option value="all">All</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
+            <option v-if="internalPages" value="internal">Internal</option>
           </select>
         </label>
       </div>
@@ -1059,6 +1061,7 @@ watch(totalPageCount, (value) => {
               >
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
+                <option v-if="internalPages || page.publicationState === 'internal'" value="internal">Internal</option>
               </select>
             </td>
             <td>{{ formatTimestamp(page.updatedAt) }}</td>

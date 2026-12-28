@@ -2,6 +2,7 @@ import { createError } from '#database/http'
 import { getAllDocs, putDocument, type CouchDBDocument } from '#database/utils/couchdb'
 import { normalizePagePath, pageIdFromPath } from '#content/utils/page'
 import { normalizePublicationState, normalizeSeoImage } from '#content/utils/page-documents'
+import { CONTENT_PAGE_PUBLICATION_STATES } from '#content/types/content-page'
 import { buildLocalizedPath, resolveContentLocalePath } from '#content/utils/i18n'
 import { getContentDatabaseName } from './database'
 import {
@@ -11,7 +12,7 @@ import {
 } from './content-i18n'
 import { getEffectiveContentI18nConfig } from './content-i18n-settings'
 
-export const VALID_PUBLICATION_STATES = new Set(['published', 'draft'])
+export const VALID_PUBLICATION_STATES = new Set<string>(CONTENT_PAGE_PUBLICATION_STATES)
 
 export interface ContentPagePublicationInput {
   path?: unknown
@@ -58,7 +59,7 @@ const toResponseEntry = (
 }
 
 /**
- * Set a page's publication state (`published` | `draft`) on its default-locale
+ * Set a page's publication state on its default-locale
  * master document — the state every locale inherits. Shared by
  * `PATCH /api/content/pages/publication-state` and the control-plane page operations.
  *
