@@ -4,9 +4,8 @@ import { useSocialVideoMeta } from "#content/app/composables/useSocialVideoMeta"
 import type { MinimalContentDocument } from "#content/app/utils/contentBuilder";
 
 /**
- * Opt-in social and canonical tags. Apps that pass this get Open Graph / Twitter text tags, and,
- * when `siteUrl` is set, an absolute canonical link and `og:url`. Apps that omit it keep the
- * original output (title, description and the optional social image only).
+ * Opt in to Open Graph text, canonical URLs and Twitter summaries for pages without images.
+ * Pages with a social image always include the Twitter card's title and description.
  */
 interface ContentPageSocialOptions {
   /** Public origin of the site, e.g. `https://example.com`. Enables canonical + og:url. */
@@ -61,7 +60,7 @@ export const useContentPageMeta = (options: UseContentPageMetaOptions) => {
     const description =
       pageDocument.value?.seo.description ||
       defaultDescription;
-    const imageMeta = socialImageMeta.value ?? [];
+    const imageMeta = socialImageMeta.value;
 
     const meta: Array<{ name: string; content: string } | { property: string; content: string }> = [
       {
@@ -73,13 +72,18 @@ export const useContentPageMeta = (options: UseContentPageMetaOptions) => {
     ];
     const link: Array<Record<string, string>> = [];
 
+    if (social || imageMeta.length) {
+      meta.push({ name: "twitter:title", content: title });
+      if (description) {
+        meta.push({ name: "twitter:description", content: description });
+      }
+    }
+
     if (social) {
       meta.push(
         { property: "og:type", content: "website" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
-        { name: "twitter:title", content: title },
-        { name: "twitter:description", content: description },
       );
       if (social.siteName) {
         meta.push({ property: "og:site_name", content: social.siteName });
@@ -88,7 +92,7 @@ export const useContentPageMeta = (options: UseContentPageMetaOptions) => {
       if (locale) {
         meta.push({ property: "og:locale", content: locale });
       }
-      if (!imageMeta.some((entry) => "name" in entry && entry.name === "twitter:card")) {
+      if (!imageMeta.length) {
         meta.push({ name: "twitter:card", content: "summary" });
       }
       if (canonicalUrl.value) {

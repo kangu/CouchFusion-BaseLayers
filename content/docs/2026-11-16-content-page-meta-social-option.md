@@ -21,7 +21,10 @@ When `social` is passed, the head also gets `og:type=website`, `og:title`, `og:d
 `summary_large_image`), and, when `siteUrl` is non-empty, `og:url` plus `<link rel="canonical">`.
 The returned head now also has a `link` array.
 
-Apps that do not pass `social` render exactly as before. First consumer: `apps/radustanciu` (2026-11-16).
+Pages with a valid `seo.image` receive `twitter:card=summary_large_image`, `twitter:image`,
+`twitter:title` and a non-empty `twitter:description` when available, even without `social`.
+Pass the full computed head to `useHead` so crawlers receive the tags in the initial HTML.
+Without an image, only sites that pass `social` get a summary card.
 
 Update 2026-11-17: og:video tags are no longer part of the `social` option (the short-lived `videoSize`
 setting is removed). They are generated for every consumer from the page's stored video fields; see
