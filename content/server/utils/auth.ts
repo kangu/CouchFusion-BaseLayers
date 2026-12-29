@@ -1,20 +1,6 @@
-import { createError, getHeader, type H3Event } from '#database/http'
+import { readBrowserSession } from '#database/utils/browser-session'
+import { createError, type H3Event } from '#database/http'
 import { getDocument, getSession } from '#database/utils/couchdb'
-
-function extractAuthSessionCookie(cookieHeader: string | undefined): string | null {
-    if (!cookieHeader) {
-        return null
-    }
-
-    for (const part of cookieHeader.split(';')) {
-        const trimmed = part.trim()
-        if (trimmed.startsWith('AuthSession=')) {
-            return trimmed.substring('AuthSession='.length)
-        }
-    }
-
-    return null
-}
 
 /**
  * Loads current application roles from the CouchDB user document after the
@@ -57,8 +43,7 @@ const getSessionRoles = async (sessionCookie: string) => {
 export async function requireRoleSession(event: H3Event, roles: string | string[]) {
     const expectedRoles = Array.isArray(roles) ? roles : [roles]
 
-    const cookieHeader = getHeader(event, 'cookie')
-    const sessionCookie = extractAuthSessionCookie(cookieHeader)
+    const sessionCookie = readBrowserSession(event)
 
     if (!sessionCookie) {
         throw createError({
@@ -100,8 +85,7 @@ export async function requireContentEditorSession(event: H3Event) {
  * continue serving anonymous published content.
  */
 export async function resolveContentEditorSession(event: H3Event) {
-    const cookieHeader = getHeader(event, 'cookie')
-    const sessionCookie = extractAuthSessionCookie(cookieHeader)
+    const sessionCookie = readBrowserSession(event)
 
     if (!sessionCookie) {
         return null

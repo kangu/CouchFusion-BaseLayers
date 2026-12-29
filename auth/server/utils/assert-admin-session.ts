@@ -1,26 +1,9 @@
-import { createError, getHeader } from "#database/http";
+import { readBrowserSession } from "#database/utils/browser-session";
+import { createError } from "#database/http";
 import { getSession } from "#database/utils/couchdb";
 
-const extractAuthSessionCookie = (
-  cookieHeader?: string | null,
-): string | null => {
-  if (!cookieHeader) {
-    return null;
-  }
-
-  for (const segment of cookieHeader.split(";")) {
-    const [key, ...rest] = segment.trim().split("=");
-    if (key === "AuthSession") {
-      return rest.join("=");
-    }
-  }
-
-  return null;
-};
-
 export const assertAdminSession = async (event: any) => {
-  const cookieHeader = getHeader(event, "cookie");
-  const sessionToken = extractAuthSessionCookie(cookieHeader);
+  const sessionToken = readBrowserSession(event);
 
   if (!sessionToken) {
     throw createError({

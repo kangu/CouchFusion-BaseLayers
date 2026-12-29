@@ -1,22 +1,6 @@
-import { createError, defineEventHandler, getHeader, setResponseHeader, useRuntimeConfig } from "#database/http";
+import { readBrowserSession } from "#database/utils/browser-session";
+import { createError, defineEventHandler, setResponseHeader, useRuntimeConfig } from "#database/http";
 import { getAllDocs, getSession, getView } from "#database/utils/couchdb";
-
-const extractAuthSessionCookie = (
-  cookieHeader: string | undefined,
-): string | null => {
-  if (!cookieHeader) {
-    return null;
-  }
-
-  for (const part of cookieHeader.split(";")) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith("AuthSession=")) {
-      return trimmed.substring("AuthSession=".length);
-    }
-  }
-
-  return null;
-};
 
 export default defineEventHandler(async (event) => {
   try {
@@ -29,8 +13,7 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, "Pragma", "no-cache");
     setResponseHeader(event, "Expires", "0");
 
-    const cookieHeader = getHeader(event, "cookie");
-    const sessionCookie = extractAuthSessionCookie(cookieHeader);
+    const sessionCookie = readBrowserSession(event);
 
     if (!sessionCookie) {
       throw createError({

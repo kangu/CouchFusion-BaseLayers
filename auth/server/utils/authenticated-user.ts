@@ -1,4 +1,5 @@
-import { createError, getCookie, type H3Event } from "#database/http";
+import { readBrowserSession } from "#database/utils/browser-session";
+import { createError, type H3Event } from "#database/http";
 import { getDocument, getSession } from "#database/utils/couchdb";
 
 export interface AuthenticatedUserDoc extends Record<string, any> {
@@ -23,7 +24,7 @@ export interface AuthenticatedUserContext {
 export const requireAuthenticatedUser = async (
   event: H3Event,
 ): Promise<AuthenticatedUserContext> => {
-  const sessionToken = getCookie(event, "AuthSession");
+  const sessionToken = readBrowserSession(event);
 
   if (!sessionToken) {
     throw createError({

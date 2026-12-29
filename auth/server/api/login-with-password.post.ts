@@ -98,6 +98,9 @@ export default defineEventHandler(async (event) => {
         ? await getDocument<{ _id: string; name: string; salt?: string }>('_users', `org.couchdb.user:${result.name}`).catch(() => null)
         : null
     const issued = await issueSessionCookie(event, userDoc ?? (result.name ? { name: result.name } : null), config)
+    if (!issued && config.authHostCookie) {
+        throw createError({ statusCode: 503, statusMessage: 'Session unavailable' })
+    }
     if (!issued && result.setCookie) {
         console.warn('[auth] no CouchDB cookie secret available; falling back to the short CouchDB session')
         setHeader(event, 'Set-Cookie', result.setCookie)

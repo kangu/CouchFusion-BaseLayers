@@ -1,9 +1,10 @@
-import { createError, createEventStream, defineEventHandler, getCookie, setHeaders } from '#database/http'
+import { readBrowserSession } from '#database/utils/browser-session'
+import { createError, createEventStream, defineEventHandler, setHeaders } from '#database/http'
 import { validateCouchSession } from '../utils/couchSession'
 import { usersHub } from '../utils/usersHub'
 
 export default defineEventHandler(async (event) => {
-  const user = await validateCouchSession(getCookie(event, 'AuthSession'))
+  const user = await validateCouchSession(readBrowserSession(event))
   if (!user) {
     throw createError({
       statusCode: 401,

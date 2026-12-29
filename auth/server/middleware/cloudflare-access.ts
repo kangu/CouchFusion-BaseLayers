@@ -9,6 +9,7 @@ import {
   setRequestCookieHeader,
   useRuntimeConfig,
 } from '#database/http'
+import { browserSessionName } from '#database/utils/browser-session'
 import { generateAuthSessionCookie } from '#database/utils/couchdb'
 import { accessSettings, mappedAccessUser, verifiedAccessEmail } from '../utils/cloudflare-access'
 import { resolveCookieSecret, resolveCookieSalt } from '../utils/session-cookie'
@@ -34,9 +35,10 @@ export default defineEventHandler(async event => {
 
   // Only downstream handlers receive this credential. The browser continues to
   // authenticate with Access, so a removed mapping takes effect on its next request.
-  const cookie = generateAuthSessionCookie(name, secret, salt, 0).split(';')[0]
+  const prefix = browserSessionName(config) + '='
+  const cookie = generateAuthSessionCookie(name, secret, salt, 0).split(';')[0]!.replace(/^AuthSession=/, prefix)
   const others = (getHeader(event, 'cookie') || '').split(';').map(part => part.trim())
-    .filter(part => part && !part.startsWith('AuthSession='))
+    .filter(part => part && !part.startsWith(prefix))
   setRequestCookieHeader(event, [...others, cookie].join('; '))
   event.context.cloudflareAccess = true
   setHeader(event, 'cache-control', 'private, no-store')

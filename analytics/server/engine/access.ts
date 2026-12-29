@@ -1,9 +1,10 @@
+import { readBrowserSession } from "#database/utils/browser-session";
 /**
  * Access control for analytics read/admin APIs, based on the CouchDB session.
  * `admin` (or `_admin`) sees everything; other users see sites whose
  * `allowedRoles` intersect their roles. Denials are 404, like the auth layer.
  */
-import { createError, getHeader, type H3Event } from "#database/http";
+import { createError, type H3Event } from "#database/http";
 import { getSession } from "#database/utils/couchdb";
 import type { SiteDoc } from "./types";
 
@@ -13,23 +14,13 @@ export interface AnalyticsUser {
   isAdmin: boolean;
 }
 
-const sessionCookie = (event: H3Event): string | null => {
-  const header = getHeader(event, "cookie");
-  if (!header) return null;
-  for (const segment of header.split(";")) {
-    const [key, ...rest] = segment.trim().split("=");
-    if (key === "AuthSession") return rest.join("=") || null;
-  }
-  return null;
-};
-
 export const notFound = () => createError({ statusCode: 404, statusMessage: "Not found" });
 
 /** Resolves the logged-in CouchDB user, or null. */
 export const getAnalyticsUser = async (event: H3Event): Promise<AnalyticsUser | null> => {
   const cached = event.context.analyticsUser as AnalyticsUser | null | undefined;
   if (cached !== undefined) return cached;
-  const token = sessionCookie(event);
+  const token = readBrowserSession(event);
   let user: AnalyticsUser | null = null;
   if (token) {
     const session = await getSession({ authSessionCookie: token });

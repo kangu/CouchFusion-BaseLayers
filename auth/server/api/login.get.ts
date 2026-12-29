@@ -1,24 +1,8 @@
+import { readBrowserSession } from "#database/utils/browser-session";
 // Check user session and return user data if authenticated
 
-import {defineEventHandler, createError, getHeader, setResponseHeader} from "#database/http"
+import {defineEventHandler, createError, setResponseHeader} from "#database/http"
 import { getSession, getDocument } from '#database/utils/couchdb'
-
-/**
- * Helper function to extract AuthSession cookie value from cookie header
- */
-function extractAuthSessionCookie(cookieHeader: string | undefined): string | null {
-    if (!cookieHeader) return null
-
-    const cookies = cookieHeader.split(';')
-    for (const cookie of cookies) {
-        const trimmed = cookie.trim()
-        if (trimmed.startsWith('AuthSession=')) {
-            return trimmed.substring('AuthSession='.length)
-        }
-    }
-
-    return null
-}
 
 export default defineEventHandler(async (event) => {
     try {
@@ -27,8 +11,7 @@ export default defineEventHandler(async (event) => {
         setResponseHeader(event, 'Pragma', 'no-cache')
         setResponseHeader(event, 'Expires', '0')
         // Extract AuthSession cookie from request headers
-        const cookieHeader = getHeader(event, 'cookie')
-        const authSessionCookie = extractAuthSessionCookie(cookieHeader)
+        const authSessionCookie = readBrowserSession(event)
 
         if (!authSessionCookie) {
             throw createError({

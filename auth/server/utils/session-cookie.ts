@@ -1,4 +1,5 @@
 import { setHeader, type H3Event, useRuntimeConfig } from "#database/http";
+import { browserSessionName } from "#database/utils/browser-session";
 import { generateAuthSessionCookie, getSession } from "#database/utils/couchdb";
 import {
   buildCouchEnvSection,
@@ -172,9 +173,17 @@ export const issueSessionCookie = async (
     console.warn(`[auth] CouchDB rejected the issued session cookie for ${user.name}`);
     return false;
   }
-  setHeader(event, "Set-Cookie", cookie);
+  setHeader(event, "Set-Cookie", browserCookie(cookie, runtimeConfig));
   return true;
 };
+
+// Only translate the name after CouchDB has verified its own cookie.
+export function browserCookie(cookie: string, config: RuntimeConfigLike) {
+  const name = browserSessionName(config);
+  if (name === "AuthSession") return cookie;
+  const secure = cookie.includes("; Secure") ? "" : "; Secure";
+  return cookie.replace(/^AuthSession=/, name + "=") + secure;
+}
 
 /** Ask CouchDB whether a `Set-Cookie` value authenticates as `name`. */
 export const couchAccepts = async (

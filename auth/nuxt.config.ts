@@ -33,6 +33,8 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    // Opt in per HTTPS consumer. Development and other sites keep AuthSession.
+    authHostCookie: false,
     cloudflareAccessRedirectHome: true,
     cloudflareAccessIssuer: "",
     cloudflareAccessAudience: "",
