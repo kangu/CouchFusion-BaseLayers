@@ -110,9 +110,44 @@ const seedGlobalComponentsSettings = async () => {
   });
 };
 
-describe("global components admin API", () => {
+describe("global components API", () => {
   beforeEach(async () => {
     await resetHarness(contentHarness);
+  });
+
+  it("publishes only enabled rendering data and keeps the editor audit trail private", async () => {
+    const visible = {
+      id: "GlobalFooter",
+      component: "pinecrest-footer",
+      enabled: true,
+      defaultProps: { title: "Footer" },
+      defaultPropsByLocale: { ro: { title: "Subsol" } },
+    };
+    const audit = { updatedAt: "2026-12-01T00:00:00Z", updatedBy: "footer-editor" };
+    await putDocument(contentHarness.getContext().databaseName, {
+      _id: "content-settings:global-components",
+      type: "content-global-components",
+      entries: [
+        { ...visible, ...audit },
+        { ...visible, id: "HiddenFooter", enabled: false },
+      ],
+      ...audit,
+    });
+
+    const read = (await import("../server/api/content/global-components.get")).default;
+    const path = "/api/content/global-components";
+    expect(await read(createMockEvent({ path }))).toStrictEqual({
+      success: true,
+      components: [visible],
+    });
+
+    const admin = await seedAdminUser(contentHarness);
+    const headers = { cookie: admin.setCookie?.split(";")[0] ?? "" };
+    const readAdmin = (await import("../server/api/content/global-components/admin.get")).default;
+    const { settings } = await readAdmin(createMockEvent({ headers }));
+    expect(settings).toMatchObject(audit);
+    expect(settings.entries[0]).toMatchObject({ ...visible, ...audit });
+    expect(settings.entries[1]).toMatchObject({ id: "HiddenFooter", enabled: false });
   });
 
   it("blocks deleting a global component that is still used on pages", async () => {

@@ -46,9 +46,17 @@ export const getGlobalComponentsSettings = async (): Promise<ContentGlobalCompon
   return toSettingsDoc(doc);
 };
 
-export const getEffectiveGlobalComponentEntries = async (): Promise<ContentGlobalComponentEntry[]> => {
+// Both the public API and app-specific SSR loaders use this read path.
+// Keep audit fields on the settings document returned to administrators.
+export const getEffectiveGlobalComponentEntries = async () => {
   const settings = await getGlobalComponentsSettings();
-  return settings?.entries ?? [];
+  return (settings?.entries ?? []).map((entry) => ({
+    id: entry.id,
+    component: entry.component,
+    enabled: entry.enabled,
+    defaultProps: entry.defaultProps,
+    defaultPropsByLocale: entry.defaultPropsByLocale,
+  }));
 };
 
 export const saveGlobalComponentsSettings = async (payload: {
