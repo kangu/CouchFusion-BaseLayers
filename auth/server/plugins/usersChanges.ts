@@ -28,12 +28,16 @@ export default ({ hooks }: ServerApp) => {
   }
 
   const controller = new AbortController()
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let backoffMs = 1000
   let pending: Promise<void>
   hooks.hook('close', async () => {
     controller.abort()
     clearTimeout(retry)
+    // On Node 22, aborting fetch can leave a long-lived body read pending
+    // after GC. Cancel the locked stream directly before awaiting the follower.
+    await reader?.cancel().catch(() => {}) // Already aborted on some runtimes.
     await pending
   })
 
@@ -53,8 +57,9 @@ export default ({ hooks }: ServerApp) => {
         }
       })
 
-      if (!response.ok || !response.body) {
+      if (controller.signal.aborted || !response.ok || !response.body) {
         await response.body?.cancel()
+        if (controller.signal.aborted) return
         throw new Error(`HTTP ${response.status} ${response.statusText}`)
       }
 
@@ -62,7 +67,7 @@ export default ({ hooks }: ServerApp) => {
       backoffMs = 1000
       console.log('[UsersChanges] Connected to _users changes feed')
 
-      const reader = response.body.getReader()
+      reader = response.body.getReader()
       const decoder = new TextDecoder()
       let buffer = ''
 
@@ -89,10 +94,13 @@ export default ({ hooks }: ServerApp) => {
         }
       }
 
-      console.log('[UsersChanges] Stream ended, reconnecting...')
+      if (!controller.signal.aborted) console.log('[UsersChanges] Stream ended, reconnecting...')
     } catch (error) {
       if (controller.signal.aborted) return
       console.error('[UsersChanges] Connection error:', error)
+    } finally {
+      reader?.releaseLock()
+      reader = undefined
     }
 
     // Reconnect with exponential backoff
