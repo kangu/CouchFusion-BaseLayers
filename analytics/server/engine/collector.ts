@@ -6,7 +6,8 @@ import { randomBytes } from "node:crypto";
 import { getRequestHeader, type H3Event } from "#database/http";
 import type { EngineConfig } from "./config";
 import { attachExperimentAssignments } from "./experiment-ingestion";
-import { buildRawEvent } from "./hit";
+import { buildRawEvent, parseHitTarget } from "./hit";
+import { countGpcPageview } from "./gpc-pageviews";
 import { resolveGeo } from "./geo";
 import { ipMatchesCidrs, resolveClient } from "./net";
 import { getDailySalt, visitorHash } from "./identity";
@@ -72,21 +73,30 @@ const runPipeline = async (
 
   const userAgent = getRequestHeader(event, "user-agent") || "";
   if (isBot(userAgent)) return "bot";
-  if (
-    config.respectDnt &&
-    (getRequestHeader(event, "dnt") === "1" || getRequestHeader(event, "sec-gpc") === "1")
-  ) {
-    return "dnt";
-  }
-  const client = resolveClient(event, config.trustHeaders);
-  const ip = client.ip;
-  if (ipMatchesCidrs(ip, config.ignoreIps)) return "ignored_ip";
+  if (config.respectDnt && getRequestHeader(event, "dnt") === "1") return "dnt";
+  const gpc = config.respectDnt && getRequestHeader(event, "sec-gpc") === "1";
+  if (gpc && !config.reportGpcPageviews) return "dnt";
+  // Only inspect forwarding headers for excluded traffic when an IP rule needs them.
+  const checkedClient = config.ignoreIps.length ? resolveClient(event, config.trustHeaders) : null;
+  if (checkedClient && ipMatchesCidrs(checkedClient.ip, config.ignoreIps)) return "ignored_ip";
 
   const site = await resolveTargetSite(config);
   if (!site.enabled) return "disabled";
 
+  // Stop before deriving a visitor hash, parsing browser details or reading cookies.
+  if (gpc) {
+    const target = parseHitTarget(body, site);
+    if (!target.ok) return target.reason;
+    const hasPage = [payload.url, payload.pathname].some(value => typeof value === "string" && value.trim());
+    if (target.t === "pv" && hasPage && !target.url.searchParams.has("inline-preview")) {
+      await countGpcPageview(config, site, now);
+    }
+    return "dnt";
+  }
+
+  const client = checkedClient ?? resolveClient(event, config.trustHeaders);
   const salt = await getDailySalt(config, localDay(now, site.timezone));
-  const visitor = visitorHash(salt, site.id, ip, userAgent);
+  const visitor = visitorHash(salt, site.id, client.ip, userAgent);
   if (isRateLimited(`${site.id}:${visitor}`, now)) return "rate_limited";
 
   const geo = resolveGeo(event, (payload as any).timezone, config.geoSource, client.geoHeaders);

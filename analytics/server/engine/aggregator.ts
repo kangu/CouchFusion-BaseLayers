@@ -345,6 +345,7 @@ export const resetSiteData = async (config: EngineConfig, site: SiteDoc) => {
   for (const raw of await listRawDbs(config)) deleted += await purgeRange(raw, `${site.id}:`, `${site.id}:\ufff0`);
   deleted += await purgeRange(db, `agg:${site.id}:`, `agg:${site.id}:\ufff0`);
   deleted += await purgeRange(db, `imp:${site.id}:`, `imp:${site.id}:\ufff0`);
+  deleted += await purgeRange(db, `gpc:${site.id}:`, `gpc:${site.id}:\ufff0`);
   deleted += await purgeRange(db, `state:${site.id}`, `state:${site.id}`);
   await upsertDoc(db, resetMarkerId(site.id), (current) => ({ ...(current ?? { _id: resetMarkerId(site.id) }), at: Date.now() }));
   tails.delete(`${config.dbPrefix}:${site.id}`);

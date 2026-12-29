@@ -31,6 +31,8 @@ export interface EngineConfig {
   dbPrefixSource: DbPrefixSource;
   rawRetentionMonths: number;
   respectDnt: boolean;
+  /** Opt-in site-wide daily count only. Never creates a GPC visitor or session. */
+  reportGpcPageviews?: boolean;
   ignoreIps: ReturnType<typeof parseCidrList>;
   geoSource: GeoSource;
   /** Which forwarding headers to trust for client IP and geo (see net.ts). */
@@ -231,6 +233,7 @@ export const resolveEngineConfig = async (
         legacyDbExists: hasExplicitDbPrefix(values) ? false : await legacyDbExists(slug),
       };
       const config = buildEngineConfig(slug, values, true, naming);
+      config.reportGpcPageviews = runtimeConfig.analytics?.reportGpcPageviews === true;
       lastGood = config;
       if (failing) console.info(`[analytics] _config ${section} is readable again`);
       failing = false;

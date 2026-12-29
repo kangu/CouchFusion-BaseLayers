@@ -7,6 +7,8 @@ import { ref, watch } from "vue";
 import type { AnalyticsApi } from "../composables/useAnalyticsApi";
 import { errorMessage } from "../composables/useAnalyticsApi";
 import type { AnalyticsState } from "../composables/useAnalyticsState";
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
+import GpcPageviews from "./GpcPageviews.vue";
 import KpiCards from "./KpiCards.vue";
 import MetricPanel from "./MetricPanel.vue";
 import TimeChart from "./TimeChart.vue";
@@ -22,6 +24,8 @@ const props = defineProps<{
 const overview = ref<any>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const checkedAt = ref("");
+const refreshKey = ref(0);
 
 const PANELS = [
   { title: "Pages", tabs: [{ dim: "page", label: "Top pages" }, { dim: "entry", label: "Entry" }, { dim: "exit", label: "Exit" }, { dim: "title", label: "Titles" }, { dim: "host", label: "Hosts" }] },
@@ -33,24 +37,38 @@ const PANELS = [
 
 // local page api
 let loadSequence = 0;
-const load = async () => {
+const load = async (refresh = false) => {
   if (!props.state.siteId.value) return;
   const sequence = ++loadSequence;
   loading.value = true;
-  overview.value = null;
+  if (!refresh) {
+    overview.value = null;
+    checkedAt.value = "";
+  }
   error.value = null;
   try {
     const result = await props.api.get(`site/overview`, {
       ...props.state.params.value,
       compare: props.state.compare.value ? "1" : undefined,
     });
-    if (sequence === loadSequence) overview.value = result;
+    if (sequence === loadSequence) {
+      overview.value = result;
+      checkedAt.value = new Date().toLocaleTimeString();
+    }
   } catch (err) {
     if (sequence === loadSequence) error.value = errorMessage(err);
   } finally {
     if (sequence === loadSequence) loading.value = false;
   }
 };
+
+// Refresh the existing panels in place so their tabs, searches and map zoom survive.
+const refresh = () => {
+  if (loading.value || !props.state.siteId.value) return;
+  refreshKey.value++;
+  void load(true);
+};
+if (!props.api.readonly) useVisibleRefresh(refresh, 30_000);
 
 // watchers
 watch(
@@ -62,6 +80,15 @@ watch(
 
 <template>
   <div>
+    <div v-if="!api.readonly" class="cfa-row cfa-small cfa-muted cfa-refresh">
+      <GpcPageviews :count="overview?.gpcPageviews" />
+      <div class="cfa-row cfa-refresh-actions">
+        <span v-if="checkedAt">Last checked {{ checkedAt }} · Every 30 s</span>
+        <button type="button" class="cfa-btn cfa-btn-sm" :disabled="loading" @click="refresh">
+          {{ loading ? "Checking…" : "Refresh" }}
+        </button>
+      </div>
+    </div>
     <p v-if="error" class="cfa-error">{{ error }}</p>
     <section v-if="state.experiment.value" class="cfa-card" style="margin-bottom: 16px">
       <div class="experiment-heading">
@@ -91,7 +118,7 @@ watch(
       </template>
     </section>
     <KpiCards :totals="overview?.totals ?? null" :previous="overview?.previous?.totals ?? null" :revenue="overview?.revenue" />
-    <section class="cfa-card" style="margin-bottom: 16px" :style="{ opacity: loading ? 0.6 : 1 }">
+    <section class="cfa-card" style="margin-bottom: 16px">
       <TimeChart
         v-if="overview"
         :series="overview.series"
@@ -100,13 +127,15 @@ watch(
       />
       <div v-else-if="loading" class="cfa-empty">Loading…</div>
     </section>
-    <WorldMap :api="api" :state="state" />
+    <WorldMap :api="api" :state="state" :refresh-key="refreshKey" />
     <div class="cfa-grid cfa-grid-2">
-      <MetricPanel v-for="panel in PANELS" :key="panel.title" :api="api" :state="state" :title="panel.title" :tabs="panel.tabs" />
+      <MetricPanel v-for="panel in PANELS" :key="panel.title" :api="api" :state="state" :title="panel.title" :tabs="panel.tabs" :refresh-key="refreshKey" />
     </div>
   </div>
 </template>
 
 <style scoped>
+.cfa-refresh { margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.cfa-refresh-actions { margin-left: auto; }
 .experiment-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 </style>

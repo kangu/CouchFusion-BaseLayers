@@ -62,6 +62,7 @@ const buildOptions = (): import("apexcharts").ApexOptions => {
     dataLabels: { enabled: false },
     legend: { position: "top", horizontalAlign: "right", labels: { colors: palette.text } },
     grid: { borderColor: palette.grid, strokeDashArray: 3 },
+    responsive: [{ breakpoint: 640, options: { xaxis: { tickAmount: Math.min(4, props.series.length) } } }],
     xaxis: { categories: props.series.map((p) => label(p.t)), tickAmount: Math.min(12, props.series.length), labels: { rotate: 0, hideOverlappingLabels: true, style: { colors: palette.text } }, axisTicks: { show: false }, axisBorder: { color: palette.grid } },
     yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: palette.text }, formatter: (v: number) => (Number.isFinite(v) ? String(Math.round(v)) : "") } },
     tooltip: { shared: true, intersect: false, x: { formatter: (_: number, o: any) => props.series[o?.dataPointIndex]?.t ?? "" } },

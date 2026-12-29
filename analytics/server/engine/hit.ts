@@ -66,17 +66,19 @@ export const normalizePath = (path: string): string => {
   return normalized.slice(0, 500);
 };
 
-/** Builds the raw document for one tracked hit. */
-export const buildRawEvent = (ctx: HitContext): HitResult => {
-  const body = ctx.body as Record<string, any> | null;
+/** Apply the same type, hostname and route checks before either counting or enriching a hit. */
+export const parseHitTarget = (input: unknown, site: SiteDoc):
+  | { ok: false; reason: "invalid" | "host" | "excluded" }
+  | { ok: true; payload: Record<string, any>; hostname: string; url: URL; path: string; name: string | null; t: RawEvent["t"] } => {
+  const body = input as Record<string, any> | null;
   if (!body || typeof body !== "object") return { ok: false, reason: "invalid" };
   const type = body.type ?? "event";
   if (type !== "event" && type !== "identify") return { ok: false, reason: "invalid" };
   const payload = body.payload;
   if (!payload || typeof payload !== "object") return { ok: false, reason: "invalid" };
 
-  const hostname = str(payload.hostname, 253)?.toLowerCase() ?? ctx.site.domains[0] ?? "unknown";
-  if (!hostAllowed(ctx.site, hostname)) return { ok: false, reason: "host" };
+  const hostname = str(payload.hostname, 253)?.toLowerCase() ?? site.domains[0] ?? "unknown";
+  if (!hostAllowed(site, hostname)) return { ok: false, reason: "host" };
 
   const rawUrl = str(payload.url, 2000) ?? str(payload.pathname, 2000) ?? "/";
   let url: URL;
@@ -87,12 +89,19 @@ export const buildRawEvent = (ctx: HitContext): HitResult => {
   }
 
   const path = normalizePath(url.pathname);
-  const isExcluded = createExclusionMatcher(ctx.site.excludedPaths);
+  const isExcluded = createExclusionMatcher(site.excludedPaths);
   if (isExcluded(path) || isExcluded(url.pathname)) return { ok: false, reason: "excluded" };
 
   const name = str(payload.name, 100);
   const t: RawEvent["t"] = type === "identify" ? "id" : name ? "ev" : "pv";
+  return { ok: true, payload, hostname, url, path, name, t };
+};
 
+/** Builds the raw document for one tracked hit. */
+export const buildRawEvent = (ctx: HitContext): HitResult => {
+  const target = parseHitTarget(ctx.body, ctx.site);
+  if (!target.ok) return target;
+  const { payload, hostname, url, path, name, t } = target;
   const referrer = parseReferrer(payload.referrer, [hostname, ...ctx.site.domains]);
   const utm = parseUtm(url.searchParams);
   const channel = classifyChannel(referrer, utm, hasClickId(url.searchParams));

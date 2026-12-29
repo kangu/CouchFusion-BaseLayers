@@ -16,6 +16,7 @@ import { WORLD_COLS, WORLD_DOTS, WORLD_REGIONS, WORLD_ROWS } from "../utils/worl
 const props = defineProps<{
   api: AnalyticsApi;
   state: AnalyticsState;
+  refreshKey?: number;
 }>();
 
 // static data
@@ -100,12 +101,12 @@ const summary = computed(() => {
   if (!visitors.value.size) return loading.value ? "Loading…" : "No country data for this period";
   const count = scoped.value.length;
   const prefix = region.value ? `${WORLD_REGIONS[region.value]!.name} · ` : "";
-  return `${prefix}${count} ${count === 1 ? "country" : "countries"} · ${formatNumber(scopedTotal.value)} visitors`;
+  return `${prefix}${count} ${count === 1 ? "country" : "countries"} · ${formatNumber(scopedTotal.value)} ${scopedTotal.value === 1 ? "visitor" : "visitors"}`;
 });
 
 // local page api
 let requestSequence = 0;
-const load = async () => {
+const load = async (refresh = false) => {
   if (!props.state.siteId.value) return;
   const request = ++requestSequence;
   loading.value = true;
@@ -116,7 +117,7 @@ const load = async () => {
   } catch (err) {
     if (request !== requestSequence) return;
     error.value = errorMessage(err);
-    rows.value = [];
+    if (!refresh) rows.value = [];
   } finally {
     if (request === requestSequence) {
       loading.value = false;
@@ -365,6 +366,7 @@ onBeforeUnmount(() => {
 });
 
 // watchers
+watch(() => props.refreshKey, () => { if (!loading.value) void load(true); });
 watch(() => [props.state.siteId.value, props.state.params.value], () => void load(), { immediate: true, deep: true });
 </script>
 

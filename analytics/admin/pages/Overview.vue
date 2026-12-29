@@ -20,7 +20,7 @@ const state = useAnalyticsState(api, true);
 </script>
 
 <template>
-  <AnalyticsFrame title="Analytics" subtitle="Self-hosted traffic analytics">
+  <AnalyticsFrame title="Analytics" subtitle="Totals update about once a minute. This page checks every 30 seconds.">
     <template #actions>
       <NuxtLink class="cfa-btn" to="/admin/analytics/realtime">● Realtime</NuxtLink>
     </template>

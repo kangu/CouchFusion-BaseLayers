@@ -12,6 +12,7 @@ import { DIMENSION_LABELS, formatDimValue, formatDuration, formatNumber, formatP
 const props = withDefaults(defineProps<{
   api: AnalyticsApi;
   state: AnalyticsState;
+  refreshKey?: number;
   title: string;
   tabs: Array<{ dim: string; label?: string }>;
   limit?: number;
@@ -40,7 +41,7 @@ const exportUrl = computed(() =>
 
 // local page api
 let requestSequence = 0;
-const load = async () => {
+const load = async (refresh = false) => {
   if (!props.state.siteId.value) return;
   const request = ++requestSequence;
   loading.value = true;
@@ -59,7 +60,7 @@ const load = async () => {
   } catch (err) {
     if (request !== requestSequence) return;
     error.value = errorMessage(err);
-    rows.value = [];
+    if (!refresh) rows.value = [];
   } finally {
     if (request === requestSequence) loading.value = false;
   }
@@ -86,6 +87,7 @@ const share = (row: any) => {
 };
 
 // watchers
+watch(() => props.refreshKey, () => { if (!loading.value) void load(true); });
 watch(
   () => [props.state.siteId.value, props.state.params.value, active.value, expanded.value, props.extraQuery],
   () => void load(),
@@ -119,8 +121,8 @@ watch(search, () => {
     </div>
     <input v-if="expanded" v-model="search" class="cfa-input cfa-metric-search" type="search" placeholder="Search…" />
     <p v-if="error" class="cfa-error">{{ error }}</p>
-    <div v-else-if="!rows.length" class="cfa-empty">{{ loading ? "Loading…" : "No data for this period" }}</div>
-    <table v-else class="cfa-table cfa-metric-table" :class="{ 'is-loading': loading }">
+    <div v-if="!error && !rows.length" class="cfa-empty">{{ loading ? "Loading…" : "No data for this period" }}</div>
+    <table v-if="rows.length" class="cfa-table cfa-metric-table" :class="{ 'is-loading': loading }">
       <thead>
         <tr>
           <th>{{ tabs.find((t) => t.dim === active)?.label ?? DIMENSION_LABELS[active] ?? active }}</th>

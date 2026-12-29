@@ -2,13 +2,14 @@
 /**
  * /admin/analytics/realtime — last 30 minutes, refreshed every 10 seconds.
  */
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import AnalyticsFrame from "../components/AnalyticsFrame.vue";
-import AnalyticsToolbar from "../components/AnalyticsToolbar.vue";
+import GpcPageviews from "../components/GpcPageviews.vue";
 import SiteGate from "../components/SiteGate.vue";
 import TimeChart from "../components/TimeChart.vue";
 import { createAnalyticsApi, errorMessage } from "../composables/useAnalyticsApi";
 import { useAnalyticsState } from "../composables/useAnalyticsState";
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import { formatDimValue, formatNumber } from "../utils/format";
 
 definePageMeta({ middleware: ["auth", "role-auth"], authAllowedRoles: ["admin", "analytics_viewer"] });
@@ -21,28 +22,23 @@ const state = useAnalyticsState(api);
 // local data
 const data = ref<any>(null);
 const error = ref<string | null>(null);
-let timer: ReturnType<typeof setInterval> | null = null;
+let loading = false;
 
 // local page api
 const load = async () => {
-  if (!state.siteId.value) return;
+  if (!state.siteId.value || loading) return;
+  loading = true;
   try {
     data.value = await api.get(`site/realtime`);
     error.value = null;
   } catch (err) {
     error.value = errorMessage(err);
+  } finally {
+    loading = false;
   }
 };
 
-// lifecycle
-onMounted(() => {
-  timer = setInterval(() => {
-    if (document.visibilityState === "visible") void load();
-  }, 10_000);
-});
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer);
-});
+useVisibleRefresh(load, 10_000);
 
 // watchers
 watch(() => state.siteId.value, () => void load(), { immediate: true });
@@ -51,7 +47,11 @@ watch(() => state.siteId.value, () => void load(), { immediate: true });
 <template>
   <AnalyticsFrame title="Realtime" subtitle="Activity in the last 30 minutes · refreshes every 10 s">
     <SiteGate :state="state">
-      <AnalyticsToolbar :state="state" :show-compare="false" />
+      <div class="cfa-row" style="margin-bottom: 16px">
+        <strong>{{ state.site.value?.name }}</strong>
+        <span class="cfa-small cfa-muted">Last 30 minutes · Updates every 10 s</span>
+        <GpcPageviews :count="data?.gpcPageviewsToday" today />
+      </div>
       <p v-if="error" class="cfa-error">{{ error }}</p>
       <template v-if="data">
         <div class="cfa-kpis">
@@ -66,7 +66,7 @@ watch(() => state.siteId.value, () => void load(), { immediate: true });
         <div class="cfa-grid cfa-grid-3" style="margin-bottom: 16px">
           <section v-for="block in [{ key: 'pages', title: 'Active pages', dim: 'page' }, { key: 'referrers', title: 'Referrers', dim: 'referrer' }, { key: 'countries', title: 'Countries', dim: 'country' }]" :key="block.key" class="cfa-card">
             <h2>{{ block.title }}</h2>
-            <div v-if="!data[block.key].length" class="cfa-empty">Nobody here right now</div>
+            <div v-if="!data[block.key].length" class="cfa-empty">No data in the last 30 minutes</div>
             <table v-else class="cfa-table">
               <tr v-for="row in data[block.key]" :key="row.value">
                 <td class="cfa-truncate">{{ formatDimValue(block.dim, row.value) }}</td>
@@ -77,7 +77,7 @@ watch(() => state.siteId.value, () => void load(), { immediate: true });
         </div>
         <section class="cfa-card cfa-scroll-x">
           <h2>Latest activity</h2>
-          <div v-if="!data.recent.length" class="cfa-empty">No activity in the last 30 minutes</div>
+          <div v-if="!data.recent.length" class="cfa-empty">No recorded visits in the last 30 minutes</div>
           <table v-else class="cfa-table">
             <thead><tr><th>Time</th><th>Type</th><th>Page / event</th><th>Country</th><th>Device</th><th>Referrer</th></tr></thead>
             <tbody>

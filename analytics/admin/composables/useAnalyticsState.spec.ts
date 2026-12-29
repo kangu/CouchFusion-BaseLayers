@@ -19,6 +19,19 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it("loads the site for authorized viewers without requesting admin-only engine status", async () => {
+  const { state } = openDashboard();
+  const get = vi.fn(async (url: string) => {
+    if (url !== "/analytics/site") throw new Error("Not found");
+    return { site: { id: "viewer-site" } };
+  });
+  vi.stubGlobal("$fetch", get);
+  await state.loadSites();
+  expect(state.siteError.value).toBeNull();
+  expect(state.siteId.value).toBe("viewer-site");
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
 it("restores the selected period for new dashboard pages and honours explicit links", () => {
   const { state, route } = openDashboard({ compare: "1" });
   expect(state.params.value.range).toBe("7d");

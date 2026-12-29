@@ -251,8 +251,8 @@ onMounted(() => {
           That's expected if someone is faking them. If this site really is behind Cloudflare with another proxy in between, set "Trust forwarding headers" to <code>cloudflare</code>.
         </p>
         <p class="cfa-small cfa-muted" style="margin: 0">
-          Since this server started: <strong>{{ status.outcomes?.stored ?? 0 }}</strong> hits stored<template v-if="dropped.length">; dropped: {{ dropped.join(", ") }}</template>.
-          <template v-if="status.outcomes?.dnt"> To count browsers that send those privacy signals, set "Respect Do-Not-Track / GPC" to false.</template>
+          This server process has stored <strong>{{ status.outcomes?.stored ?? 0 }}</strong> hits since startup<template v-if="dropped.length"> and dropped {{ dropped.join(", ") }}</template>.
+          These diagnostics exclude traffic handled by a separate public server. See Realtime for recent visits.
         </p>
         <p v-if="status.configLoaded === false" class="cfa-error" style="margin: 0">
           CouchDB <code>_config</code> {{ status.section }} can't be read, so nothing is being stored. It retries every few seconds.

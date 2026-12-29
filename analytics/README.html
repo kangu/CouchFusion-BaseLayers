@@ -285,7 +285,7 @@ const onSignup = () =&gt; analytics.trackEvent("signup", { plan: "pro" });
   <tr><td><code>analytics_default_site_id</code></td><td>app slug</td><td>Id of the app's website record. Rarely needs setting.</td></tr>
   <tr><td><code>analytics_db_prefix</code></td><td><code>&lt;dbLoginPrefix&gt;-analytics</code> (existing installs: <code>analytics_&lt;slug&gt;</code>)</td><td>Main database name; see Operations</td></tr>
   <tr><td><code>analytics_raw_retention_months</code></td><td><code>13</code></td><td>Raw hits older than this are deleted. Rollups are kept.</td></tr>
-  <tr><td><code>analytics_respect_dnt</code></td><td><code>true</code></td><td>Drop hits with <code>DNT: 1</code> or <code>Sec-GPC: 1</code></td></tr>
+  <tr><td><code>analytics_respect_dnt</code></td><td><code>true</code></td><td>Exclude hits with <code>DNT: 1</code> or <code>Sec-GPC: 1</code> from tracking</td></tr>
   <tr><td><code>analytics_ignore_ips</code></td><td>—</td><td>Comma-separated IPs or CIDRs to ignore</td></tr>
   <tr><td><code>analytics_trust_headers</code></td><td><code>auto</code></td><td><code>auto</code>: trust Cloudflare's IP and geo headers only on requests that came from a Cloudflare address. <code>cloudflare</code>: always trust them. <code>all</code>: trust every forwarding header as sent (old behavior).</td></tr>
   <tr><td><code>analytics_geo_source</code></td><td><code>auto</code></td><td><code>auto</code>: CDN header, otherwise the browser time zone. <code>header</code>: CDN headers only. <code>timezone</code>: time zone only. <code>none</code>: no geo.</td></tr>
@@ -294,6 +294,7 @@ const onSignup = () =&gt; analytics.trackEvent("signup", { plan: "pro" });
   <tr><td><code>analytics_max_scan_days</code></td><td><code>31</code></td><td>Longest range for filters, reports and sessions</td></tr>
 </table></div>
 <p>Website settings (name, domains, timezone, excluded paths, goals, viewer roles, share link) are edited on the <em>Settings</em> page.</p>
+<p>Apps can enable <code>runtimeConfig.analytics.reportGpcPageviews</code> on both servers. With <code>analytics_respect_dnt</code> enabled, eligible GPC pageviews increment one anonymous count per site-local day. No visitor hash, raw event, path, device or session is stored. DNT always takes precedence. The option defaults to off. Authenticated Realtime shows today's count separately and Overview shows the selected calendar days. Filters, experiments, rolling 24-hour ranges and public shares omit the count.</p>
 
 <h3 id="geo">Country detection</h3>
 <p>Country comes from one of two places, chosen by <code>analytics_geo_source</code> (default <code>auto</code>: the header when there is one, otherwise the time zone). No IP database is installed, nothing is looked up remotely, and the IP is not stored.</p>
@@ -375,9 +376,9 @@ const onSignup = () =&gt; analytics.trackEvent("signup", { plan: "pro" });
 <div class="table-wrap"><table>
   <tr><th>Symptom</th><th>Likely cause</th></tr>
   <tr><td>My own visits don't show</td><td>You only visited <code>/admin*</code>, <code>/login</code> or the builder, which are excluded, or looked at pages in the builder's live preview, which is never tracked. Open a public page.</td></tr>
-  <tr><td>Hits appear in Realtime but not in Overview</td><td>Rollups refresh every 60 seconds.</td></tr>
+  <tr><td>Hits appear in Realtime but not in Overview</td><td>Rollups refresh every 60 seconds. Visible admin tabs check every 30 seconds in Overview and every 10 seconds in Realtime. They also check on return.</td></tr>
   <tr><td>Nothing is recorded at all</td><td>CouchDB isn't reachable, or its <code>_config</code> can't be read (the log says "could not read _config … collection is paused"), or "Collecting" is switched off in Settings.</td></tr>
-  <tr><td>A browser never shows up</td><td>It sends Do-Not-Track or Global Privacy Control (Brave does by default), or its IP is in <code>analytics_ignore_ips</code>. <em>Settings → Engine</em> lists how many hits were dropped and why since the server started.</td></tr>
+  <tr><td>A browser never shows up</td><td>Check Do Not Track, Global Privacy Control, content blocking and <code>analytics_ignore_ips</code>. A successful beacon response alone does not confirm storage. <em>Settings → Engine</em> only counts hits handled by that process.</td></tr>
   <tr><td>Hits from another domain are dropped</td><td>The domain isn't listed under <em>Settings → Domains</em>.</td></tr>
   <tr><td>No countries</td><td><code>analytics_geo_source</code> is <code>header</code> and the app isn't behind a CDN that sends country headers. Use <code>auto</code>. See Country detection.</td></tr>
   <tr><td>Automated tests aren't counted</td><td>Headless browsers are treated as bots.</td></tr>

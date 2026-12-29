@@ -6,14 +6,16 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
 import { buildEngineConfig } from "./config";
-import { dropDatabase, listDatabases } from "./couch";
+import { dropDatabase, getDoc, listDatabases } from "./couch";
+import { coreAdminRoutes } from "./admin-routes";
+import { countGpcPageview, gpcPageviews } from "./gpc-pageviews";
 import { enqueueRawEvent, flushRawEvents } from "./queue";
 import { DEFAULT_EXCLUDED_PATHS, ensureAppSite, invalidateSites, sanitizeSite, saveSite } from "./sites";
 import { ensureMainDb, rawEventId } from "./storage";
 import { getDailySalt } from "./identity";
 import { aggregateSite, rebuildRange, resetSiteData, resetAggregatorCaches } from "./aggregator";
 import { getMetrics, getOverview, getRealtime } from "./query";
-import { localDay } from "./time";
+import { addDays, dayStart, localDay } from "./time";
 import type { RawEvent } from "./types";
 
 const enabled = process.env.ANALYTICS_IT === "1" && Boolean(process.env.COUCHDB_ADMIN_AUTH);
@@ -31,6 +33,37 @@ describe.skipIf(!enabled)("engine integration (CouchDB)", () => {
     expect(created).toMatchObject({ id: "it", domains: [], excludedPaths: DEFAULT_EXCLUDED_PATHS, enabled: true });
     expect((await ensureAppSite(config))._rev).toBe(created._rev);
   });
+
+  it("reports excluded pageviews by local day without adding visitors or affecting filtered reports", async () => {
+    const site = await ensureAppSite(config);
+    const today = localDay(Date.now(), site.timezone);
+    const yesterday = addDays(today, -1);
+    const midnight = dayStart(today, site.timezone);
+    const admin = (path: string, query = {}, enabled = true) => {
+      const handler = coreAdminRoutes.find(route => route.path === path)!.handler;
+      return handler({
+        site, query, config: { ...config, reportGpcPageviews: enabled },
+      } as Parameters<typeof handler>[0]);
+    };
+    await countGpcPageview(config, site, midnight - 1);
+    await Promise.all(Array.from({ length: 20 }, () => countGpcPageview(config, site, midnight)));
+    const id = `gpc:it:${today}`;
+    expect(await getDoc(prefix, id)).toEqual({ _id: id, _rev: expect.any(String), pageviews: 20 });
+    expect(await admin("site/realtime")).toMatchObject({ gpcPageviewsToday: 20, pageviews: 0, activeVisitors: 0 });
+    expect(await admin("site/overview", { range: "7d" })).toMatchObject({ gpcPageviews: 21, totals: { visitors: 0, pageviews: 0 } });
+    expect(await admin("site/overview", { range: "yesterday" })).toMatchObject({ gpcPageviews: 1 });
+    expect(await admin("site/overview", { range: "24h" })).not.toHaveProperty("gpcPageviews");
+    expect(await admin("site/overview", { filters: [{ dim: "device", value: "mobile" }] })).not.toHaveProperty("gpcPageviews");
+    expect(await admin("site/overview", {}, false)).not.toHaveProperty("gpcPageviews");
+    expect(await admin("site/realtime", {}, false)).not.toHaveProperty("gpcPageviewsToday");
+    expect(await getOverview(config, site, {})).not.toHaveProperty("gpcPageviews");
+    expect(await getRealtime(config, site)).not.toHaveProperty("gpcPageviewsToday");
+    await resetSiteData(config, site);
+    expect(await gpcPageviews(config, site, yesterday, today)).toBe(0);
+    await countGpcPageview(config, site, midnight);
+    expect(await gpcPageviews(config, site, yesterday, today)).toBe(1);
+    await resetSiteData(config, site);
+  }, 30_000);
 
   it("stores, aggregates, queries and resets", async () => {
     await ensureMainDb(config);

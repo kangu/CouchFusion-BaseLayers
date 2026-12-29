@@ -22,7 +22,7 @@ The Nuxt client tracker (`useAnalytics()`, `v-analytics`, router pageviews) need
 | `analytics_default_site_id` | app slug | id of the app's single website record; rarely needs setting |
 | `analytics_db_prefix` | `<dbLoginPrefix>-analytics` | main DB name; raw shards are `<prefix>_raw_<yyyy>_<mm>`. Unset: an existing `analytics_<slug>` DB is kept, else `<dbLoginPrefix>-analytics` (`<slug>-analytics` without a login prefix) |
 | `analytics_raw_retention_months` | `13` | raw month shards older than this are dropped (rollups kept forever) |
-| `analytics_respect_dnt` | `true` | drop hits with `DNT: 1` or `Sec-GPC: 1` |
+| `analytics_respect_dnt` | `true` | exclude hits with `DNT: 1` or `Sec-GPC: 1` from tracking |
 | `analytics_ignore_ips` | — | comma-separated IPs/CIDRs (v4 and v6) |
 | `analytics_trust_headers` | `auto` | `auto`: Cloudflare's IP/geo headers only from a Cloudflare address (socket peer, or the local proxy's `X-Real-IP`/last XFF hop); `cloudflare`: always; `all`: every header as sent (old behaviour) |
 | `analytics_geo_source` | `auto` | `auto` (CDN header, else browser time zone → country via `server/engine/tz-country.ts`), `header` (Cloudflare / CloudFront / Vercel country, region and city headers), `timezone`, or `none` |
@@ -40,6 +40,10 @@ Most of these can be edited under Settings → Engine (not the db prefix or the 
 - Cross-day features (retention, multi-day attribution) work only with `identify(id)` or the opt-in persistent id.
 - Bots (crawler, preview, headless and script UAs) are dropped server-side.
 
+Set `runtimeConfig.analytics.reportGpcPageviews` to `true` in both builds to show anonymous Global Privacy Control pageviews separately. This option defaults to off and applies only when `analytics_respect_dnt` is enabled. Requests carrying `DNT: 1` are always dropped in that mode, including those with both signals. The counter stores only a site-local day and total. It never uses the visitor hash or raw event queue. Resetting the site also removes its counters.
+
+Authenticated Overview checks every 30 seconds and displays the total for unfiltered calendar days. Filters, experiments and rolling 24-hour ranges have no corresponding anonymous breakdown. Realtime checks every 10 seconds and displays today's count separately from its 30-minute report. Polling pauses while the tab is hidden. Public shares and external APIs exclude the count. Settings diagnostics are per process.
+
 ## Content experiment results
 
 The A/B testing panel appears when this site has a running test. Direct report links also work after a test stops. Choose **Show all traffic** on the variant comparison to clear the experiment and variant filters while keeping your date range. Open **Analytics → Overview** and choose the named traffic tab under **A/B testing**. The variant control narrows the dashboard cards, chart, map, dimension tables and CSV exports. The comparison always shows both arms. Active and stopped scenarios come from the authenticated Content registry, including runs with zero traffic. Removing a scenario filter restores ordinary traffic totals.
@@ -56,7 +60,7 @@ Ordinary traffic uses the daily visitor hash. The optional Content integration a
 
 ## Data model (CouchDB, all admin-only `_security`)
 
-- `<prefix>` (main): `site:<id>`, `agg:<site>:<yyyymmdd>` (day rollups), `imp:<site>:<yyyymmdd>` (imported Fathom rollups), `salt:<day>`, `state:<site>`, `lock:aggregator`, `segment:*`, `report:*`, `apikey:<sha256>`, `pixel:<token>`, `link:<slug>`.
+- `<prefix>` (main): `site:<id>`, `agg:<site>:<yyyymmdd>` (day rollups), `gpc:<site>:<yyyymmdd>` (optional anonymous counter), `imp:<site>:<yyyymmdd>` (imported Fathom rollups), `salt:<day>`, `state:<site>`, `lock:aggregator`, `segment:*`, `report:*`, `apikey:<sha256>`, `pixel:<token>`, `link:<slug>`.
 - `<prefix>_raw_<yyyy>_<mm>`: raw hits with id `<site>:<ts13>:<rand>`. Ids sort by time per site, so every read is an `_all_docs` range and no views are needed.
 - The aggregator is a Nitro plugin that runs every 60 s while holding a CouchDB lease (released on shutdown). It recomputes today's rollup from an in-memory tail of today's events, finalises yesterday after a 3 h margin, backfills missed days (3 per tick), and runs retention and salt purges hourly.
 - The Pages report reads individual paths from daily rollups. For days above the dimension limit, the aggregator stores the remaining paths in a JSON attachment on that same revision. Older compacted days use retained raw events when available. The report identifies views whose original paths have expired. Imported named paths remain available for unfiltered day ranges.

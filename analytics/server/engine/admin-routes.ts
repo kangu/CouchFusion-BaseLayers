@@ -6,7 +6,8 @@ import { readConfigSection, resetEngineConfigCache, resolveEngineConfig, type En
 import { canReadSite, requireUser, notFound, type AnalyticsUser } from "./access";
 import { rebuildRange, resetSiteData } from "./aggregator";
 import { toCsv } from "./csv";
-import { getExperimentComparison, getMetrics, getOverview, getPages, getRealtime, resolveRange } from "./query";
+import { getExperimentComparison, getMetrics, getOverview, getPages, getRealtime, parseFilters, resolveRange } from "./query";
+import { gpcPageviews } from "./gpc-pageviews";
 import { geoStats, outcomeStats } from "./collector";
 import { pendingRawEvents, queueStats, rawWritesFailing } from "./queue";
 import { ensureAppSite, sanitizeSite, saveSite, setShareToken } from "./sites";
@@ -14,7 +15,7 @@ import { mainDb } from "./storage";
 import type { Route, RouteContext } from "./router";
 import type { ExperimentSelection } from "./experiment-report";
 import type { SiteDoc, SiteGoal } from "./types";
-import { isValidTimeZone, normalizeDayInput } from "./time";
+import { isValidTimeZone, localDay, normalizeDayInput } from "./time";
 import { writeCouchConfigValue } from "#database/utils/couch-config";
 import { GEO_SOURCES } from "./geo";
 import { HEADER_TRUST_MODES, parseCidrList } from "./net";
@@ -64,7 +65,21 @@ async function adminOverview(ctx: AdminContext & RouteContext) {
     if (!scenario) throw notFound();
     experiment.goal = scenario.goal ?? site.goals.find(goal => goal.id === scenario.goalId);
   }
-  return getOverview(ctx.config, site, ctx.query, experiment);
+  const result = await getOverview(ctx.config, site, ctx.query, experiment);
+  // Daily totals have no visitor, path, experiment or time-of-day breakdown.
+  if (!ctx.config.reportGpcPageviews || !ctx.config.respectDnt || experiment ||
+      result.range.preset === "24h" || parseFilters(ctx.query.filters).length) return result;
+  const from = normalizeDayInput(result.range.from)!;
+  const to = normalizeDayInput(result.range.to)!;
+  return { ...result, gpcPageviews: await gpcPageviews(ctx.config, site, from, to).catch(() => null) };
+}
+
+async function adminRealtime(ctx: AdminContext) {
+  const site = requireSite(ctx);
+  const result = await getRealtime(ctx.config, site);
+  if (!ctx.config.reportGpcPageviews || !ctx.config.respectDnt) return result;
+  const today = localDay(result.now, site.timezone);
+  return { ...result, gpcPageviewsToday: await gpcPageviews(ctx.config, site, today, today).catch(() => null) };
 }
 
 /** Resolve every requested run against the same authenticated registry as the overview. */
@@ -219,7 +234,7 @@ export const coreAdminRoutes: AdminRoute[] = [
   {
     method: "GET",
     path: "site/realtime",
-    handler: (ctx) => getRealtime(ctx.config, requireSite(ctx)),
+    handler: adminRealtime,
   },
   {
     method: "POST",

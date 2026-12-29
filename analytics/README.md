@@ -223,7 +223,7 @@ All keys are optional. They live in CouchDB `_config`, section `cf_env_<appSlug>
 | `analytics_default_site_id` | app slug | id of the app's website record; rarely needs setting |
 | `analytics_db_prefix` | `<dbLoginPrefix>-analytics` (existing installs: `analytics_<slug>`) | main database name; see Databases |
 | `analytics_raw_retention_months` | `13` | raw hits older than this are deleted; rollups are kept |
-| `analytics_respect_dnt` | `true` | drop hits with `DNT: 1` or `Sec-GPC: 1` |
+| `analytics_respect_dnt` | `true` | exclude hits with `DNT: 1` or `Sec-GPC: 1` from tracking |
 | `analytics_ignore_ips` | — | comma-separated IPs or CIDRs to ignore |
 | `analytics_trust_headers` | `auto` | `auto`: trust Cloudflare's IP and geo headers only on requests that came from a Cloudflare address. `cloudflare`: always trust them. `all`: trust every forwarding header as sent (old behavior). See [Country detection](#country-detection). |
 | `analytics_geo_source` | `auto` | `auto`: CDN header, otherwise the browser time zone. `header`: CDN headers only. `timezone`: time zone only. `none`: no geo. |
@@ -232,6 +232,8 @@ All keys are optional. They live in CouchDB `_config`, section `cf_env_<appSlug>
 | `analytics_max_scan_days` | `31` | longest range for filters, reports and sessions |
 
 Website settings (name, domains, timezone, excluded paths, goals, viewer roles, share link) are edited on the **Settings** page.
+
+Apps can enable `runtimeConfig.analytics.reportGpcPageviews` on both servers. With `analytics_respect_dnt` enabled, eligible GPC pageviews increment one anonymous count per site-local day. No visitor hash, raw event, path, device or session is stored. DNT always takes precedence. The option defaults to off. Authenticated Realtime shows today's count separately and Overview shows the selected calendar days. Filters, experiments, rolling 24-hour ranges and public shares omit the count.
 
 ## Country detection
 
@@ -318,9 +320,9 @@ The startup log says which one is in use: `[analytics] storage: prosti-analytics
 | Symptom | Likely cause |
 |---|---|
 | My own visits don't show | You only visited `/admin*`, `/login` or the builder, which are excluded, or looked at pages in the builder's live preview, which is never tracked. Open a public page. |
-| Hits appear in Realtime but not in Overview | Rollups refresh every 60 seconds. |
+| Hits appear in Realtime but not in Overview | Rollups refresh every 60 seconds. Visible admin tabs check every 30 seconds in Overview and every 10 seconds in Realtime. They also check on return. |
 | Nothing is recorded at all | CouchDB isn't reachable, or its `_config` can't be read (the log says "could not read _config … collection is paused"), or "Collecting" is switched off in Settings. |
-| A browser never shows up | It sends Do-Not-Track or Global Privacy Control (Brave does by default), or its IP is in `analytics_ignore_ips`. Settings → Engine lists how many hits were dropped and why since the server started. |
+| A browser never shows up | Check Do Not Track, Global Privacy Control, content blocking and `analytics_ignore_ips`. A successful beacon response alone does not confirm storage. Settings → Engine only counts hits handled by that process. |
 | Hits from another domain are dropped | The domain isn't listed under Settings → Domains. |
 | No countries | `analytics_geo_source` is `header` and the app isn't behind a CDN that sends country headers. Use `auto`. See [Country detection](#country-detection). |
 | Automated tests aren't counted | Headless browsers are treated as bots. |

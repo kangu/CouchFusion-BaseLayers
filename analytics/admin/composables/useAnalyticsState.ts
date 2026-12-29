@@ -60,7 +60,6 @@ export const useAnalyticsState = (api: AnalyticsApi, withExperiments = false) =>
 
   // local data
   const sites = ref<any[]>([]);
-  const status = ref<any>(null);
   const loadingSites = ref(false);
   const siteError = ref<string | null>(null);
 
@@ -166,7 +165,7 @@ export const useAnalyticsState = (api: AnalyticsApi, withExperiments = false) =>
     loadingSites.value = true;
     siteError.value = null;
     try {
-      if (!api.readonly) status.value = await api.get("status");
+      // The settings page loads engine status separately. Viewers only need site access.
       sites.value = [(await api.get("site")).site];
     } catch (error) {
       siteError.value = errorMessage(error);
@@ -177,7 +176,6 @@ export const useAnalyticsState = (api: AnalyticsApi, withExperiments = false) =>
 
   return {
     sites,
-    status,
     site,
     siteId,
     range,
