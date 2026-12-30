@@ -6,7 +6,7 @@
       "dependencies": {
         "@getalby/sdk": "^8.0.3",
         "@noble/hashes": "^1.4.0",
-        "jose": "^6.2.18",
+        "jose": "^6",
         "light-bolt11-decoder": "^3.2.0",
         "minimark": "^0.2.0",
         "nostr-tools": "^2.17.0",

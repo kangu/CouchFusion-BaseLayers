@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { resolveLoginRedirectTarget } from "../utils/login-redirect";
 
@@ -27,6 +27,9 @@ const form = reactive({
     password: "",
 });
 
+// Wait for the submit handler before accepting credentials on the server-rendered form.
+const ready = ref(false);
+onMounted(() => { ready.value = true; });
 const isSubmitting = ref(false);
 const errorMessage = ref<string | null>(null);
 const successMessage = ref<string | null>(null);
@@ -117,8 +120,7 @@ useHead(() => ({
                         v-model="form.username"
                         type="text"
                         autocomplete="username"
-                        placeholder="you@example.com"
-                        :disabled="isSubmitting"
+                        :disabled="!ready || isSubmitting"
                         required
                     />
                 </label>
@@ -130,7 +132,7 @@ useHead(() => ({
                         type="password"
                         autocomplete="current-password"
                         placeholder="••••••••"
-                        :disabled="isSubmitting"
+                        :disabled="!ready || isSubmitting"
                         required
                     />
                 </label>
@@ -138,9 +140,10 @@ useHead(() => ({
                 <button
                     class="login-button"
                     type="submit"
-                    :disabled="isSubmitting || loading"
+                    :disabled="!ready || isSubmitting || loading"
                 >
-                    <span v-if="isSubmitting">Signing in…</span>
+                    <span v-if="!ready">Loading…</span>
+                    <span v-else-if="isSubmitting">Signing in…</span>
                     <span v-else>Sign in</span>
                 </button>
             </form>

@@ -43,8 +43,13 @@ const HTML = Buffer.from("<html><script>alert(1)</script></html>", "utf8");
 
 const resetHarness = async (harness: CouchTestHarness) => {
   await harness.teardown();
-  await harness.setup();
+  const { loginPrefix } = await harness.setup();
+  vi.stubGlobal("useRuntimeConfig", () => ({ dbLoginPrefix: loginPrefix }));
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const buildMultipart = (
   filename: string,
@@ -134,9 +139,12 @@ describe("local media route authorization", () => {
     }
   });
 
-  it("rejects anonymous and auth-only callers on all five media routes", async () => {
+  it("rejects anonymous callers, readers and other sites’ editors on all five media routes", async () => {
     const author = await seedAuthorUser(contentHarness);
-    const cookies = [undefined, cookieFrom(author)];
+    const otherEditor = await seedUserWithRoles(contentHarness, ["editor"], {
+      username: `other-${contentHarness.loginPrefix}-writer`,
+    });
+    const cookies = [undefined, cookieFrom(author), cookieFrom(otherEditor)];
 
     for (const cookie of cookies) {
       const headers = cookie ? { cookie } : {};

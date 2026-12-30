@@ -9,6 +9,7 @@ import type {
   ComponentDefinition
 } from '~/types/builder'
 import type { ContentPagePublicationState } from '#content/types/content-page'
+import { normalizeSeoVideoFields } from '#content/utils/page-documents'
 
 export type MinimalContentNode = [string, Record<string, any>, ...MinimalContentEntry[]]
 export type MinimalContentEntry = MinimalContentNode | [string] | string
@@ -650,11 +651,13 @@ export const createDocumentFromTree = (
     seo: {
       title: config.seoTitle,
       description: config.seoDescription,
-      image: config.seoImage ?? null,
-      video: config.seoVideo ?? null,
-      videoWidth: config.seoVideoWidth ?? null,
-      videoHeight: config.seoVideoHeight ?? null,
-      videoType: config.seoVideoType ?? null
+      image: config.seoImage?.trim() || null,
+      ...normalizeSeoVideoFields({
+        video: config.seoVideo,
+        videoWidth: config.seoVideoWidth,
+        videoHeight: config.seoVideoHeight,
+        videoType: config.seoVideoType
+      })
     },
     stem: pathToStem(normalizedPath)
   }

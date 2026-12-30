@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { nextTick, ref } from "vue";
+import { canManageSiteKey } from "../../app/utils/content-access";
 import ComponentPickerDialog from "../../app/components/builder/ComponentPickerDialog.vue";
 import {
   normalizeComponentPickerCategorySettings,
@@ -59,13 +60,14 @@ const componentOptions: ComponentDefinition[] = [
   { id: "p", label: "Paragraph", category: "basic" },
 ];
 
-const mountPicker = (options: ComponentDefinition[] = componentOptions) =>
+const mountPicker = (options: ComponentDefinition[] = componentOptions, admin = true) =>
   mount(ComponentPickerDialog, {
     props: {
       isOpen: true,
       componentOptions: options,
     },
     global: {
+      provide: { [canManageSiteKey]: ref(admin) },
       stubs: {
         LazyLoader: { template: "<div><slot /></div>" },
         PreviewFrame: { template: "<div><slot /></div>" },
@@ -128,6 +130,19 @@ describe("ComponentPickerDialog category management", () => {
     categoryMock.refs.available.value = true;
     categoryMock.refs.error.value = null;
     categoryMock.refs.saving.value = false;
+  });
+
+  it("keeps the picker usable without fetching admin settings for an editor", async () => {
+    const wrapper = mountPicker(componentOptions, false);
+    await wrapper.setProps({ isOpen: false });
+    await wrapper.setProps({ isOpen: true });
+    expect(wrapper.find('[aria-label="Desktop preview"]').exists()).toBe(true);
+    expect(wrapper.find(".component-picker-manage-button").exists()).toBe(false);
+    expect(categoryMock.fetchAdmin).not.toHaveBeenCalled();
+    const globalTab = wrapper.findAll(".component-picker-tab").find(tab => tab.text() === "Global");
+    await globalTab!.trigger("click");
+    expect(wrapper.find('[aria-label="Select GlobalFooter"]').exists()).toBe(true);
+    expect(wrapper.find('[title="Delete global component"]').exists()).toBe(false);
   });
 
   it("shows custom tabs and opens admin manage mode without selecting a component", async () => {

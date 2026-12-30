@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
-// The browser client sends nothing when the page was loaded as the content builder's live
-// preview (?inline-preview=1), including after in-preview navigation drops the parameter.
+// Neither the live preview nor the two component preview routes should record visits.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type ClientModule = typeof import("./useAnalytics");
@@ -60,6 +59,29 @@ describe("analytics client on builder previews", () => {
     expect(isPreviewPageLoad()).toBe(true);
     expect(beacon).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["preview", "render"])("ignores the component %s host for the lifetime of the tab", async (host) => {
+    const { createAnalyticsClient, isPreviewPageLoad } = await loadAt(
+      `/__couchfusion/components/${host}/hero?token=preview-only`,
+    );
+    const client = createAnalyticsClient();
+    await client.trackPageview();
+    await client.trackEvent("demo-click");
+    window.history.replaceState({}, "", "/");
+    await client.trackRouterNavigation({ fullPath: "/" }, { fullPath: "/hero" });
+    await client.identify("editor");
+
+    expect(isPreviewPageLoad()).toBe(true);
+    expect(beacon).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps ordinary public preview and render paths trackable", async () => {
+    for (const path of ["/components/preview/hero", "/__couchfusion/components/rendering", "/blog/preview"]) {
+      const { isPreviewPageLoad } = await loadAt(path);
+      expect(isPreviewPageLoad()).toBe(false);
+    }
   });
 
   it("recognises only the preview parameter", async () => {

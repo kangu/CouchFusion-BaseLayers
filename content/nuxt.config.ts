@@ -4,6 +4,8 @@ import { normalize } from "node:path";
 export default defineNuxtConfig({
   alias: {
     "#content": fileURLToPath(new URL(".", import.meta.url)),
+    // The local image field also imports these client helpers without the optional server plugin.
+    "#imagekit": fileURLToPath(new URL("../imagekit", import.meta.url)),
   },
 
   extends: ["../database"],

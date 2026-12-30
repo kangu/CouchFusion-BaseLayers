@@ -1,4 +1,5 @@
-import { defineComponent, nextTick } from "vue";
+import { defineComponent, nextTick, ref } from "vue";
+import { canManageSiteKey } from "../../app/utils/content-access";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { vi } from "vitest";
 import type {
@@ -116,6 +117,7 @@ type MountNodeEditorOptions = {
     searchQuery?: string;
     definitions?: ComponentDefinition[];
     globalAliasIds?: string[];
+    canManageSite?: boolean;
     stubs?: Record<string, any>;
 };
 
@@ -138,6 +140,7 @@ export const mountNodeEditor = (options: MountNodeEditorOptions) => {
             onClone: vi.fn(),
         },
         global: {
+            provide: { [canManageSiteKey]: ref(options.canManageSite ?? false) },
             components: { TestSelect },
             stubs: options.stubs,
         },

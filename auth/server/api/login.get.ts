@@ -1,8 +1,9 @@
 import { readBrowserSession } from "#database/utils/browser-session";
 // Check user session and return user data if authenticated
 
-import {defineEventHandler, createError, setResponseHeader} from "#database/http"
+import {defineEventHandler, createError, setResponseHeader, useRuntimeConfig} from "#database/http"
 import { getSession, getDocument } from '#database/utils/couchdb'
+import { isEditorOutsideSite } from '#database/utils/site-user'
 
 export default defineEventHandler(async (event) => {
     try {
@@ -42,6 +43,11 @@ export default defineEventHandler(async (event) => {
                 statusCode: 404,
                 statusMessage: 'User document not found'
             })
+        }
+
+        const roles = [...(sessionResponse.userCtx.roles ?? []), ...(Array.isArray(userDocument.roles) ? userDocument.roles : [])]
+        if (isEditorOutsideSite(username, roles, useRuntimeConfig().dbLoginPrefix)) {
+            throw createError({ statusCode: 401, statusMessage: 'Invalid or expired session' })
         }
 
         // Return user data (excluding sensitive fields)

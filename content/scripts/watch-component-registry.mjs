@@ -1,4 +1,5 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
+import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -27,7 +28,7 @@ function inferAppFromCwd() {
 const appName = flagValue || positional || inferAppFromCwd()
 
 if (!appName) {
-  console.error('Usage: bun run watch-component-registry --app=<appName>')
+  console.error('Usage: content-registry-watch --app=<appName>')
   process.exit(1)
 }
 
@@ -115,16 +116,18 @@ async function runGenerator(reason) {
   console.log(`[registry] ${reason} → generating component registry...`)
 
   const start = Date.now()
-  const proc = Bun.spawn([
-    'bun',
-    path.join(repoRoot, 'layers', 'content', 'scripts', 'generate-component-registry.mjs'),
-    `--app=${appName}`
-  ], {
-    stdout: 'inherit',
-    stderr: 'inherit'
+  const exitCode = await new Promise(resolve => {
+    const proc = spawn(process.execPath, [
+      path.join(repoRoot, 'layers', 'content', 'scripts', 'generate-component-registry.mjs'),
+      `--app=${appName}`
+    ], { stdio: ['ignore', 'inherit', 'inherit'] })
+    proc.once('error', error => {
+      console.error('[registry] Unable to start generator:', error.message)
+      resolve(1)
+    })
+    proc.once('close', resolve)
   })
 
-  const exitCode = await proc.exited
   const duration = ((Date.now() - start) / 1000).toFixed(2)
 
   if (exitCode === 0) {
@@ -140,49 +143,31 @@ async function runGenerator(reason) {
   }
 }
 
-await runGenerator('initial run')
-
-// Track watcher stop handles
-const watcherHandles = []
-
-if (typeof (Bun?.watch) === 'function') {
-  const watcher = Bun.watch({
-    paths: watchDirs,
-    debounceDelay: 150,
-    filter: (file) => file.endsWith('.vue'),
-    onChange(event) {
-      const relativePath = path.relative(appRoot, event.path ?? '')
-      runGenerator(`${event.event} ${relativePath}`)
-    }
+// Editors often save by replacing the file. Coalesce rename/change bursts
+// and use the same recursive watcher under Node.js and Bun.
+let debounce
+const watchers = watchDirs.map(dir =>
+  fs.watch(dir, { recursive: true }, (event, name) => {
+    if (name && !name.endsWith('.vue')) return
+    clearTimeout(debounce)
+    const relative = path.join(path.relative(appRoot, dir), name ?? '')
+    debounce = setTimeout(() => runGenerator(`${event} ${relative}`), 150)
   })
-  watcherHandles.push({ stop: () => watcher.stop() })
-} else {
-  for (const dir of watchDirs) {
-    const handle = fs.watch(
-      dir,
-      { persistent: true },
-      (eventType, filename) => {
-        if (!filename || !filename.endsWith('.vue')) {
-          return
-        }
-        runGenerator(`${eventType} ${path.join(path.relative(appRoot, dir), filename)}`)
-      }
-    )
-    watcherHandles.push({ stop: () => handle.close() })
-  }
-}
+)
 
+function stop() {
+  console.log('\n[registry] Stopping watcher...')
+  clearTimeout(debounce)
+  for (const watcher of watchers) watcher.close()
+  process.exit(0)
+}
+process.once('SIGINT', stop)
+process.once('SIGTERM', stop)
+
+// Listen before scanning. A component saved during startup must queue a
+// second pass even when the initial directory listing has already completed.
+await runGenerator('initial run')
 console.log(`[registry] Watching directories for ${appName}:`)
 for (const dir of watchDirs) {
   console.log(`  - ${path.relative(repoRoot, dir)}`)
 }
-
-process.on('SIGINT', () => {
-  console.log('\n[registry] Stopping watcher...')
-  for (const handle of watcherHandles) {
-    handle.stop()
-  }
-  process.exit(0)
-})
-
-await new Promise(() => {})

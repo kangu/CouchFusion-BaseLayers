@@ -104,7 +104,7 @@ Log in with a user that has the `admin` role and open `/admin/analytics/settings
 
 1. Set the display name and the timezone (it defines where a day starts and ends).
 2. List the site's domains, one per line (subdomains are included). While the list is empty, hits from any hostname are accepted.
-3. Keep `/admin*`, `/login` and the content builder (`/builder`, `/builder/*`, `/k`, `/k/*`) in **Excluded paths** so your own admin work isn't counted. The builder's live preview (`?inline-preview`) is never tracked.
+3. Keep `/admin*`, `/login` and the content builder (`/builder`, `/builder/*`, `/k`, `/k/*`) in **Excluded paths** so your own admin work isn't counted. The tracker skips the live preview (`?inline-preview`) and both CouchFusion component preview screens.
 
 ### 5. Check it
 

@@ -120,6 +120,7 @@
                         </svg>
                     </button>
                     <button
+                        v-if="canManageSite && onCreateGlobalAlias"
                         class="node-panel__toggle node-panel__toggle--icon"
                         type="button"
                         @click="triggerCreateGlobalAlias"
@@ -187,7 +188,11 @@
                 visible
                 @select="selectPreviewSection"
             />
+            <p v-if="isGlobalAliasNode && !canManageSite" class="node-panel__hint">
+                Only an administrator can edit these properties. They apply everywhere this component is used.
+            </p>
             <NodePropsPanel
+                v-else
                 :search-query="normalizedSearchQuery"
                 :visible-props="visibleProps"
                 :prop-draft="propDraft"
@@ -444,6 +449,7 @@ import NodeChildrenPanel from "./node-editor/NodeChildrenPanel.vue";
 import NodeInsertDialog from "./node-editor/NodeInsertDialog.vue";
 import NodeMarginsPanel from "./node-editor/NodeMarginsPanel.vue";
 import NodePropsPanel from "./node-editor/NodePropsPanel.vue";
+import { useCanManageSite } from "#content/app/utils/content-access";
 import LivePreviewSectionNavigator from "../inline/LivePreviewSectionNavigator.vue";
 import NodeReorderDialog from "./node-editor/NodeReorderDialog.vue";
 import { useNodeEditorSearchHighlight } from "./node-editor/composables/useNodeEditorSearchHighlight";
@@ -618,6 +624,7 @@ const selectPreviewSection = (sectionId: string) => {
     previewSection.value = sectionId;
     window.dispatchEvent(new CustomEvent("content:preview-section", { detail: { uid: props.node.uid, sectionId } }));
 };
+const canManageSite = useCanManageSite();
 const isGlobalAliasNode = computed(() => {
     if (props.node.type !== "component") {
         return false;

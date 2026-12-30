@@ -18,6 +18,7 @@ export interface CouchDBLoginResult {
   setCookie?: string | null;
   /** The CouchDB user name the session belongs to (from the `_session` response). */
   name?: string;
+  roles?: string[];
 }
 
 export interface CouchDBResponse {
@@ -246,6 +247,19 @@ export async function couchDBRequest(
     ...options,
     headers,
   });
+}
+
+/** Read the database counters, including tombstones hidden by _all_docs. */
+export async function getDatabaseInfo(
+  databaseName: string,
+  config?: CouchDBConfig,
+): Promise<CouchDBDatabaseInfo> {
+  const { baseUrl } = getCouchDBConfig(config);
+  const response = await couchDBRequest(`${baseUrl}/${databaseName}`, {}, config);
+  if (!response.ok) {
+    throw new Error(`Could not inspect CouchDB database ${databaseName} (${response.status})`);
+  }
+  return response.json();
 }
 
 /**
@@ -737,7 +751,9 @@ export async function putDocument<T extends CouchDBDocument>(
 
   if (!response.ok) {
     const error: CouchDBError = await response.json();
-    throw new Error(`CouchDB error: ${error.error} - ${error.reason}`);
+    throw Object.assign(new Error(`CouchDB error: ${error.error} - ${error.reason}`), {
+      statusCode: response.status,
+    });
   }
 
   return (await response.json()) as CouchDBResponse;
@@ -1144,11 +1160,13 @@ export async function authenticate(
       // just return the it so it can be set
       const payload = (await response.json().catch(() => null)) as {
         name?: unknown;
+        roles?: unknown;
       } | null;
       return {
         ok: true,
         setCookie: response.headers.get("set-cookie"),
         name: typeof payload?.name === "string" ? payload.name : undefined,
+        roles: Array.isArray(payload?.roles) ? payload.roles.filter((role) => typeof role === "string") : [],
       };
       /*
       // keep this code here commented as I might want to use it later

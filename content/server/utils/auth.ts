@@ -1,6 +1,7 @@
 import { readBrowserSession } from '#database/utils/browser-session'
-import { createError, type H3Event } from '#database/http'
+import { createError, useRuntimeConfig, type H3Event } from '#database/http'
 import { getDocument, getSession } from '#database/utils/couchdb'
+import { isEditorOutsideSite } from '#database/utils/site-user'
 
 /**
  * Loads current application roles from the CouchDB user document after the
@@ -30,6 +31,10 @@ const getSessionRoles = async (sessionCookie: string) => {
     const sessionRoles = session?.userCtx?.roles ?? []
     const documentRoles = await getCurrentUserDocumentRoles(session?.userCtx?.name)
     const roles = [...new Set([...sessionRoles, ...documentRoles])]
+
+    if (isEditorOutsideSite(session?.userCtx?.name, roles, useRuntimeConfig().dbLoginPrefix)) {
+        return { session: null, roles: [] }
+    }
 
     return {
         session,

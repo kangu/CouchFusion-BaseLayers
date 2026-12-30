@@ -37,9 +37,13 @@ export default function contentRegistryWatchModule(_moduleOptions: any, nuxt: an
     `[content-layer] Starting component registry watcher for app \"${appName}\"... (set CONTENT_REGISTRY_WATCH=0 to disable)`,
   );
 
-  const child = spawn("bun", [script, `--app=${appName}`], {
+  const child = spawn(process.execPath, [script, `--app=${appName}`], {
     stdio: "inherit",
     env: process.env,
+  });
+
+  child.on("error", (error) => {
+    console.warn("[content-layer] Could not start the component registry watcher:", error.message);
   });
 
   child.on("exit", (code, signal) => {
