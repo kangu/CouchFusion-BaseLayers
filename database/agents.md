@@ -41,6 +41,7 @@ Shared CouchDB foundation layer for the CouchFusion monorepo. Provides a typed C
 - Never import from a consuming app into this layer.
 - Don't duplicate CouchDB client logic in other layers — extend this one.
 - `bulkDocs` rejects both HTTP-level failures and per-document error entries from successful `_bulk_docs` responses; never treat HTTP 201 alone as an atomic batch success.
+- `getDefaultDatabaseSecurity()` sets `members.roles: ["_admin"]` (CouchDB server admins only): in CouchDB an empty `members` object opens the database to unauthenticated access, not just signed-in users. `initializeDatabase` applies this only on newly created databases — pre-existing databases keep their current `_security` and must be migrated explicitly.
 
 ## Dependencies
 

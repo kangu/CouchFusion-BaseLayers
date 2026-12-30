@@ -303,7 +303,11 @@ export async function createDatabase(
 }
 
 /**
- * Get default security settings for a database
+ * Get default security settings for a database.
+ *
+ * Restrict members to CouchDB server admins (`_admin`). In CouchDB an empty
+ * `members` object disables membership checks entirely — including for
+ * unauthenticated requests — rather than restricting to signed-in users.
  */
 export function getDefaultDatabaseSecurity(): CouchDBSecurityObject {
   return {
@@ -313,7 +317,7 @@ export function getDefaultDatabaseSecurity(): CouchDBSecurityObject {
     },
     members: {
       names: [],
-      roles: [], // Open read/write for all authenticated users
+      roles: ["_admin"],
     },
   };
 }
@@ -994,7 +998,9 @@ export async function createOrUpdateDesignDocument(
 }
 
 /**
- * Initialize a database with multiple design documents
+ * Initialize a database with multiple design documents.
+ * Default security settings are applied only when creating a new database;
+ * existing databases keep their current `_security` object.
  */
 export async function initializeDatabase(
   databaseName: string,
