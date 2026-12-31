@@ -121,6 +121,20 @@ const collectCustomTags = (tree: MinimarkNode[]): string[] => {
 }
 
 describe('minimark upgrade baseline fixtures', () => {
+  it('keeps the quickstart database login blank in the captured fixture', () => {
+    const { document } = loadFixture('couchfusion-home')
+    const quickstart = document.body.value.find(
+      (node) => Array.isArray(node) && node[0] === 'home-quickstart',
+    )
+    const snippet = Array.isArray(quickstart) ? String(quickstart[1].envSnippet) : ''
+    const settings = snippet
+      .split(/(?:\\r)?\\n|\r?\n/)
+      .filter((line) => line.startsWith('COUCHDB_ADMIN_AUTH='))
+    // A failed assertion must not print a captured login.
+    expect(settings.length).toBe(1)
+    expect(settings[0] === 'COUCHDB_ADMIN_AUTH=').toBe(true)
+  })
+
   for (const fixtureName of fixtureNames) {
     it(`${fixtureName}: keeps tree structure and traversal behavior stable`, () => {
       const fixture = loadFixture(fixtureName)

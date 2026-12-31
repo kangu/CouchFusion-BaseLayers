@@ -82,9 +82,15 @@ const normalizeDocument = (rawDocument) => {
   return sortKeysDeep(normalized)
 }
 
+const redactEnvExamples = (_key, value) => {
+  if (typeof value !== 'string' || !value.includes('ADMIN_AUTH')) return value
+  // Captured environment examples can contain real or escaped line breaks.
+  return value.replace(/((?:NUXT_)?COUCH(?:DB)?_ADMIN_AUTH[ \t]*=).*?(?=(?:\\r)?\\n|$)/gm, '$1')
+}
+
 const writeFixture = async (source, payload) => {
   const filePath = resolve(fixturesDir, `${source.name}.json`)
-  const data = `${JSON.stringify(payload, null, 2)}\n`
+  const data = `${JSON.stringify(payload, redactEnvExamples, 2)}\n`
   await writeFile(filePath, data, 'utf8')
   return filePath
 }

@@ -67,7 +67,7 @@
             "command": "couchfusion init --path ./workspace --layers-branch main\\ncouchfusion create_app --name couchfusioncom --modules analytics,auth,content,imagekit",
             "description": "Install the couchfusion CLI, point it at your workspace, and seed minimark documents to go live with a production-ready stack.",
             "documentSnippet": "{\\n  \"id\": \"page-/\",\\n  \"title\": \"CouchFusion\",\\n  \"body\": {\\n    \"type\": \"minimal\",\\n    \"value\": [[\"home-hero\", {\"title\": \"Build with CouchFusion\"}]]\\n  }\\n}",
-            "envSnippet": "COUCHDB_URL=http://localhost:5984\\nCOUCHDB_ADMIN_AUTH=cmFkdTpzaXJpdXM=\\nPUBLIC_SITE_URL=http://localhost:7123",
+            "envSnippet": "COUCHDB_URL=http://localhost:5984\\nCOUCHDB_ADMIN_AUTH=\\nPUBLIC_SITE_URL=http://localhost:7123",
             "eyebrow": "Get started fast",
             "heading": "Bootstrap, configure, and publish in minutes"
           }
